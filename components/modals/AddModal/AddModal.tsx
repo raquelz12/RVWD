@@ -10,7 +10,7 @@ import Score from '../../Score/Score';
 import SearchResults from '../../SearchResults/SearchResults';
 import Rvw from '../../Rvw/Rvw';
 import { mockAlbums, mockArtists, mockSongs } from '@/app/lib/mockData';
-import type { Review } from '@/types/music';
+import type { MediaType } from '@/types/music';
 import type { AddTarget } from '@/context/ModalContext';
 import '@/styles/forms.css';
 import './AddModal.css';
@@ -22,7 +22,7 @@ export interface AddModalProps {
     target?: AddTarget | null;
 }
 
-type ReviewType = Review['type'];
+type ReviewType = MediaType;
 
 interface SelectedItem {
     key: string;

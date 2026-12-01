@@ -30,11 +30,11 @@ export default function BottomNavAdmin({ pathname }: Props) {
         if (!isMoreOpen) return;
         const handlePointerDown = (event: PointerEvent) => {
             if (navRef.current && !navRef.current.contains(event.target as Node)) {
-                setIsMoreOpen(false);
+                setMoreOpenOn(null);
             }
         };
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') setIsMoreOpen(false);
+            if (event.key === 'Escape') setMoreOpenOn(null);
         };
         document.addEventListener('pointerdown', handlePointerDown);
         document.addEventListener('keydown', handleKeyDown);

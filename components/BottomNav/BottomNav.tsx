@@ -48,10 +48,10 @@ function BottomNavContent() {
         const handlePointerDown = (event: PointerEvent) => {
             const target = event.target as Node;
             if (navRef.current?.contains(target) || searchPanelRef.current?.contains(target)) return;
-            setIsSearchOpen(false);
+            setSearchOpenOn(null);
         };
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') setIsSearchOpen(false);
+            if (event.key === 'Escape') setSearchOpenOn(null);
         };
         document.addEventListener('pointerdown', handlePointerDown);
         document.addEventListener('keydown', handleKeyDown);
