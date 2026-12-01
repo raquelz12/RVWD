@@ -18,16 +18,14 @@ interface Props {
 
 export default function BottomNavAdmin({ pathname }: Props) {
     const router = useRouter();
-    const [isMoreOpen, setIsMoreOpen] = useState(false);
+    // Se guarda la ruta en la que se abrió el menú "Más": al cambiar de página deja de coincidir y queda cerrado
+    const [moreOpenOn, setMoreOpenOn] = useState<string | null>(null);
+    const isMoreOpen = moreOpenOn !== null && moreOpenOn === pathname;
+    const setIsMoreOpen = (open: boolean) => setMoreOpenOn(open ? pathname : null);
     const navRef = useRef<HTMLElement>(null);
     const closeMore = () => setIsMoreOpen(false);
 
-    // El menú "Más" se cierra al cambiar de página...
-    useEffect(() => {
-        setIsMoreOpen(false);
-    }, [pathname]);
-
-    // ...y al tocar fuera de la barra o pulsar Escape
+    // También se cierra al tocar fuera de la barra o pulsar Escape
     useEffect(() => {
         if (!isMoreOpen) return;
         const handlePointerDown = (event: PointerEvent) => {
