@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SearchBar from '../SearchBar/SearchBar';
 import SearchResults from '../SearchResults/SearchResults';
-import { parseSearchQuery, searchHref, searchPreview } from '@/app/lib/search';
+import { isLongEnough, parseSearchQuery, searchHref, searchPreview } from '@/app/lib/search';
 import './GlobalSearch.css';
 
 interface GlobalSearchProps {
@@ -42,7 +42,8 @@ export default function GlobalSearch({
     const rootRef = useRef<HTMLFormElement>(null);
 
     const trimmed = parseSearchQuery(query);
-    const showResults = isOpen && trimmed !== '';
+    // Con menos de 2 letras no sale el desplegable
+    const showResults = isOpen && isLongEnough(trimmed);
     const preview = showResults ? searchPreview(trimmed) : null;
 
     // Un toque o clic fuera cierra el desplegable
@@ -68,7 +69,7 @@ export default function GlobalSearch({
 
     const submit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        if (trimmed === '') return;
+        if (!isLongEnough(trimmed)) return;
         go(searchHref(trimmed));
     };
 

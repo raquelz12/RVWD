@@ -15,6 +15,7 @@ import Input from '../../../components/Input/Input';
 import TextArea from '../../../components/TextArea/TextArea';
 import Rvw from '../../../components/Rvw/Rvw';
 import SearchResults from '../../../components/SearchResults/SearchResults';
+import { pickerEmptyText, searchPicker } from '@/app/lib/search';
 
 interface SongData {
   title: string;
@@ -38,7 +39,6 @@ const SLOT_ANIMATION_MS = 400;
 // Una canción se identifica por título y artista (no por el objeto en memoria)
 const songKey = (song: SongData) => `${song.title}|${song.artist}`;
 
-const matches = (text: string, query: string) => text.toLowerCase().includes(query.trim().toLowerCase());
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -123,9 +123,7 @@ export default function OnboardingPage() {
     );
   };
 
-  const searchResults = searchQuery.trim() !== ''
-    ? ARTISTS_LIST.filter((a) => matches(a, searchQuery)).slice(0, 5)
-    : [];
+  const searchResults = searchPicker(ARTISTS_LIST, searchQuery, (a) => [a]);
 
   const defaultArtists = ARTISTS_LIST.slice(0, 6);
 
@@ -135,9 +133,7 @@ export default function OnboardingPage() {
   const isInTopSongs = (song: SongData) =>
     validSelectedSongs.some((s) => songKey(s) === songKey(song));
 
-  const searchResultsSongs = songSearchQuery.trim() !== ''
-    ? SONGS_LIST.filter((s) => matches(s.title, songSearchQuery)).slice(0, 5)
-    : [];
+  const searchResultsSongs = searchPicker(SONGS_LIST, songSearchQuery, (s) => [s.title]);
 
   const clearCloseSearchTimeout = () => {
     if (closeSearchTimeout.current) {
@@ -197,9 +193,7 @@ export default function OnboardingPage() {
     ? [reviewSong, ...baseReviewSuggestions]
     : baseReviewSuggestions;
 
-  const searchResultsReview = reviewSearchQuery.trim() !== ''
-    ? SONGS_LIST.filter((s) => matches(s.title, reviewSearchQuery)).slice(0, 5)
-    : [];
+  const searchResultsReview = searchPicker(SONGS_LIST, reviewSearchQuery, (s) => [s.title]);
 
   const handleSelectReviewSong = (song: SongData) => {
     setReviewSong(song);
@@ -247,7 +241,7 @@ export default function OnboardingPage() {
               />
               {searchQuery.trim() !== '' && (
                 <SearchResults
-                  notFound={`No se encontró el artista "${searchQuery}"`}
+                  notFound={pickerEmptyText(searchQuery, `No se encontró el artista "${searchQuery}"`)}
                   items={searchResults.map((artist) => {
                     const alreadySelected = selectedArtists.includes(artist);
                     return {
@@ -356,7 +350,7 @@ export default function OnboardingPage() {
                       {songSearchQuery.trim() !== '' && (
                         <SearchResults
                           className="slot-search-dropdown"
-                          notFound={`No se encontró "${songSearchQuery}"`}
+                          notFound={pickerEmptyText(songSearchQuery, `No se encontró "${songSearchQuery}"`)}
                           items={searchResultsSongs.map((resultSong) => {
                             const alreadyInTop = isInTopSongs(resultSong);
                             return {
@@ -429,7 +423,7 @@ export default function OnboardingPage() {
                     />
                     {reviewSearchQuery.trim() !== '' && (
                       <SearchResults
-                        notFound={`No se encontró "${reviewSearchQuery}"`}
+                        notFound={pickerEmptyText(reviewSearchQuery, `No se encontró "${reviewSearchQuery}"`)}
                         items={searchResultsReview.map((song) => ({
                           key: songKey(song),
                           title: song.title,

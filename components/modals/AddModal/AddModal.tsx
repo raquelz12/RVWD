@@ -10,7 +10,8 @@ import Score from '../../Score/Score';
 import SearchResults from '../../SearchResults/SearchResults';
 import Rvw from '../../Rvw/Rvw';
 import { mockAlbums, mockArtists, mockSongs } from '@/app/lib/mockData';
-import type { Review } from '@/types/music';
+import { pickerEmptyText, searchPicker } from '@/app/lib/search';
+import type { MediaType } from '@/types/music';
 import type { AddTarget } from '@/context/ModalContext';
 import '@/styles/forms.css';
 import './AddModal.css';
@@ -22,7 +23,7 @@ export interface AddModalProps {
     target?: AddTarget | null;
 }
 
-type ReviewType = Review['type'];
+type ReviewType = MediaType;
 
 interface SelectedItem {
     key: string;
@@ -49,12 +50,8 @@ const SEARCH_SOURCE: Record<ReviewType, SelectedItem[]> = {
 const findItem = (target: AddTarget) =>
     SEARCH_SOURCE[target.type].find((item) => item.key === `${target.type}-${target.id}`) ?? null;
 
-const searchItems = (type: ReviewType, query: string) => {
-    const q = query.trim().toLowerCase();
-    return SEARCH_SOURCE[type].filter(
-        (item) => item.title.toLowerCase().includes(q) || item.subtitle.toLowerCase().includes(q)
-    );
-};
+const searchItems = (type: ReviewType, query: string) =>
+    searchPicker(SEARCH_SOURCE[type], query, (item) => [item.title, item.subtitle]);
 
 /* Hasta dónde se ha mostrado el formulario. Los campos aparecen de uno en uno,
    pero uno que ya ha salido no se vuelve a ocultar aunque se borre el anterior */
@@ -268,9 +265,10 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
                                         onChange={(e) => setSearchText(e.target.value)}
                                         placeholder={`Busca ${info.choose}...`}
                                     />
+                                    {/* Con 1 letra solo el aviso; desde 2, los resultados */}
                                     {searchText.trim() && (
                                         <SearchResults
-                                            notFound={`No se encontró "${searchText.trim()}"`}
+                                            notFound={pickerEmptyText(searchText, `No se encontró "${searchText.trim()}"`)}
                                             items={searchItems(type, searchText).map((item) => ({
                                                 key: item.key,
                                                 title: item.title,

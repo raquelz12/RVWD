@@ -1,84 +1,176 @@
-export interface Artist {
-    id: number;
+// Contrato entre el front y el backend.
+// - Los ids son texto en todo (Better Auth usa ids de texto).
+// - Los valores van en minúscula y sin tilde; el texto que se enseña lo pone cada pantalla.
+// - Fechas en ISO (AAAA-MM-DD o AAAA-MM-DDTHH:mm:ssZ).
+// - Cuando un elemento aparece dentro de otro se usa su versión "Summary", para no anidar sin fin.
+
+/** Lo que se puede reseñar */
+export type MediaType = 'artista' | 'album' | 'cancion';
+
+// ---------- Resúmenes ----------
+
+export interface ArtistSummary {
+    id: string;
     name: string;
     pictureUrl: string;
-    stats: {
-      followers: number;
-      favs: number;
-      rvws: number;
-    }
+}
+
+export interface AlbumSummary {
+    id: string;
+    name: string;
+    coverUrl: string;
+    releaseDate: string;
     score: number;
-    songs: Song[];
-    albums: Album[];
-    rvws: any[];
+    artist: ArtistSummary;
+}
+
+export interface SongSummary {
+    id: string;
+    name: string;
+    coverUrl: string;
+    score: number;
+    artist: ArtistSummary;
+}
+
+export interface UserSummary {
+    id: string;
+    /** Sin la @ delante: la pone la pantalla */
+    username: string;
+    pictureUrl: string;
+}
+
+// ---------- Catálogo musical ----------
+
+export interface Artist {
+    id: string;
+    name: string;
+    pictureUrl: string;
+    score: number;
+    stats: {
+        followers: number;
+        favs: number;
+        rvws: number;
+    };
+    albums: AlbumSummary[];
+    songs: SongSummary[];
+    /** Las RVWs destacadas, no todas */
+    topRvws: ReviewSummary[];
+}
+
+export interface Album {
+    id: string;
+    name: string;
+    coverUrl: string;
+    releaseDate: string;
+    score: number;
+    stats: {
+        minutes: number;
+        favs: number;
+        rvws: number;
+    };
+    artist: ArtistSummary;
+    songs: SongSummary[];
+    topRvws: ReviewSummary[];
 }
 
 export interface Song {
-    id: number;
+    id: string;
     name: string;
     coverUrl: string;
-    stats: {
-      minutes: number;
-      favs: number;
-      rvws: number;
-    }
-    score: number;
-    album: Album;
-    artist: Artist;
-    rvws: any[];
     releaseDate: string;
-  }
+    score: number;
+    stats: {
+        minutes: number;
+        favs: number;
+        rvws: number;
+    };
+    artist: ArtistSummary;
+    album: AlbumSummary;
+    topRvws: ReviewSummary[];
+}
 
-export interface Album {
-    id: number;
+// ---------- RVWs y comentarios ----------
+
+/** Lo reseñado, con lo necesario para enseñarlo junto a la RVW */
+export interface ReviewTarget {
+    type: MediaType;
+    id: string;
     name: string;
-    coverUrl: string;
-    stats: {
-      minutes: number;
-      favs: number;
-      rvws: number;
-    }
+    imageUrl: string;
+    /** null cuando lo reseñado es el propio artista */
+    artist: ArtistSummary | null;
+    /** Nota media de la comunidad */
     score: number;
-    songs: Song[];
-    artist: Artist;
-    rvws: any[];
-    releaseDate: string;
 }
 
 export interface Review {
-    id: number;
-    user: User;
+    id: string;
+    author: UserSummary;
+    target: ReviewTarget;
     score: number;
     title: string;
     text: string;
-    //estado
-    type: 'artista' | 'album' | 'cancion';
-    //id del artista, album o cancion
-    comments: any[];
-    date: string;
-    //Fecha edicion
+    /** oculta = retirada por moderación */
+    status: 'publicada' | 'oculta';
+    createdAt: string;
+    editedAt: string | null;
+    stats: {
+        comments: number;
+        favs: number;
+    };
 }
 
-export interface User {
-    id: number;
-    name: string;
-    lastName: string;
-    pictureUrl: string;
-    username: string;
-    email: string;
-    password: string;
-    bio: string;
-    //privacidad
-    //rol
-    //email confirmado
+/** Para tarjetas y listas: un trozo del texto en vez del texto entero */
+export type ReviewSummary = Omit<Review, 'text'> & { excerpt: string };
+
+/** Los comentarios no van dentro de la RVW: se cargan aparte y por páginas */
+export interface Comment {
+    id: string;
+    reviewId: string;
+    author: UserSummary;
+    text: string;
+    createdAt: string;
+    /** Si es una respuesta, el comentario al que responde */
+    parentId: string | null;
     stats: {
-      reviews: number;
-      followers: number;
-      following: number;
-    }
-    topSongs: Song[];
-    //date: string;
-    //lastLoginDate: string;
-    //usuarios bloqueados
-    //preferencias notis
+        favs: number;
+        replies: number;
+    };
+}
+
+// ---------- Usuarios ----------
+
+/** Lo que ve cualquiera en /user/[username]. Nunca lleva email ni contraseña */
+export interface PublicProfile {
+    id: string;
+    /** Sin la @ delante: la pone la pantalla */
+    username: string;
+    name: string;
+    lastName: string | null;
+    pictureUrl: string;
+    bio: string;
+    privacy: 'publica' | 'privada';
+    /** desactivada: la ha cerrado su dueño o un admin la ha suspendido o baneado */
+    status: 'activa' | 'desactivada';
+    stats: {
+        rvws: number;
+        followers: number;
+        following: number;
+    };
+    /** Siempre 4 huecos; null = hueco vacío */
+    topSongs: (SongSummary | null)[];
+}
+
+export type NotificationKey = 'comments' | 'favs' | 'follows';
+export type NotificationChannels = { bell: boolean; email: boolean };
+
+/** El usuario de la sesión: lo público más sus datos privados.
+ *  Los bloqueados y a quién sigue se consultan aparte */
+export interface CurrentUser extends PublicProfile {
+    email: string;
+    emailVerified: boolean;
+    role: 'usuario' | 'admin';
+    showFullName: boolean;
+    notificationPrefs: Record<NotificationKey, NotificationChannels>;
+    createdAt: string;
 }

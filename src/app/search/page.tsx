@@ -4,8 +4,10 @@ import MediaCard from '../../../components/MediaCard/MediaCard';
 import ArtistCard from '../../../components/ArtistCard/ArtistCard';
 import Tabs from '../../../components/Tabs/Tabs';
 import {
+    MIN_QUERY_LENGTH,
     SEARCH_TYPES,
     countResults,
+    isLongEnough,
     parseSearchQuery,
     parseSearchType,
     searchCatalog,
@@ -37,12 +39,14 @@ async function SearchContent({ searchParams }: { searchParams: SearchParams }) {
     // ?tipo= que no existe: se ve "Todo"
     const type = parseSearchType(params.tipo);
 
-    if (query === '') {
+    if (!isLongEnough(query)) {
         return (
             <>
                 <h1 className="page-title search-page-title">Buscar</h1>
                 <p className="search-page-message">
-                    Escribe en el buscador para encontrar canciones, álbumes, artistas o usuarios.
+                    {query === ''
+                        ? 'Escribe en el buscador para encontrar canciones, álbumes, artistas o usuarios.'
+                        : `Escribe al menos ${MIN_QUERY_LENGTH} letras para buscar.`}
                 </p>
             </>
         );

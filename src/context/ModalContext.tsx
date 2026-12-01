@@ -2,14 +2,14 @@
 
 import { createContext, useContext, useState, ReactNode } from 'react';
 import type { ReportTarget } from '@/app/lib/reports';
-import type { Review } from '@/types/music';
+import type { MediaType } from '@/types/music';
 
 type ModalType = 'register' | 'login' | 'forgot' | 'add' | 'report' | null;
 
 /** Qué se va a reseñar al abrir el modal de crear RVW desde una ficha */
 export interface AddTarget {
-  type: Review['type'];
-  id: number;
+  type: MediaType;
+  id: string;
 }
 
 interface ModalContextType {

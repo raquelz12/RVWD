@@ -23,7 +23,10 @@ function BottomNavContent() {
     const [notifOpenOn, setNotifOpenOn] = useState<string | null>(null);
     const isNotifOpen = notifOpenOn !== null && notifOpenOn === pathname;
     const setIsNotifOpen = (open: boolean) => setNotifOpenOn(open ? pathname : null);
-    const [isSearchOpen, setIsSearchOpen] = useState(false);
+    // Igual con la barra de búsqueda: se cierra sola al cambiar de página
+    const [searchOpenOn, setSearchOpenOn] = useState<string | null>(null);
+    const isSearchOpen = searchOpenOn !== null && searchOpenOn === pathname;
+    const setIsSearchOpen = (open: boolean) => setSearchOpenOn(open ? pathname : null);
     const navRef = useRef<HTMLElement>(null);
     const searchPanelRef = useRef<HTMLDivElement>(null);
     const notifButtonRef = useRef<HTMLButtonElement>(null);
@@ -39,21 +42,16 @@ function BottomNavContent() {
         setIsSearchOpen(!isSearchOpen);
     };
 
-    // La barra de búsqueda se cierra al cambiar de página
-    useEffect(() => {
-        setIsSearchOpen(false);
-    }, [pathname]);
-
-    // ...y al tocar fuera de la barra inferior y del buscador, o pulsar Escape
+    // La barra de búsqueda también se cierra al tocar fuera de la barra inferior y del buscador, o pulsar Escape
     useEffect(() => {
         if (!isSearchOpen) return;
         const handlePointerDown = (event: PointerEvent) => {
             const target = event.target as Node;
             if (navRef.current?.contains(target) || searchPanelRef.current?.contains(target)) return;
-            setIsSearchOpen(false);
+            setSearchOpenOn(null);
         };
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') setIsSearchOpen(false);
+            if (event.key === 'Escape') setSearchOpenOn(null);
         };
         document.addEventListener('pointerdown', handlePointerDown);
         document.addEventListener('keydown', handleKeyDown);
