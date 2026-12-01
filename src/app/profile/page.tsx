@@ -13,6 +13,7 @@ import Carousel from '../../../components/Carousel/Carousel';
 import ProfileStats from '../../../components/ProfileStats/ProfileStats';
 import Rvw from '../../../components/Rvw/Rvw';
 import SearchResults from '../../../components/SearchResults/SearchResults';
+import { pickerEmptyText, searchPicker } from '@/app/lib/search';
 
 interface SongData {
     id: string;
@@ -59,7 +60,6 @@ const MAX_BIO_LENGTH = 300;
 /* Lo que duran las animaciones de quitar canción y cerrar buscador (top-songs.css) */
 const SLOT_ANIMATION_MS = 400;
 
-const matches = (text: string, query: string) => text.toLowerCase().includes(query.trim().toLowerCase());
 
 // Las fotos elegidas en el navegador son URLs blob: temporales que hay que liberar
 const revokeIfBlob = (url: string) => {
@@ -204,9 +204,7 @@ export default function ProfilePage() {
     const validTopSongs = profileData.topSongs.filter((s): s is SongData => s !== null);
     const isInTopSongs = (song: SongData) => validTopSongs.some((s) => s.id === song.id);
 
-    const searchResultsSongs = hasOpenSearch
-        ? SONGS_LIST.filter((s) => matches(s.title, songSearchQuery)).slice(0, 5)
-        : [];
+    const searchResultsSongs = searchPicker(SONGS_LIST, songSearchQuery, (s) => [s.title]);
 
     const openSlotSearch = (slotIndex: number) => {
         // Fuera del modo edición, pulsar un hueco vacío entra en edición y abre su buscador
@@ -308,7 +306,7 @@ export default function ProfilePage() {
                         {hasOpenSearch && (
                             <SearchResults
                                 className="slot-search-dropdown"
-                                notFound={`No se encontró "${songSearchQuery}"`}
+                                notFound={pickerEmptyText(songSearchQuery, `No se encontró "${songSearchQuery}"`)}
                                 items={searchResultsSongs.map((resultSong) => {
                                     const alreadyInTop = isInTopSongs(resultSong);
                                     return {
