@@ -1,0 +1,104 @@
+// Configuración de Better Auth (servidor). Usa las tablas de src/db/schema/auth.ts.
+// Lee BETTER_AUTH_SECRET y BETTER_AUTH_URL de las variables de entorno.
+import 'server-only';
+import { betterAuth } from 'better-auth';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { nextCookies } from 'better-auth/next-js';
+import { admin, username } from 'better-auth/plugins';
+import { eq } from 'drizzle-orm';
+import { db } from '@/db';
+import * as schema from '@/db/schema';
+import {
+    RESET_LINK_SECONDS,
+    USERNAME_MAX_LENGTH,
+    USERNAME_MIN_LENGTH,
+    VERIFY_LINK_SECONDS,
+    isValidUsername,
+} from '@/app/lib/accountRules';
+import { PASSWORD_MIN_LENGTH } from '@/app/lib/passwordReset';
+import { sendEmail } from './email';
+
+export const auth = betterAuth({
+    database: drizzleAdapter(db, {
+        provider: 'pg',
+        schema,
+        // La conexión HTTP de Neon no admite transacciones; con Postgres el adaptador no las necesita
+        transaction: false,
+    }),
+
+    emailAndPassword: {
+        enabled: true,
+        // No se puede entrar hasta confirmar el email
+        requireEmailVerification: true,
+        minPasswordLength: PASSWORD_MIN_LENGTH,
+        resetPasswordTokenExpiresIn: RESET_LINK_SECONDS,
+        // Al cambiar la contraseña con el enlace del correo se cierran las sesiones abiertas
+        revokeSessionsOnPasswordReset: true,
+        sendResetPassword: async ({ user, url }) => {
+            await sendEmail({
+                to: user.email,
+                subject: 'Cambia tu contraseña de RVWD',
+                text: 'Has pedido cambiar tu contraseña. El enlace caduca en 1 hora. Si no has sido tú, ignora este correo.',
+                url,
+            });
+        },
+    },
+
+    emailVerification: {
+        sendOnSignUp: true,
+        expiresIn: VERIFY_LINK_SECONDS,
+        // Sirve para la cuenta nueva y para el email nuevo de Ajustes
+        sendVerificationEmail: async ({ user, url }) => {
+            await sendEmail({
+                to: user.email,
+                subject: 'Confirma tu email en RVWD',
+                text: 'Confirma tu email con el enlace. Caduca en 24 horas.',
+                url,
+            });
+        },
+    },
+
+    user: {
+        changeEmail: { enabled: true },
+        // La acción de eliminar perfil (con la casilla de borrar también el contenido) se hace en el paso 3.5
+        deleteUser: { enabled: true },
+        // Columnas propias de `user` (ver src/db/schema/auth.ts). input: false = no se pueden mandar al registrarse
+        additionalFields: {
+            lastName: { type: 'string', required: false },
+            bio: { type: 'string', required: false, defaultValue: '', input: false },
+            privacy: { type: ['publica', 'privada'], required: false, defaultValue: 'publica', input: false },
+            showFullName: { type: 'boolean', required: false, defaultValue: true, input: false },
+            notificationPrefs: { type: 'json', required: false, input: false },
+            lastLoginAt: { type: 'date', required: false, input: false },
+            deactivatedAt: { type: 'date', required: false, input: false },
+        },
+    },
+
+    databaseHooks: {
+        session: {
+            create: {
+                // Cada inicio de sesión apunta la fecha (la ve admin en la ficha del usuario)
+                after: async (session) => {
+                    await db.update(schema.user).set({ lastLoginAt: new Date() }).where(eq(schema.user.id, session.userId));
+                },
+            },
+        },
+    },
+
+    plugins: [
+        username({
+            minUsernameLength: USERNAME_MIN_LENGTH,
+            maxUsernameLength: USERNAME_MAX_LENGTH,
+            usernameValidator: isValidUsername,
+        }),
+        admin({
+            // Los mismos valores que el enum user_role de la base de datos
+            defaultRole: 'usuario',
+            adminRoles: ['admin'],
+        }),
+        // Siempre el último: deja que las Server Actions pongan las cookies de sesión
+        nextCookies(),
+    ],
+});
+
+export type Session = typeof auth.$Infer.Session;
