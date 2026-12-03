@@ -2,6 +2,8 @@
 
 Una red social para reseñar música y descubrir música nueva a través de la gente que sigues.
 
+**Demo:** [rvwd-demo.vercel.app](https://rvwd-demo.vercel.app/) (funciona con datos de prueba, así que el inicio de sesión y el contenido son simulados)
+
 ## Estado del proyecto
 
 Está en desarrollo. El front está terminado y funciona con datos de prueba, y ahora estoy montando el backend.
