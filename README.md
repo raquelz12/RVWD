@@ -1,36 +1,71 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# RVWD
 
-## Getting Started
+Una red social para reseñar música y descubrir música nueva a través de la gente que sigues.
 
-First, run the development server:
+## Estado del proyecto
+
+Está en desarrollo. El front está terminado y funciona con datos de prueba, y ahora estoy montando el backend.
+
+## Qué se puede hacer
+
+En la parte de usuario:
+
+- Escribir reseñas (RVWS) de artistas, álbumes y canciones, con nota del 0 al 10.
+- Comentar y dar fav a las reseñas de otros.
+- Ver la ficha de cada artista, álbum o canción, con su nota media y sus reseñas.
+- Seguir a otros usuarios y ver su actividad en el feed. Las cuentas pueden ser públicas o privadas.
+- Buscar artistas, discos, canciones y usuarios (da igual si escribes con tildes o sin ellas).
+- Recibir notificaciones, configurar la cuenta y la privacidad, y eliminar la cuenta si quieres.
+- Registrarse, verificar el email y recuperar la contraseña.
+- Denunciar contenido, y escribir al equipo por contacto o sugerencias.
+
+Y un panel de administración con:
+
+- Estadísticas de uso con gráficas.
+- Moderación de denuncias, contenido y usuarios, con avisos, suspensiones y baneos.
+- Una bandeja con los mensajes de contacto y sugerencias.
+- Ajustes de la web, como el modo mantenimiento o los textos legales.
+
+Todo está pensado primero para móvil y he intentado cuidar la accesibilidad (uso con teclado, etiquetas ARIA y foco en los modales).
+
+## Tecnologías
+
+- Next.js 16 (App Router) con React 19 y TypeScript
+- Tailwind CSS 4
+- PostgreSQL en Neon
+- Drizzle ORM
+- Better Auth
+
+Más adelante añadiré Resend para los correos, MusicBrainz para los datos musicales y Vercel para el despliegue.
+
+## Cómo ejecutarlo
+
+Necesitas Node 20 y una base de datos PostgreSQL. Yo uso un proyecto gratuito de [Neon](https://neon.tech).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/raquelz12/RVWD.git
+cd RVWD
+npm install
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Rellena las variables de `.env.local` (en `.env.example` está explicado qué va en cada una) y después:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run db:migrate
+npm run dev
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+La app queda en http://localhost:3000. En local los correos no se envían: se muestran en la terminal.
 
-## Learn More
+## Lo que falta
 
-To learn more about Next.js, take a look at the following resources:
+- [x] Front completo con datos de prueba
+- [x] Esquema de la base de datos
+- [ ] Conectar la autenticación a las pantallas y enviar correos de verdad
+- [ ] Traer el catálogo musical de MusicBrainz
+- [ ] Reseñas, comentarios, feed, seguidores y notificaciones con datos reales
+- [ ] Moderación y panel de admin con datos reales
+- [ ] Límites de peticiones y tests
+- [ ] Desplegar en Vercel
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
