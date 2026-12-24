@@ -2,6 +2,8 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { useLogout } from '@/lib/useLogout';
+import '@/styles/forms.css';
 import '@/styles/top-songs.css';
 import './profile.css';
 import MediaCard from '../../../components/MediaCard/MediaCard';
@@ -28,6 +30,19 @@ interface ProfileData {
     bio: string;
     avatarUrl: string;
     topSongs: (SongData | null)[];
+}
+
+/** Solo icono: si falla, el aviso sale debajo de los botones */
+function LogoutButton() {
+    const { logout, label, pending, failed } = useLogout();
+    return (
+        <>
+            <button type="button" className="profile-btn is-secondary" onClick={logout} disabled={pending} aria-label={label} title={label}>
+                <img src="/arrow-right-from-bracket-solid-full.svg" alt="" />
+            </button>
+            {failed && <p className="form-error profile-logout-error" role="alert">No se ha podido cerrar la sesión.</p>}
+        </>
+    );
 }
 
 // TODO: todo esto vendrá del backend
@@ -407,6 +422,7 @@ export default function ProfilePage() {
                                         <Link href="/settings" className="profile-btn" aria-label="Ajustes">
                                             <img src="/gear-solid-full.svg" alt="" />
                                         </Link>
+                                        <LogoutButton />
                                     </div>
                                 )}
                             </div>

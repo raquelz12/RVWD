@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useLogout } from '@/lib/useLogout';
 import { ADMIN_LINKS, ADMIN_SETTINGS_LINK, getBadge, isActivePath } from '@/app/lib/adminNav';
 import './Header.css';
 
@@ -11,7 +11,7 @@ interface Props {
 }
 
 export default function AdminHeader({ pathname }: Props) {
-    const router = useRouter();
+    const { logout, label: logoutLabel } = useLogout();
     const [isAccountOpen, setIsAccountOpen] = useState(false);
     const accountRef = useRef<HTMLDivElement>(null);
 
@@ -25,10 +25,6 @@ export default function AdminHeader({ pathname }: Props) {
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
-    const handleLogout = () => {
-        setIsAccountOpen(false);
-        router.push('/');
-    };
 
     return (
         <header className="header admin-header">
@@ -77,8 +73,8 @@ export default function AdminHeader({ pathname }: Props) {
                             >
                                 Ajustes
                             </Link>
-                            <button className="admin-account-item danger" role="menuitem" onClick={handleLogout}>
-                                Cerrar sesión
+                            <button className="admin-account-item danger" role="menuitem" onClick={logout}>
+                                {logoutLabel}
                             </button>
                         </div>
                     )}

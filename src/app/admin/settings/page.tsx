@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { useLogout } from '@/lib/useLogout';
 import Button from '../../../../components/Button/Button';
 import Toggle from '../../../../components/Toggle/Toggle';
 import Select from '../../../../components/Select/Select';
@@ -1095,15 +1095,14 @@ function LegalSectionSettings({ notify }: { notify: Notify }) {
    ========================================= */
 
 function SessionSection() {
-    const router = useRouter();
-    // TODO: cerrar sesión de verdad cuando haya autenticación
+    const { logout, label } = useLogout();
     return (
         <OptionRow
             label="Cerrar sesión"
             description="Saldrás de la cuenta de admin en este dispositivo."
-            actionLabel="Cerrar sesión"
+            actionLabel={label}
             danger
-            onClick={() => router.push('/')}
+            onClick={logout}
         />
     );
 }

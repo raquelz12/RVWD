@@ -6,7 +6,7 @@ import Button from '../../Button/Button';
 import Input from '../../Input/Input';
 import { useModal } from '@/context/ModalContext';
 import GoogleButton from '../GoogleButton/GoogleButton';
-import { authClient } from '@/lib/auth-client';
+import { authClient, tryAuth } from '@/lib/auth-client';
 import { isValidUsername, USERNAME_RULES_TEXT } from '@/app/lib/accountRules';
 import { authErrorMessage } from '@/app/lib/authErrors';
 import { VERIFY_CALLBACK_URL, VERIFY_LINK_DURATION } from '@/app/lib/emailVerification';
@@ -113,14 +113,14 @@ export default function RegisterModal({ isOpen, onClose, googleEnabled = false }
 
     const current = attempt.current;
     setPending(true);
-    const { error } = await authClient.signUp.email({
+    const { error } = await tryAuth(authClient.signUp.email({
       username: cleanUsername,
       // Es obligatorio y el formulario no lo pide: se cambia después en Ajustes
       name: cleanUsername,
       email: cleanEmail,
       password,
       callbackURL: VERIFY_CALLBACK_URL,
-    });
+    }));
     if (current !== attempt.current) return;
     setPending(false);
 
@@ -140,7 +140,7 @@ export default function RegisterModal({ isOpen, onClose, googleEnabled = false }
     const current = attempt.current;
     setResendError('');
     setPending(true);
-    const { error } = await authClient.sendVerificationEmail({ email: sentTo, callbackURL: VERIFY_CALLBACK_URL });
+    const { error } = await tryAuth(authClient.sendVerificationEmail({ email: sentTo, callbackURL: VERIFY_CALLBACK_URL }));
     if (current !== attempt.current) return;
     setPending(false);
     if (error) setResendError(authErrorMessage(error));

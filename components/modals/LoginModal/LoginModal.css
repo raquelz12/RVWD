@@ -1,0 +1,11 @@
+/* El resto de piezas (.modal-header, .form-group...) están en Modal.css y src/styles/forms.css */
+
+/* Reciben el foco por código al cambiar de vista, para que se lean; no son interactivos, no hace falta marcarlos */
+.login-focus:focus {
+    outline: none;
+}
+
+/* Un correo largo no debe desbordar el panel en móvil */
+.login-email {
+    overflow-wrap: anywhere;
+}

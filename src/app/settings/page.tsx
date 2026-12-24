@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import { useLogout } from '@/lib/useLogout';
 import Toggle from '../../../components/Toggle/Toggle';
 import Select from '../../../components/Select/Select';
 import Input from '../../../components/Input/Input';
@@ -87,8 +88,8 @@ export default function SettingsPage() {
         setToast('Guardado');
     };
 
-    // TODO: cerrar sesión y borrar la cuenta de verdad cuando haya autenticación
-    const logout = () => router.push('/');
+    const { logout, label: logoutLabel } = useLogout();
+    // TODO: borrar la cuenta de verdad (paso 3.5)
     const deleteProfile = () => {
         closeModal();
         router.push('/');
@@ -249,7 +250,7 @@ export default function SettingsPage() {
             icon: '/arrow-right-from-bracket-solid-full.svg',
             content: (
                 <>
-                    <OptionRow label="Cerrar sesión" description="Saldrás de tu cuenta en este dispositivo." actionLabel="Cerrar sesión" onClick={logout} />
+                    <OptionRow label="Cerrar sesión" description="Saldrás de tu cuenta en este dispositivo." actionLabel={logoutLabel} onClick={logout} />
                     <OptionRow
                         label="Eliminar perfil"
                         description="Se borrarán tu perfil, reseñas y datos de forma permanente. No se puede deshacer."

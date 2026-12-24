@@ -16,11 +16,25 @@ import {
     isValidUsername,
 } from '@/app/lib/accountRules';
 import { PASSWORD_MIN_LENGTH } from '@/app/lib/passwordReset';
+import { CONTACT_EMAIL } from '@/app/lib/siteSettings';
 import { sendEmail } from './email';
 import { generateUsername } from './username';
 
 // Sin las claves de Google (ver .env.example) todo lo demás funciona igual
 const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
+
+/** Lo que ve al entrar una cuenta baneada (sin fecha de fin) o suspendida (con ella) */
+function bannedMessage(banExpires: unknown): string {
+    const help = `Si crees que es un error, escríbenos a ${CONTACT_EMAIL}.`;
+    if (!banExpires) return `Tu cuenta está baneada. ${help}`;
+    const until = new Intl.DateTimeFormat('es-ES', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: 'Europe/Madrid',
+    }).format(new Date(banExpires as string | Date));
+    return `Tu cuenta está suspendida hasta el ${until}. ${help}`;
+}
 
 export const auth = betterAuth({
     database: drizzleAdapter(db, {
@@ -128,6 +142,7 @@ export const auth = betterAuth({
             // Los mismos valores que el enum user_role de la base de datos
             defaultRole: 'usuario',
             adminRoles: ['admin'],
+            bannedUserMessage: (user) => bannedMessage(user.banExpires),
         }),
         // Siempre el último: deja que las Server Actions pongan las cookies de sesión
         nextCookies(),

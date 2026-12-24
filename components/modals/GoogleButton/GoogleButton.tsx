@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Button from '../../Button/Button';
-import { authClient } from '@/lib/auth-client';
+import { authClient, tryAuth } from '@/lib/auth-client';
 import { authErrorMessage } from '@/app/lib/authErrors';
 import '@/styles/forms.css';
 
@@ -22,13 +22,13 @@ export default function GoogleButton({ signUp = false, canContinue }: GoogleButt
     if (canContinue && !canContinue()) return;
     setPending(true);
     // Si va bien, el propio cliente lleva a la página de Google
-    const { error: signInError } = await authClient.signIn.social({
+    const { error: signInError } = await tryAuth(authClient.signIn.social({
       provider: 'google',
       requestSignUp: signUp,
       callbackURL: '/feed',
       newUserCallbackURL: '/onboarding',
       errorCallbackURL: '/auth-error',
-    });
+    }));
     setPending(false);
     if (signInError) setError(authErrorMessage(signInError));
   };

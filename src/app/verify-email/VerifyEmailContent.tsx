@@ -8,7 +8,7 @@ import { CONTACT_EMAIL } from '../lib/siteSettings';
 import { authErrorMessage } from '../lib/authErrors';
 import { isValidEmail } from '../lib/passwordReset';
 import { VERIFY_CALLBACK_URL, VERIFY_LINK_DURATION, type VerifyStatus } from '../lib/emailVerification';
-import { authClient } from '@/lib/auth-client';
+import { authClient, tryAuth } from '@/lib/auth-client';
 
 const CONFIRMED: Record<'confirmed' | 'email-changed', { title: string; text: string; href: string; action: string }> = {
     confirmed: {
@@ -70,10 +70,10 @@ export default function VerifyEmailContent({ status }: { status: VerifyStatus })
             return;
         }
         setPending(true);
-        const { error: sendError } = await authClient.sendVerificationEmail({
+        const { error: sendError } = await tryAuth(authClient.sendVerificationEmail({
             email: email.trim(),
             callbackURL: VERIFY_CALLBACK_URL,
-        });
+        }));
         setPending(false);
         if (sendError) setError(authErrorMessage(sendError));
         else setSent(true);
