@@ -1,12 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { authClient, tryAuth } from './auth-client';
 
 /** Cerrar sesión: borra la sesión en el servidor y su cookie, y lleva al inicio. `label` es el texto del botón */
 export function useLogout() {
-    const router = useRouter();
+
     const [status, setStatus] = useState<'idle' | 'pending' | 'failed'>('idle');
 
     const logout = async () => {
@@ -18,9 +17,8 @@ export function useLogout() {
             setStatus('failed');
             return;
         }
-        setStatus('idle');
-        router.push('/');
-        router.refresh();
+        // Carga completa y no router.push: así no queda en memoria ninguna página privada ya visitada
+        window.location.assign('/');
     };
 
     const label = { idle: 'Cerrar sesión', pending: 'Cerrando sesión…', failed: 'No se ha podido. Reintentar' }[status];

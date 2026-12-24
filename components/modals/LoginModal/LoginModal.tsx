@@ -31,7 +31,7 @@ interface Errors {
 }
 
 export default function LoginModal({ isOpen, onClose, googleEnabled = false }: LoginModalProps) {
-  const { openModal } = useModal();
+  const { openModal, loginTarget } = useModal();
   const router = useRouter();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -78,9 +78,9 @@ export default function LoginModal({ isOpen, onClose, googleEnabled = false }: L
       ? await tryAuth(authClient.signIn.email({ email: login, password }))
       : await tryAuth(authClient.signIn.username({ username: login, password }));
     if (current !== attempt.current) return;
-    setPending(false);
 
     if (error) {
+      setPending(false);
       if (error.code === 'EMAIL_NOT_VERIFIED') {
         setPassword('');
         setUnverified(true);
@@ -94,9 +94,15 @@ export default function LoginModal({ isOpen, onClose, googleEnabled = false }: L
     }
 
     const role = (data?.user as { role?: string | null } | undefined)?.role;
-    handleClose();
-    router.push(role === 'admin' ? '/admin/dashboard' : '/feed');
-    router.refresh();
+    // Se abrió al pulsar un botón que pide sesión: se queda en la página (en la portada no, que es para quien no ha entrado)
+    if (loginTarget === 'stay' && window.location.pathname !== '/') {
+      handleClose();
+      router.refresh();
+      return;
+    }
+    const target = typeof loginTarget === 'object' ? loginTarget?.path : undefined;
+    // Carga completa y no router.push: las páginas precargadas sin sesión son redirecciones al login
+    window.location.assign(target ?? (role === 'admin' ? '/admin/dashboard' : '/feed'));
   };
 
   const edit = (setter: (value: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {

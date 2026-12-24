@@ -1,4 +1,6 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
+import { requireAdmin } from '@/lib/session';
 import { BarChart, StatCard } from '../stats/charts';
 import { PERIODS, getStats } from '../stats/mockStats';
 import { MOCK_INBOX, isOpen, statusClass } from '../inbox/mockInbox';
@@ -15,8 +17,18 @@ const usernameOf = (userId: string) => MOCK_USERS.find((u) => u.id === userId)?.
 
 const byNewest =(a: { createdAt: string }, b: { createdAt: string }) => b.createdAt.localeCompare(a.createdAt);
 
-// Resumen del panel: todo sale de los mismos datos de prueba que Denuncias, Bandeja y Estadísticas
 export default function AdminDashboard() {
+    return (
+        <Suspense fallback={null}>
+            <Dashboard />
+        </Suspense>
+    );
+}
+
+// Resumen del panel: todo sale de los mismos datos de prueba que Denuncias, Bandeja y Estadísticas
+async function Dashboard() {
+    // Además del layout: sin esto, el contenido llegaría en el HTML aunque se viera el 404
+    const admin = await requireAdmin();
     const pendingReports = MOCK_REPORTS.filter((r) => r.status === 'En revisión').sort(byNewest);
     const openSuggestions = MOCK_INBOX.filter((m) => m.type === 'suggestion' && isOpen(m.status)).sort(byNewest);
     const unreadContact = MOCK_INBOX.filter((m) => m.type === 'contact' && !m.read).length;
@@ -29,8 +41,7 @@ export default function AdminDashboard() {
     return (
         <div className="admin-list-container">
             <header className="admin-list-header">
-                {/* TODO: con sesión, el nombre del admin conectado */}
-                <h1 className="page-title">Hola, Raquel.</h1>
+                <h1 className="page-title">Hola, {admin.fullName}.</h1>
                 <p>¿Buen día para ser admin, verdad?</p>
             </header>
 

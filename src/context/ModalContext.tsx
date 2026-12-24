@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, ReactNode } from 'react';
 import type { ReportTarget } from '@/app/lib/reports';
+import { useCurrentUser } from '@/lib/useCurrentUser';
 import type { MediaType } from '@/types/music';
 
 type ModalType = 'register' | 'login' | 'forgot' | 'add' | 'report' | null;
@@ -12,9 +13,18 @@ export interface AddTarget {
   id: string;
 }
 
+/** A dónde ir al iniciar sesión: una ruta, quedarse en la página o, con null, la de siempre (feed o panel) */
+export type LoginTarget = { path: string } | 'stay' | null;
+
 interface ModalContextType {
   activeModal: ModalType;
+  /** Crear RVW ('add') pide sesión: sin ella se abre el login */
   openModal: (modal: ModalType) => void;
+  /** Abre el login y, al entrar, va a esa ruta */
+  openLogin: (next: string | null) => void;
+  loginTarget: LoginTarget;
+  /** Hace la acción si hay sesión; si no, abre el login (y al entrar se queda en la página) */
+  requireLogin: (action: () => void) => void;
   closeModal: () => void;
   /** Qué se está denunciando (solo con el modal de denuncia abierto) */
   reportTarget: ReportTarget | null;
@@ -33,23 +43,45 @@ export function ModalProvider({ children }: { children: ReactNode }) {
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [addTarget, setAddTarget] = useState<AddTarget | null>(null);
 
-  const openModal = (modal: ModalType) => setActiveModal(modal);
+  const [loginTarget, setLoginTarget] = useState<LoginTarget>(null);
+  const { user, isPending } = useCurrentUser();
+
+  // Mientras no se sabe si hay sesión se deja pasar: quien decide de verdad es el servidor
+  const requireLogin = (action: () => void) => {
+    if (user || isPending) {
+      action();
+      return;
+    }
+    setLoginTarget('stay');
+    setActiveModal('login');
+  };
+
+  const openLogin = (next: string | null) => {
+    setLoginTarget(next ? { path: next } : null);
+    setActiveModal('login');
+  };
+
+  const openModal = (modal: ModalType) => {
+    if (modal === 'add') requireLogin(() => setActiveModal('add'));
+    else setActiveModal(modal);
+  };
   const closeModal = () => {
     setActiveModal(null);
+    setLoginTarget(null);
     setReportTarget(null);
     setAddTarget(null);
   };
-  const openReport = (target: ReportTarget) => {
+  const openReport = (target: ReportTarget) => requireLogin(() => {
     setReportTarget(target);
     setActiveModal('report');
-  };
-  const openAdd = (target?: AddTarget) => {
+  });
+  const openAdd = (target?: AddTarget) => requireLogin(() => {
     setAddTarget(target ?? null);
     setActiveModal('add');
-  };
+  });
 
   return (
-    <ModalContext.Provider value={{ activeModal, openModal, closeModal, reportTarget, openReport, addTarget, openAdd }}>
+    <ModalContext.Provider value={{ activeModal, openModal, openLogin, loginTarget, requireLogin, closeModal, reportTarget, openReport, addTarget, openAdd }}>
       {children}
     </ModalContext.Provider>
   );

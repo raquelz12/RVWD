@@ -7,10 +7,15 @@ import './Header.css';
 import GlobalSearch from '../GlobalSearch/GlobalSearch';
 import NotificationDropdown from '../NotificationDropdown/NotificationDropdown';
 import AdminHeader from './AdminHeader';
+import Button from '../Button/Button';
+import { useModal } from '@/context/ModalContext';
+import { useCurrentUser } from '@/lib/useCurrentUser';
 import { isAdminPath } from '@/app/lib/adminNav';
 import { parseSearchQuery } from '@/app/lib/search';
 
 function HeaderContent() {
+    const { openModal } = useModal();
+    const { user, isPending, isAdmin } = useCurrentUser();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     // En /search el buscador enseña lo buscado; la key lo vacía al irse de ahí o buscar otra cosa
@@ -29,8 +34,10 @@ function HeaderContent() {
     const isProfile = isActive('/profile');
 
     // En /admin el header es el del panel de admin
+    // (a quien no lo es, ahí le sale un 404 con la cabecera normal)
     if (isAdminPath(pathname)) {
-        return <AdminHeader pathname={pathname} />;
+        if (isAdmin) return <AdminHeader pathname={pathname} />;
+        if (isPending) return <HeaderFallback />;
     }
 
     return (
@@ -40,7 +47,7 @@ function HeaderContent() {
             <div className="nav-links">
                 <GlobalSearch key={currentQuery} initialQuery={currentQuery} />
 
-                <div className="user-profile">
+                {user && <div className="user-profile">
                     <Link
                         href="/feed"
                         className={`nav-button ${isFeed ? 'active' : ''}`}
@@ -77,8 +84,15 @@ function HeaderContent() {
                     >
                         <span className="icon-user"></span>
                     </Link>
-                </div>
+                </div>}
             </div>
+            {/* Sin sesión, también en móvil. Hasta saberlo no se enseña ni una cosa ni la otra */}
+            {!user && !isPending && (
+                <div className="header-guest">
+                    <Button type="button" variant="outline" onClick={() => openModal('login')}>Iniciar sesión</Button>
+                    <Button type="button" variant="primary" onClick={() => openModal('register')}>Registrarse</Button>
+                </div>
+            )}
         </header>
     );
 }

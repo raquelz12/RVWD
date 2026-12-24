@@ -10,6 +10,7 @@ import SideDrawer from '../../../components/SideDrawer/SideDrawer';
 import Link from 'next/link';
 import { mockAlbums } from '../lib/mockData';
 import Rvw from '../../../components/Rvw/Rvw';
+import RequireSession from '../../../components/RequireSession/RequireSession';
 import { userHref } from '../lib/publicUsers';
 
 // TODO: vendrán del backend
@@ -22,7 +23,19 @@ const SIMILAR_USERS = [
 
 export const instant = false;
 
-export default async function Feed({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+interface FeedProps {
+    searchParams: Promise<{ tab?: string }>;
+}
+
+export default function FeedPage(props: FeedProps) {
+    return (
+        <RequireSession path="/feed">
+            <Feed {...props} />
+        </RequireSession>
+    );
+}
+
+async function Feed({ searchParams }: FeedProps) {
     const resolvedParams = await searchParams;
     const currentTab: FeedTab = resolvedParams.tab === 'descubrir' ? 'descubrir' : 'para-ti';
 

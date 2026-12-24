@@ -14,6 +14,7 @@ import MoreMenu, { type MoreMenuItem } from '../../../../components/MoreMenu/Mor
 import Rvw from '../../../../components/Rvw/Rvw';
 import { useModal } from '@/context/ModalContext';
 import { formatRelativeDate } from '@/app/lib/adminFilters';
+import { useCurrentUser } from '@/lib/useCurrentUser';
 import { useNowMinute } from '@/app/lib/useNowMinute';
 import { userHref } from '@/app/lib/publicUsers';
 import '@/styles/media-detail.css';
@@ -25,7 +26,6 @@ const COMMENT_MAX = 500;
 const REVIEW = {
     author: '@raquelz.12204',
     authorImage: '/placeholder.png',
-    own: true,
     type: 'Álbum' as const,
     title: 'No pasa nada hombre',
     artist: 'Clarent',
@@ -42,9 +42,6 @@ const REVIEW = {
     favoritesCount: 34,
 };
 
-// Usuario con la sesión iniciada (el que comenta)
-const ME = { name: '@raquelz.12204', image: '/placeholder.png' };
-
 interface ReviewComment {
     id: number;
     author: string;
@@ -53,7 +50,6 @@ interface ReviewComment {
     text: string;
     favs: number;
     replies: number;
-    own: boolean;
 }
 
 const COMMENTS: ReviewComment[] = [
@@ -65,7 +61,6 @@ const COMMENTS: ReviewComment[] = [
         text: 'Curabitur quis turpis quis sapien luctus iaculis. Aenean venenatis eros suscipit urna tristique congue ac non metus.',
         favs: 15,
         replies: 0,
-        own: false,
     },
 ];
 
@@ -82,7 +77,11 @@ function CommentDate({ iso, nowMinute, className }: { iso: string; nowMinute: nu
 
 function ReviewContent({ reviewId }: { reviewId: string }) {
     const router = useRouter();
-    const { openReport } = useModal();
+    const { openReport, requireLogin } = useModal();
+    const { user } = useCurrentUser();
+    // Con la sesión iniciada, quien comenta
+    const me = user && { name: `@${user.username}`, image: user.image ?? '/placeholder.png' };
+    const ownReview = me?.name === REVIEW.author;
     const nowMinute = useNowMinute();
 
     const [commentText, setCommentText] = useState('');
@@ -119,8 +118,11 @@ function ReviewContent({ reviewId }: { reviewId: string }) {
     };
 
     // TODO: enviar el comentario / la respuesta cuando haya backend
-    const submitComment = (e: React.FormEvent) => e.preventDefault();
-    const submitReply = (e: React.FormEvent) => e.preventDefault();
+    const submitComment = (e: React.FormEvent) => {
+        e.preventDefault();
+        requireLogin(() => {});
+    };
+    const submitReply = submitComment;
 
     // Enlace a un comentario (#comentario-N): en escritorio se baja hasta él; en móvil se abre el cajón en él
     useEffect(() => {
@@ -143,7 +145,7 @@ function ReviewContent({ reviewId }: { reviewId: string }) {
     // Opciones del menú ⋮ de un comentario: las de uno propio o las de uno de otra persona
     // TODO: editar / eliminar cuando haya backend
     const commentMenuItems = (comment: ReviewComment): MoreMenuItem[] =>
-        comment.own
+        comment.author === me?.name
             ? [{ label: 'Editar' }, 'divider', { label: 'Eliminar', danger: true }]
             : [
                   { label: 'Copiar enlace', copyPath: `/reviews/${reviewId}#comentario-${comment.id}` },
@@ -158,12 +160,12 @@ function ReviewContent({ reviewId }: { reviewId: string }) {
     // Menú ⋮ de la RVW en móvil: las mismas opciones que el de ReviewBigCard en escritorio
     const reviewMenuItems: MoreMenuItem[] = [
         { label: 'Ir al álbum', href: REVIEW.mediaHref },
-        ...(REVIEW.own
+        ...(ownReview
             ? []
             : [
                   {
                       label: isFollowed ? `Dejar de seguir a ${REVIEW.author}` : `Seguir a ${REVIEW.author}`,
-                      onClick: () => setIsFollowed((f) => !f),
+                      onClick: () => requireLogin(() => setIsFollowed((f) => !f)),
                   },
                   'divider' as const,
                   {
@@ -191,7 +193,7 @@ function ReviewContent({ reviewId }: { reviewId: string }) {
                 </div>
                 <div className="single-review-column">
                     <h1 className="page-title">
-                        {REVIEW.own ? (
+                        {ownReview ? (
                             <>Tu <Rvw>RVW</Rvw></>
                         ) : (
                             <>La <Rvw>RVW</Rvw> de {REVIEW.author}</>
@@ -202,7 +204,7 @@ function ReviewContent({ reviewId }: { reviewId: string }) {
                         userHref={userHref(REVIEW.author)}
                         userImageUrl={REVIEW.authorImage}
                         followed={false}
-                        ownReview={REVIEW.own}
+                        ownReview={ownReview}
                         reviewId={reviewId}
                         mediaHref={REVIEW.mediaHref}
                         type={REVIEW.type}
@@ -223,8 +225,8 @@ function ReviewContent({ reviewId }: { reviewId: string }) {
 
                     <form className="single-review-leave-comment" onSubmit={submitComment}>
                         <div className="single-review-user">
-                            <img className="single-review-user-avatar" src={ME.image} alt="" />
-                            <span className="single-review-user-name">{ME.name}</span>
+                            <img className="single-review-user-avatar" src={me?.image ?? '/placeholder.png'} alt="" />
+                            {me && <span className="single-review-user-name">{me.name}</span>}
                         </div>
                         <TextArea
                             aria-label="Escribe un comentario"
@@ -329,7 +331,7 @@ function ReviewContent({ reviewId }: { reviewId: string }) {
                     </div>
                     <div className="mobile-score-item">
                         <Score score={REVIEW.score} variant="red" input={false} />
-                        <span>{REVIEW.own ? 'Tu nota' : 'Su nota'}</span>
+                        <span>{ownReview ? 'Tu nota' : 'Su nota'}</span>
                     </div>
                 </div>
 
@@ -363,7 +365,7 @@ function ReviewContent({ reviewId }: { reviewId: string }) {
                 closeAboveWidth={768}
                 footer={
                     <form className="sheet-comment-form" onSubmit={submitComment}>
-                        <img src={ME.image} alt="" />
+                        <img src={me?.image ?? '/placeholder.png'} alt="" />
                         <div className="sheet-input-pill">
                             <Input
                                 type="text"
