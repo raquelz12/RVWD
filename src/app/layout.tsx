@@ -13,6 +13,9 @@ export const metadata: Metadata = {
   description: "Red social para compartir tus gustos musicales y descubrir nueva música",
 };
 
+// El botón «Continuar con Google» solo sale si están sus claves (ver .env.example)
+const googleEnabled = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
@@ -24,7 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Header />
           {children}
           <BottomNav />
-          <GlobalModals />
+          <GlobalModals googleEnabled={googleEnabled} />
           <RButton />
           <Footer />
         </ModalProvider>

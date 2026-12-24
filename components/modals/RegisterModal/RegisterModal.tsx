@@ -18,6 +18,8 @@ import Rvw from '../../Rvw/Rvw';
 export interface RegisterModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Enseña «Continuar con Google» */
+  googleEnabled?: boolean;
 }
 
 type Field = 'user' | 'email' | 'password' | 'password-repeat' | 'terms';
@@ -38,7 +40,7 @@ function FieldError({ field, errors }: { field: Field; errors: Errors }) {
   return <p id={`register-${field}-error`} className="form-error">{errors[field]}</p>;
 }
 
-export default function RegisterModal({ isOpen, onClose }: RegisterModalProps) {
+export default function RegisterModal({ isOpen, onClose, googleEnabled = false }: RegisterModalProps) {
   const { openModal } = useModal();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -256,13 +258,15 @@ export default function RegisterModal({ isOpen, onClose }: RegisterModalProps) {
           <Button variant="primary" type="submit" disabled={pending}>
             {pending ? 'Creando cuenta…' : 'Registrarse'}
           </Button>
-          <GoogleButton
-            signUp
-            canContinue={() => {
-              if (!acceptedTerms) showErrors({ terms: TERMS_ERROR });
-              return acceptedTerms;
-            }}
-          />
+          {googleEnabled && (
+            <GoogleButton
+              signUp
+              canContinue={() => {
+                if (!acceptedTerms) showErrors({ terms: TERMS_ERROR });
+                return acceptedTerms;
+              }}
+            />
+          )}
         </div>
       </form>
       <div className="modal-footer">

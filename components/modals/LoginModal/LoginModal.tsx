@@ -13,9 +13,11 @@ import Rvw from '../../Rvw/Rvw';
 export interface LoginModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Enseña «Continuar con Google» */
+  googleEnabled?: boolean;
 }
 
-export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
+export default function LoginModal({ isOpen, onClose, googleEnabled = false }: LoginModalProps) {
   const { openModal } = useModal();
   const router = useRouter();
   const [username, setUsername] = useState('');
@@ -82,7 +84,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
           <Button variant="primary" type="submit">
             Iniciar sesión
           </Button>
-          <GoogleButton />
+          {googleEnabled && <GoogleButton />}
         </div>
       </form>
       <div className="modal-footer">
