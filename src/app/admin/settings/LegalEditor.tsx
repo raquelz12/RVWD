@@ -57,12 +57,14 @@ export default function LegalEditor({ doc, onClose, onPublish }: Props) {
         }, 0);
     };
 
+    // El primer apartado al que le falta algo (-1 si están todos completos)
+    const incomplete = sections.findIndex((s) => !s.title.trim() || !s.body.trim());
+
     const handlePublish = () => {
         if (sections.length === 0) {
             setError('Añade al menos un apartado.');
             return;
         }
-        const incomplete = sections.findIndex((s) => !s.title.trim() || !s.body.trim());
         if (incomplete !== -1) {
             setError(`El apartado ${incomplete + 1} necesita título y texto.`);
             return;
@@ -112,6 +114,7 @@ export default function LegalEditor({ doc, onClose, onPublish }: Props) {
                                         onChange={(e) => updateSection(section.id, { title: e.target.value })}
                                         placeholder="Título del apartado"
                                         aria-label={`Título del apartado ${i + 1}`}
+                                        aria-invalid={error && i === incomplete && !section.title.trim() ? true : undefined}
                                     />
                                     <span className="legal-edit-tools">
                                         <button type="button" onClick={() => moveSection(i, -1)} disabled={i === 0} aria-label={`Subir el apartado ${i + 1}`}>
@@ -144,6 +147,7 @@ export default function LegalEditor({ doc, onClose, onPublish }: Props) {
                                     rows={Math.min(10, Math.max(3, section.body.split('\n').length + 1))}
                                     placeholder="Texto del apartado..."
                                     aria-label={`Texto del apartado ${i + 1}`}
+                                    aria-invalid={error && i === incomplete && !section.body.trim() ? true : undefined}
                                 />
                             </li>
                         ))}

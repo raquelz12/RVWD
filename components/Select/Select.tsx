@@ -18,6 +18,8 @@ interface SelectProps {
     labelledBy?: string;
     /** Nombre accesible cuando no hay etiqueta visible */
     ariaLabel?: string;
+    /** Lo marca en rojo: falta elegir algo. El texto del error lo pone el formulario */
+    invalid?: boolean;
 }
 
 /* Desplegable con el patrón "listbox": el botón abre la lista y el foco pasa a ella.
@@ -30,6 +32,7 @@ export default function Select({
     className = '',
     labelledBy,
     ariaLabel,
+    invalid = false,
 }: SelectProps) {
     const [isOpen, setIsOpen] = useState(false);
     const [activeIndex, setActiveIndex] = useState(-1);
@@ -128,7 +131,7 @@ export default function Select({
             <button
                 type="button"
                 ref={triggerRef}
-                className={`custom-select-trigger ${isOpen ? 'open' : ''}`.trim()}
+                className={['custom-select-trigger', isOpen ? 'open' : '', invalid ? 'invalid' : ''].filter(Boolean).join(' ')}
                 aria-haspopup="listbox"
                 aria-expanded={isOpen}
                 aria-controls={isOpen ? listId : undefined}

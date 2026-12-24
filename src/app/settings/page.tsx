@@ -276,6 +276,7 @@ export default function SettingsPage() {
                     <label className="settings-modal-label" htmlFor="settings-username">Nombre de usuario</label>
                     <Input
                         id="settings-username"
+                        aria-invalid={error ? true : undefined}
                         type="text"
                         autoComplete="username"
                         value={draft}
@@ -299,6 +300,7 @@ export default function SettingsPage() {
                     <label className="settings-modal-label" htmlFor="settings-email">Nuevo email</label>
                     <Input
                         id="settings-email"
+                        aria-invalid={error ? true : undefined}
                         type="email"
                         autoComplete="email"
                         value={draft}

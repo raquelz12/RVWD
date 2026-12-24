@@ -321,6 +321,7 @@ function AdminUserDetail({ initial }: { initial: AdminUser }) {
                     <span id="user-dialog-motivo-label" className="admin-dialog-label">Motivo</span>
                     <Select
                         labelledBy="user-dialog-motivo-label"
+                        invalid={!!error && !sanctionReason}
                         options={SANCTION_REASONS}
                         value={sanctionReason}
                         onChange={(val) => {
@@ -336,6 +337,7 @@ function AdminUserDetail({ initial }: { initial: AdminUser }) {
                     </label>
                     <TextArea
                         id="user-sanction-note"
+                        aria-invalid={error && !sanctionNote.trim() ? true : undefined}
                         value={sanctionNote}
                         onChange={(e) => {
                             setSanctionNote(e.target.value);
@@ -380,6 +382,7 @@ function AdminUserDetail({ initial }: { initial: AdminUser }) {
                     <span id="user-dialog-motivo-2-label" className="admin-dialog-label">Motivo</span>
                     <Select
                         labelledBy="user-dialog-motivo-2-label"
+                        invalid={!!error}
                         options={BAN_REASONS}
                         value={banReason}
                         onChange={(val) => {

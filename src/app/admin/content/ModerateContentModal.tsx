@@ -65,6 +65,7 @@ export default function ModerateContentModal({ action, item, pendingReports, onC
                 </label>
                 <TextArea
                     id="content-moderation-note"
+                    aria-invalid={error ? true : undefined}
                     value={note}
                     onChange={(e) => {
                         setNote(e.target.value);

@@ -5,8 +5,10 @@ import Link from 'next/link';
 import Button from '../../../components/Button/Button';
 import Input from '../../../components/Input/Input';
 import { CONTACT_EMAIL } from '../lib/siteSettings';
+import { authErrorMessage } from '../lib/authErrors';
 import { isValidEmail } from '../lib/passwordReset';
-import { VERIFY_LINK_DURATION, type VerifyTokenStatus } from '../lib/emailVerification';
+import { VERIFY_CALLBACK_URL, VERIFY_LINK_DURATION, type VerifyStatus } from '../lib/emailVerification';
+import { authClient } from '@/lib/auth-client';
 
 const CONFIRMED: Record<'confirmed' | 'email-changed', { title: string; text: string; href: string; action: string }> = {
     confirmed: {
@@ -26,7 +28,7 @@ const CONFIRMED: Record<'confirmed' | 'email-changed', { title: string; text: st
 const LINK_ERRORS: Record<'expired' | 'invalid', { title: string; text: string }> = {
     expired: {
         title: 'Este enlace ha caducado',
-        text: `Por seguridad, los enlaces para confirmar el correo duran ${VERIFY_LINK_DURATION}. Pide uno nuevo y ábrelo desde el último correo que te enviemos.`,
+        text: `Por seguridad, los enlaces para confirmar el correo duran ${VERIFY_LINK_DURATION}. Escribe tu correo para pedir uno nuevo y ábrelo desde el último correo que te enviemos.`,
     },
     invalid: {
         title: 'Este enlace no es válido',
@@ -34,10 +36,11 @@ const LINK_ERRORS: Record<'expired' | 'invalid', { title: string; text: string }
     },
 };
 
-export default function VerifyEmailContent({ status }: { status: VerifyTokenStatus }) {
+export default function VerifyEmailContent({ status }: { status: VerifyStatus }) {
     const [email, setEmail] = useState('');
     const [error, setError] = useState('');
-    // Con el enlace nuevo enviado se ve el aviso en vez del botón o el formulario
+    const [pending, setPending] = useState(false);
+    // Con el enlace nuevo enviado se ve el aviso en vez del formulario
     const [sent, setSent] = useState(false);
     const sentRef = useRef<HTMLParagraphElement>(null);
 
@@ -60,43 +63,32 @@ export default function VerifyEmailContent({ status }: { status: VerifyTokenStat
 
     const { title, text } = LINK_ERRORS[status];
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!isValidEmail(email)) {
             setError('Escribe un email válido.');
             return;
         }
-        // TODO: pedir al backend un correo de confirmación nuevo para ese email (y mostrar su error si falla)
-        setSent(true);
-    };
-
-    const resend = () => {
-        // TODO: pedir al backend un correo nuevo para la cuenta del token caducado (y mostrar su error si falla)
-        setSent(true);
+        setPending(true);
+        const { error: sendError } = await authClient.sendVerificationEmail({
+            email: email.trim(),
+            callbackURL: VERIFY_CALLBACK_URL,
+        });
+        setPending(false);
+        if (sendError) setError(authErrorMessage(sendError));
+        else setSent(true);
     };
 
     let action: React.ReactNode;
     if (sent) {
         action = (
             <p ref={sentRef} className="success-message verify-email-sent" tabIndex={-1}>
-                {/* Sin token válido no sabemos de quién es: mismo texto haya cuenta o no, como en recuperar contraseña */}
+                {/* El enlace no dice de quién era: mismo texto haya cuenta o no, como en recuperar contraseña */}
                 <span>
-                    {status === 'expired' ? (
-                        'Te hemos enviado un enlace nuevo al correo de tu cuenta.'
-                    ) : (
-                        <>
-                            Si hay una cuenta sin confirmar con <strong className="verify-email-address">{email.trim()}</strong>, te hemos enviado un enlace nuevo.
-                        </>
-                    )}{' '}
+                    Si hay una cuenta sin confirmar con <strong className="verify-email-address">{email.trim()}</strong>, te hemos enviado un enlace nuevo.{' '}
                     Caduca en {VERIFY_LINK_DURATION}. Si no lo ves, mira también en la carpeta de spam.
                 </span>
             </p>
-        );
-    } else if (status === 'expired') {
-        action = (
-            <Button type="button" className="status-action" onClick={resend}>
-                Enviar un enlace nuevo
-            </Button>
         );
     } else {
         action = (
@@ -124,7 +116,9 @@ export default function VerifyEmailContent({ status }: { status: VerifyTokenStat
                     </p>
                 )}
                 <p className="required-fields-note">* Campos obligatorios</p>
-                <Button type="submit" className="status-action">Enviar enlace</Button>
+                <Button type="submit" className="status-action" disabled={pending}>
+                    {pending ? 'Enviando…' : 'Enviar enlace'}
+                </Button>
             </form>
         );
     }

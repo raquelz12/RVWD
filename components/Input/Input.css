@@ -25,3 +25,15 @@
   border: 0.2rem solid color-mix(in srgb, var(--primary-white) 50%, transparent);
   background-color: color-mix(in srgb, var(--primary-white) 15%, transparent);
 }
+
+/* Con error: después de :hover y :focus-within para que el rojo se mantenga */
+.input[aria-invalid="true"] {
+  border-color: var(--danger-red);
+  background-color: color-mix(in srgb, var(--danger-red) 15%, transparent);
+}
+
+/* El contorno del foco también en rojo; separado, para distinguir qué campo lo tiene */
+.input[aria-invalid="true"]:focus-visible {
+  outline: 0.2rem solid var(--danger-red);
+  outline-offset: 0.2rem;
+}

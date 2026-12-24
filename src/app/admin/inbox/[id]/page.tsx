@@ -295,6 +295,7 @@ function AdminInboxDetail({ initial }: { initial: InboxMessage }) {
                         <TextArea
                             id={REPLY_BOX_ID}
                             aria-labelledby={REPLY_TITLE_ID}
+                            aria-invalid={replyError ? true : undefined}
                             value={replyText}
                             onChange={(e) => {
                                 setReplyText(e.target.value);

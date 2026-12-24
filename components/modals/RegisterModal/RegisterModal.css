@@ -14,6 +14,17 @@
     cursor: pointer;
 }
 
+/* Con error. Es una sombra y no un outline para que se siga viendo el foco */
+.register-terms input[type="checkbox"][aria-invalid="true"] {
+    border-radius: 0.3rem;
+    box-shadow: 0 0 0 0.2rem var(--danger-red);
+}
+
+.register-terms input[type="checkbox"][aria-invalid="true"]:focus-visible {
+    outline: 0.2rem solid var(--danger-red);
+    outline-offset: 0.4rem;
+}
+
 /* Aviso de «Revisa tu correo»: recibe el foco por código para que se lea; no es interactivo, no hace falta marcarlo */
 .register-sent:focus {
     outline: none;

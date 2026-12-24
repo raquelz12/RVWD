@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Modal from '../../Modal/Modal';
 import Button from '../../Button/Button';
 import Input from '../../Input/Input';
+import GoogleButton from '../GoogleButton/GoogleButton';
 import { useModal } from '@/context/ModalContext';
 import '@/styles/forms.css';
 import Rvw from '../../Rvw/Rvw';
@@ -81,10 +82,7 @@ export default function LoginModal({ isOpen, onClose }: LoginModalProps) {
           <Button variant="primary" type="submit">
             Iniciar sesión
           </Button>
-          {/* TODO: OAuth cuando haya backend */}
-          <Button type="button" variant="secondary">
-            Continuar con Google
-          </Button>
+          <GoogleButton />
         </div>
       </form>
       <div className="modal-footer">

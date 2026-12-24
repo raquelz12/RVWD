@@ -135,6 +135,7 @@ function ChipEditor({
                     type="text"
                     placeholder={placeholder}
                     aria-label={inputLabel}
+                    aria-invalid={error ? true : undefined}
                     value={draft}
                     onChange={(e) => {
                         setDraft(e.target.value);
@@ -214,10 +215,17 @@ function AccountSection({ notify }: { notify: Notify }) {
         notify('Te hemos enviado un correo para confirmar el nuevo email');
     };
 
+    /** El primer campo que falla al cambiar la contraseña y su mensaje, o null si están bien */
+    const passwordProblem = (): { field: keyof typeof passwords; message: string } | null => {
+        if (!passwords.current) return { field: 'current', message: 'Escribe tu contraseña actual.' };
+        if (passwords.next.length < 8) return { field: 'next', message: 'La nueva contraseña debe tener al menos 8 caracteres.' };
+        if (passwords.next !== passwords.repeat) return { field: 'repeat', message: 'Las contraseñas nuevas no coinciden.' };
+        return null;
+    };
+
     const savePassword = () => {
-        if (!passwords.current) return setError('Escribe tu contraseña actual.');
-        if (passwords.next.length < 8) return setError('La nueva contraseña debe tener al menos 8 caracteres.');
-        if (passwords.next !== passwords.repeat) return setError('Las contraseñas nuevas no coinciden.');
+        const problem = passwordProblem();
+        if (problem) return setError(problem.message);
         setPasswordChanged('Hoy');
         close();
         notify('Contraseña cambiada');
@@ -280,6 +288,7 @@ function AccountSection({ notify }: { notify: Notify }) {
                     <label htmlFor="admin-settings-name" className="admin-dialog-label">Nombre</label>
                     <Input
                         id="admin-settings-name"
+                        aria-invalid={error ? true : undefined}
                         type="text"
                         autoComplete="name"
                         value={draft}
@@ -300,6 +309,7 @@ function AccountSection({ notify }: { notify: Notify }) {
                     <label htmlFor="admin-settings-email" className="admin-dialog-label">Nuevo email</label>
                     <Input
                         id="admin-settings-email"
+                        aria-invalid={error ? true : undefined}
                         type="email"
                         autoComplete="email"
                         value={draft}
@@ -313,6 +323,7 @@ function AccountSection({ notify }: { notify: Notify }) {
                         <label htmlFor={`admin-settings-password-${field}`} className="admin-dialog-label">{label}</label>
                         <Input
                             id={`admin-settings-password-${field}`}
+                            aria-invalid={error && passwordProblem()?.field === field ? true : undefined}
                             type="password"
                             autoComplete={autoComplete}
                             value={passwords[field]}
@@ -338,6 +349,7 @@ function AccountSection({ notify }: { notify: Notify }) {
                     <label htmlFor="admin-settings-2fa" className="admin-dialog-label">Código</label>
                     <Input
                         id="admin-settings-2fa"
+                        aria-invalid={error ? true : undefined}
                         type="text"
                         inputMode="numeric"
                         autoComplete="one-time-code"
@@ -763,6 +775,7 @@ function InboxSection({ notify }: { notify: Notify }) {
                         <label htmlFor="admin-settings-template-label" className="admin-dialog-label">Nombre</label>
                         <Input
                             id="admin-settings-template-label"
+                            aria-invalid={templateError && !editing.label.trim() ? true : undefined}
                             type="text"
                             placeholder="p. ej. Gracias por escribir"
                             value={editing.label}
@@ -773,6 +786,7 @@ function InboxSection({ notify }: { notify: Notify }) {
                         <label htmlFor="admin-settings-template-text" className="admin-dialog-label">Texto</label>
                         <TextArea
                             id="admin-settings-template-text"
+                            aria-invalid={templateError && !editing.text.trim() ? true : undefined}
                             value={editing.text}
                             onChange={(e) => { setEditing({ ...editing, text: e.target.value }); setTemplateError(''); }}
                             rows={5}
@@ -814,6 +828,7 @@ function InboxSection({ notify }: { notify: Notify }) {
                         <label htmlFor="admin-settings-signature" className="admin-dialog-label">Firma</label>
                         <TextArea
                             id="admin-settings-signature"
+                            aria-invalid={signatureError ? true : undefined}
                             value={signatureDraft}
                             onChange={(e) => { setSignatureDraft(e.target.value); setSignatureError(''); }}
                             rows={3}
@@ -954,6 +969,7 @@ function SiteSection({ notify }: { notify: Notify }) {
                     <label htmlFor="admin-settings-maintenance-message" className="admin-dialog-label">Mensaje</label>
                     <TextArea
                         id="admin-settings-maintenance-message"
+                        aria-invalid={error ? true : undefined}
                         value={maintenanceDraft.message}
                         onChange={(e) => {
                             setMaintenanceDraft({ ...maintenanceDraft, message: e.target.value });
@@ -1002,6 +1018,7 @@ function SiteSection({ notify }: { notify: Notify }) {
                     <label htmlFor="admin-settings-notice-text" className="admin-dialog-label">Texto</label>
                     <TextArea
                         id="admin-settings-notice-text"
+                        aria-invalid={error ? true : undefined}
                         value={noticeDraft.text}
                         onChange={(e) => { setNoticeDraft({ ...noticeDraft, text: e.target.value }); setError(''); }}
                         rows={3}

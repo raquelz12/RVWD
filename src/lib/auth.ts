@@ -17,6 +17,10 @@ import {
 } from '@/app/lib/accountRules';
 import { PASSWORD_MIN_LENGTH } from '@/app/lib/passwordReset';
 import { sendEmail } from './email';
+import { generateUsername } from './username';
+
+// Sin las claves de Google (ver .env.example) todo lo demás funciona igual
+const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
 
 export const auth = betterAuth({
     database: drizzleAdapter(db, {
@@ -47,6 +51,8 @@ export const auth = betterAuth({
     emailVerification: {
         sendOnSignUp: true,
         expiresIn: VERIFY_LINK_SECONDS,
+        // Al confirmar el email ya se queda dentro, para seguir con el onboarding
+        autoSignInAfterVerification: true,
         // Sirve para la cuenta nueva y para el email nuevo de Ajustes
         sendVerificationEmail: async ({ user, url }) => {
             await sendEmail({
@@ -57,6 +63,33 @@ export const auth = betterAuth({
             });
         },
     },
+
+    socialProviders:
+        GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
+            ? {
+                  google: {
+                      clientId: GOOGLE_CLIENT_ID,
+                      clientSecret: GOOGLE_CLIENT_SECRET,
+                      prompt: 'select_account',
+                      // Las cuentas solo se crean desde el registro, donde se aceptan los términos
+                      disableImplicitSignUp: true,
+                      mapProfileToUser: async (profile) => {
+                          const firstName = profile.given_name || profile.name || '';
+                          const username = await generateUsername(firstName);
+                          return {
+                              username,
+                              displayUsername: username,
+                              // Ni apellidos ni foto de Google: el perfil es público y no los ha elegido para RVWD
+                              name: firstName || username,
+                              image: undefined,
+                          };
+                      },
+                  },
+              }
+            : {},
+
+    // Errores al volver de Google que no traen su propia página
+    onAPIError: { errorURL: '/auth-error' },
 
     user: {
         changeEmail: { enabled: true },
