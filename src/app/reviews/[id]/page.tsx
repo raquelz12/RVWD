@@ -306,7 +306,6 @@ function ReviewContent({ reviewId }: { reviewId: string }) {
             <div className="mobile-review-view">
                 <div className="mobile-hero-section">
                     <img src={REVIEW.imageUrl} alt="" className="mobile-hero-bg" />
-                    <div className="mobile-hero-gradient"></div>
 
                     <div className="mobile-hero-top-bar">
                         <Link href={userHref(REVIEW.author)} className="mobile-hero-user-badge">

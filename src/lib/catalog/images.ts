@@ -94,7 +94,7 @@ export async function fetchArtistPictures(mbids: string[]): Promise<Map<string, 
     return pictures;
 }
 
-const COVERS_AT_ONCE = 6;
+const COVERS_AT_ONCE = 8;
 
 /** La portada de cada disco (500px), o null si no tiene */
 export async function fetchCoverUrls(albumMbids: string[]): Promise<Map<string, string | null>> {

@@ -8,7 +8,7 @@ import type {
 // Resúmenes: lo que se guarda cuando un elemento aparece dentro de otro
 const artistSummary = (a: Artist): ArtistSummary => ({ id: a.id, name: a.name, pictureUrl: a.pictureUrl });
 const albumSummary = (a: Album): AlbumSummary => ({
-  id: a.id, name: a.name, coverUrl: a.coverUrl, releaseDate: a.releaseDate, score: a.score, artist: a.artist,
+  id: a.id, type: 'album', name: a.name, coverUrl: a.coverUrl, releaseDate: a.releaseDate, score: a.score, artist: a.artist,
 });
 const songSummary = (s: Song): SongSummary => ({
   id: s.id, name: s.name, coverUrl: s.coverUrl, score: s.score, artist: s.artist,
@@ -55,7 +55,9 @@ const artist1: Artist = {
     favs: 300000,
     rvws: 15000
   },
+  pictureCredit: null,
   albums: [],
+  singles: [],
   songs: [],
   topRvws: [],
 };
@@ -73,6 +75,7 @@ const album1: Album = {
   },
   artist: artistSummary(artist1),
   songs: [],
+  songsUnavailable: false,
   topRvws: [],
 };
 
@@ -173,7 +176,9 @@ for (const extra of EXTRA_ARTISTS) {
     pictureUrl: '/placeholderCards.png',
     score: extra.score,
     stats: { followers: 1000000, favs: 50000, rvws: 3000 },
+    pictureCredit: null,
     albums: [],
+    singles: [],
     songs: [],
     topRvws: [],
   };
@@ -186,6 +191,7 @@ for (const extra of EXTRA_ARTISTS) {
     stats: { minutes: 40, favs: 20000, rvws: 1200 },
     artist: artistSummary(artist),
     songs: [],
+    songsUnavailable: false,
     topRvws: [],
   };
   const songs: Song[] = extra.songs.map((s) => ({

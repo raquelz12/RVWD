@@ -1,7 +1,7 @@
 // Guarda en nuestra base de datos lo que llega de MusicBrainz. Lo que ya está se actualiza, sin cambiar su id:
 // las RVWs, favs y tops apuntan a él. Solo para el servidor.
 import 'server-only';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { album, albumSong, artist, song } from '@/db/schema';
 import { chunk } from './http';
@@ -45,7 +45,15 @@ export async function importArtists(mbids: string[]): Promise<number> {
 export async function syncArtistAlbums(artists: { id: string; mbid: string }[]): Promise<number> {
     const idOf = new Map(artists.map((a) => [a.mbid, a.id]));
     const albums = await fetchAlbums([...idOf.keys()]);
-    const covers = await fetchCoverUrls(albums.map((a) => a.mbid));
+    const withCover = new Set<string>();
+    for (const group of chunk(albums, ROWS_PER_INSERT)) {
+        const rows = await db
+            .select({ mbid: album.mbid })
+            .from(album)
+            .where(and(inArray(album.mbid, group.map((a) => a.mbid)), isNotNull(album.coverUrl)));
+        rows.forEach((row) => withCover.add(row.mbid));
+    }
+    const covers = await fetchCoverUrls(albums.map((a) => a.mbid).filter((mbid) => !withCover.has(mbid)));
     const rows = albums.map(({ artist: main, ...rest }) => ({
         ...rest,
         artistId: idOf.get(main.mbid)!,
@@ -58,7 +66,8 @@ export async function syncArtistAlbums(artists: { id: string; mbid: string }[]):
                 name: sql`excluded.name`,
                 type: sql`excluded.type`,
                 releaseDate: sql`excluded.release_date`,
-                coverUrl: sql`coalesce(excluded.cover_url, ${album.coverUrl})`,
+                // La que ya tiene puede ser nuestra copia (src/lib/catalog/coverCopies.ts)
+                coverUrl: sql`coalesce(${album.coverUrl}, excluded.cover_url)`,
                 updatedAt: new Date(),
             },
         });
@@ -111,7 +120,11 @@ export async function syncAlbumSongs(target: { id: string; mbid: string; release
     const songIds = new Map(saved.map((row) => [row.mbid, row.id]));
     await db.batch([
         db.delete(albumSong).where(eq(albumSong.albumId, target.id)),
-        db.insert(albumSong).values(songs.map((s, i) => ({ albumId: target.id, songId: songIds.get(s.mbid)!, position: i + 1 }))),
+        // onConflict: por si dos visitas abren el disco a la vez
+        db
+            .insert(albumSong)
+            .values(songs.map((s, i) => ({ albumId: target.id, songId: songIds.get(s.mbid)!, position: i + 1 })))
+            .onConflictDoNothing(),
         markSynced,
     ]);
     return songs.length;

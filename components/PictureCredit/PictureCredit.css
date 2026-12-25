@@ -1,0 +1,97 @@
+/* Contenedor de la foto */
+.has-credit {
+    position: relative;
+}
+
+.picture-credit-button {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Zona de pulsar cómoda en móvil; lo que se ve es el círculo de dentro */
+    width: 4.4rem;
+    height: 4.4rem;
+    padding: 0;
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+.picture-credit-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.2rem;
+    height: 2.2rem;
+    border-radius: 50%;
+    background-color: color-mix(in srgb, var(--black) 55%, transparent);
+}
+
+.picture-credit-icon::before {
+    content: '';
+    width: 1.2rem;
+    height: 1.2rem;
+    background-color: var(--primary-white);
+    -webkit-mask: url('/info-solid-full.svg') center / contain no-repeat;
+    mask: url('/info-solid-full.svg') center / contain no-repeat;
+}
+
+.picture-credit-button:focus-visible {
+    outline: none;
+}
+
+.picture-credit-button:focus-visible .picture-credit-icon {
+    outline: 2px solid var(--primary-red-hover);
+    outline-offset: 2px;
+}
+
+.picture-credit-text {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    margin: 0;
+    padding: 1rem 1.4rem;
+    font-size: 1.2rem;
+    line-height: 1.4;
+    color: var(--primary-white);
+    background-color: color-mix(in srgb, var(--black) 75%, transparent);
+    overflow-wrap: anywhere;
+    /* visibility: escondido, no se llega a sus enlaces con el teclado */
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0.2s;
+}
+
+.picture-credit-text a {
+    color: inherit;
+}
+
+.picture-credit.is-open .picture-credit-text {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* Con ratón: al llevar un segundo encima de la foto. Al salir se quita enseguida */
+@media (hover: hover) {
+    .has-credit:hover .picture-credit:not(.is-open) .picture-credit-text {
+        opacity: 1;
+        visibility: visible;
+        transition-delay: 1s;
+    }
+}
+
+/* En móvil el nombre tapa la parte de abajo de la foto: los créditos van arriba, junto al icono */
+@media (max-width: 768px) {
+    .picture-credit-text {
+        top: 0;
+        bottom: auto;
+        min-height: 4.4rem;
+        padding: 1.3rem 5rem 1rem 2rem;
+        box-sizing: border-box;
+    }
+}

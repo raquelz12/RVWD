@@ -11,6 +11,10 @@ type ModalType = 'register' | 'login' | 'forgot' | 'add' | 'report' | null;
 export interface AddTarget {
   type: MediaType;
   id: string;
+  title: string;
+  /** El artista o, si se reseña un artista, "Artista" */
+  subtitle: string;
+  imageUrl: string;
 }
 
 /** A dónde ir al iniciar sesión: una ruta, quedarse en la página o, con null, la de siempre (feed o panel) */

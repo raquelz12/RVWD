@@ -177,6 +177,13 @@
     aspect-ratio: 1;
 }
 
+/* Sección sin tarjetas todavía */
+.section-empty {
+    margin: 0;
+    font-size: 1.6rem;
+    color: var(--text-secondary);
+}
+
 @media (max-width: 1024px) {
     .cards-grid {
         gap: 2rem;
@@ -184,6 +191,11 @@
 }
 
 @media (max-width: 768px) {
+    /* Como los títulos de sección */
+    .section-empty {
+        text-align: center;
+    }
+
     /* Nombre a la izquierda, iconos a la derecha */
     .media-name-row {
         justify-content: space-between;
@@ -198,17 +210,10 @@
         height: 100%;
         object-fit: cover;
         z-index: 0;
-    }
-
-    .mobile-hero-gradient {
-        position: absolute;
-        bottom: 0;
-        left: 0;
-        width: 100%;
-        height: 60%;
-        background: linear-gradient(to top, var(--bg-hero-fade) 0%, color-mix(in srgb, var(--bg-hero-fade) 80%, transparent) 50%, transparent 100%);
-        z-index: 1;
-        pointer-events: none;
+        /* La foto se desvanece hasta ser transparente. Un degradado de color encima dejaba una raya:
+           el fondo de la web cambia de tono con la altura. Varios pasos para que el final sea suave */
+        -webkit-mask-image: var(--hero-fade);
+        mask-image: var(--hero-fade);
     }
 
     .mobile-score-action {

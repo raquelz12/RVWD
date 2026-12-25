@@ -133,13 +133,13 @@ const EXCLUDED_SECONDARY = ['compilation', 'live', 'remix', 'demo', 'interview',
 
 const ALBUM_TYPES: Record<string, MbAlbum['type']> = { Album: 'album', EP: 'ep', Single: 'single' };
 
-/** Los álbumes y EPs de esos artistas (en los que son el artista principal) */
+/** Los álbumes, EPs y singles de esos artistas (en los que son el artista principal) */
 export async function fetchAlbums(artistMbids: string[]): Promise<MbAlbum[]> {
     if (artistMbids.length === 0) return [];
     assertMbids(artistMbids);
     const wanted = new Set(artistMbids);
     const excluded = EXCLUDED_SECONDARY.map((type) => `"${type}"`).join(' OR ');
-    const query = `arid:(${artistMbids.join(' OR ')}) AND primarytype:(album OR ep) AND status:official AND NOT secondarytype:(${excluded})`;
+    const query = `arid:(${artistMbids.join(' OR ')}) AND primarytype:(album OR ep OR single) AND status:official AND NOT secondarytype:(${excluded})`;
     const found = new Map<string, MbAlbum>();
     for (let offset = 0, count = 1; offset < count; offset += PAGE_SIZE) {
         const page = await get<{ count: number; 'release-groups': ApiReleaseGroup[] }>('release-group', {

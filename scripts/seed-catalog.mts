@@ -1,5 +1,6 @@
 // Carga inicial del catálogo: los artistas de seed-artists.json con sus discos. Las canciones se traen al abrir cada disco.
 // Se puede repetir: sigue por los que falten. Uso: npm run catalog:seed
+// Para volver a mirar los discos de todos (los nuevos que hayan salido): npm run catalog:seed -- --refresh
 import { and, inArray, isNull } from 'drizzle-orm';
 import { db } from '@/db';
 import { artist } from '@/db/schema';
@@ -23,6 +24,7 @@ async function insist<T>(task: () => Promise<T>): Promise<T> {
     }
 }
 
+const refresh = process.argv.includes('--refresh');
 const mbids = list.map((a) => a.mbid);
 const saved = await db.select({ mbid: artist.mbid }).from(artist).where(inArray(artist.mbid, mbids));
 const known = new Set(saved.map((a) => a.mbid));
@@ -33,11 +35,16 @@ for (const group of chunk(mbids.filter((mbid) => !known.has(mbid)), 100)) {
 const pending = await db
     .select({ id: artist.id, mbid: artist.mbid, name: artist.name })
     .from(artist)
-    .where(and(inArray(artist.mbid, mbids), isNull(artist.albumsSyncedAt)));
+    .where(and(inArray(artist.mbid, mbids), refresh ? undefined : isNull(artist.albumsSyncedAt)));
 let done = 0;
-for (const group of chunk(pending, ARTISTS_PER_REQUEST)) {
-    const albums = await insist(() => syncArtistAlbums(group));
-    done += group.length;
-    console.log(`${done}/${pending.length} · ${albums} discos · ${group.map((a) => a.name).join(', ')}`);
-}
+const groups = chunk(pending, ARTISTS_PER_REQUEST);
+// Tres a la vez: mientras un grupo mira sus portadas, otro pide sus discos (los turnos de MusicBrainz se respetan igual)
+await Promise.all([1, 2, 3].map(async () => {
+    for (let group = groups.shift(); group; group = groups.shift()) {
+        const current = group;
+        const albums = await insist(() => syncArtistAlbums(current));
+        done += current.length;
+        console.log(`${done}/${pending.length} · ${albums} discos · ${current.map((a) => a.name).join(', ')}`);
+    }
+}));
 console.log('Catálogo cargado');

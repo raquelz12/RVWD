@@ -31,7 +31,7 @@ export function generateBreadcrumbs(type: 'artist' | 'album' | 'song', data: Mus
       return [
         ...base,
         { label: songData.artist.name, href: `/artist/${songData.artist.id}` },
-        { label: songData.album.name, href: `/album/${songData.album.id}` },
+        ...(songData.album ? [{ label: songData.album.name, href: `/album/${songData.album.id}` }] : []),
         { label: songData.name }
       ];
 

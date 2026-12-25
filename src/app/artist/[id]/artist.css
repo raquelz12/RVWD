@@ -23,12 +23,18 @@
     margin-bottom: 4rem;
 }
 
+.artist-picture {
+    flex-shrink: 0;
+    border-radius: 2.4rem;
+    /* Los créditos siguen las esquinas redondas de la foto */
+    overflow: hidden;
+}
+
 .artist-cover-desktop {
+    display: block;
     width: 23rem;
     height: 23rem;
     object-fit: cover;
-    border-radius: 2.4rem;
-    flex-shrink: 0;
 }
 
 .artist-info-desktop {

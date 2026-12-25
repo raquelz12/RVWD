@@ -1,0 +1,114 @@
+'use client';
+
+import Link from 'next/link';
+import Button from '../../../../components/Button/Button';
+import Score from '../../../../components/Score/Score';
+import './song.css';
+import ProfileStats from '../../../../components/ProfileStats/ProfileStats';
+import Breadcrumbs from '../../../../components/Breadcrumbs/Breadcrumbs';
+import { generateBreadcrumbs } from '@/utils/breadcrumbs';
+import type { Song } from '@/types/music';
+import FavButton from '../../../../components/FavButton/FavButton';
+import Rvw from '../../../../components/Rvw/Rvw';
+import { useModal } from '@/context/ModalContext';
+
+export default function SongView({ song }: { song: Song }) {
+    const { openAdd } = useModal();
+
+    const breadcrumbs = generateBreadcrumbs('song', song);
+
+    // TODO: las RVWs vendrán del backend (paso 5)
+    const noRvws = <p className="section-empty">Todavía no tiene RVWs. ¡Escribe la primera!</p>;
+
+    const nameRow = (
+        <div className="media-name-row">
+            <h1 className="page-title media-title">{song.name}</h1>
+            <div className="media-title-actions">
+                <FavButton itemLabel={song.name} className="title-fav-btn" />
+            </div>
+        </div>
+    );
+
+    const artistLink = (
+        <Link href={`/artist/${song.artist.id}`} className="song-artist">{song.artist.name}</Link>
+    );
+
+    const scoreBlock = (
+        <div className="score-block">
+            <span className="score-label"><Rvw>RVWD</Rvw> score</span>
+            <Score score={song.score ?? '–'} variant="white" input={false} />
+        </div>
+    );
+
+    const stats = (
+        <ProfileStats
+            minutes={song.stats.minutes}
+            favs={song.stats.favs}
+            rvws={song.stats.rvws}
+        />
+    );
+
+    const rvwButton = (
+        <Button variant="primary" className="rvw-action-btn" onClick={() => openAdd({ type: 'cancion', id: song.id, title: song.name, subtitle: song.artist.name, imageUrl: song.coverUrl })}>
+            <Rvw>RVW</Rvw>
+        </Button>
+    );
+
+    return (
+        <div className="song-page-container">
+            <Breadcrumbs items={breadcrumbs} />
+
+            {/* Escritorio y tablet */}
+            <div className="desktop-song-view">
+                <div className="song-header-desktop">
+                    {/* Decorativa: el nombre ya va en el h1 */}
+                    <img src={song.coverUrl} alt="" className="song-cover-desktop" />
+                    <div className="song-info-desktop">
+                        <div className="song-title-row">
+                            <div>
+                                {nameRow}
+                                {artistLink}
+                            </div>
+                            {scoreBlock}
+                        </div>
+                        <div className="song-stats-row">
+                            {stats}
+                            {rvwButton}
+                        </div>
+                    </div>
+                </div>
+                <div className="song-sections">
+                    <section className="song-section" aria-labelledby="song-rvws-desktop">
+                        <h2 id="song-rvws-desktop" className="section-title">Top <Rvw>RVWS</Rvw></h2>
+                        {noRvws}
+                    </section>
+                </div>
+            </div>
+
+            {/* Móvil */}
+            <div className="mobile-song-view">
+                <div className="mobile-song-hero">
+                    <img src={song.coverUrl} alt="" className="mobile-hero-bg" />
+                </div>
+                <div className="mobile-song-content">
+                    <div className="mobile-song-title">
+                        {nameRow}
+                        {artistLink}
+                    </div>
+                    {stats}
+                    <div className="mobile-score-action">
+                        {scoreBlock}
+                        {rvwButton}
+                    </div>
+                    {/* Listado en carrusel */}
+                    <div className="song-sections-mobile">
+                        <section className="song-section" aria-labelledby="song-rvws-mobile">
+                            <h2 id="song-rvws-mobile" className="section-title song-section-title">Top <Rvw>RVWS</Rvw></h2>
+                            {noRvws}
+                        </section>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+}

@@ -47,8 +47,7 @@ const SEARCH_SOURCE: Record<ReviewType, SelectedItem[]> = {
     artista: mockArtists.map((a) => ({ key: `artista-${a.id}`, title: a.name, subtitle: 'Artista', imageUrl: a.pictureUrl })),
 };
 
-const findItem = (target: AddTarget) =>
-    SEARCH_SOURCE[target.type].find((item) => item.key === `${target.type}-${target.id}`) ?? null;
+const toItem = ({ type, id, title, subtitle, imageUrl }: AddTarget): SelectedItem => ({ key: `${type}-${id}`, title, subtitle, imageUrl });
 
 const searchItems = (type: ReviewType, query: string) =>
     searchPicker(SEARCH_SOURCE[type], query, (item) => [item.title, item.subtitle]);
@@ -93,7 +92,7 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
     // un fotograma con el formulario anterior). Si el borrador ya es de eso, se deja tal cual
     if (isOpen !== wasOpen) {
         setWasOpen(isOpen);
-        const item = isOpen && target ? findItem(target) : null;
+        const item = isOpen && target ? toItem(target) : null;
         if (target && item && selectedItem?.key !== item.key) {
             if (hasDraft) setPendingTarget({ type: target.type, item });
             else startWith(target.type, item);
