@@ -3,6 +3,7 @@ import 'server-only';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { album, artist, song } from '@/db/schema';
+import { toCoverUrl } from '@/lib/catalog/coverUrl';
 import type { MusicPick } from '@/types/music';
 
 /** Ids de MusicBrainz (están en scripts/seed-artists.json) */
@@ -35,6 +36,6 @@ export async function getSuggestions(): Promise<{ artists: MusicPick[]; songs: M
         artists: artists
             .sort((a, b) => SUGGESTED_ARTISTS.indexOf(a.mbid) - SUGGESTED_ARTISTS.indexOf(b.mbid))
             .map(({ id, title, imageUrl }) => ({ id, title, subtitle: 'Artista', imageUrl: imageUrl ?? '/default-avatar.svg' })),
-        songs: songs.map((s) => ({ ...s, imageUrl: s.imageUrl ?? '/default-cover.svg' })),
+        songs: songs.map((s) => ({ ...s, imageUrl: toCoverUrl(s.imageUrl) })),
     };
 }

@@ -6,6 +6,7 @@ import { and, eq, inArray, like, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { album } from '@/db/schema';
 import { canStoreAvatars } from '@/lib/avatars';
+import { showOriginalCovers } from './coverUrl';
 import { apiFetch } from './http';
 
 /**
@@ -18,7 +19,7 @@ const MAX_BYTES = 2 * 1024 * 1024;
 /** Copia las portadas de esos discos que aún no lo estén. Si algo falla, se sigue viendo la original */
 export async function copyCovers(albumIds: string[]): Promise<void> {
     // Mismo almacén que las fotos de perfil
-    if (albumIds.length === 0 || !canStoreAvatars()) return;
+    if (albumIds.length === 0 || showOriginalCovers || !canStoreAvatars()) return;
     try {
         const pending = await db
             .select({ id: album.id, mbid: album.mbid, coverUrl: album.coverUrl })

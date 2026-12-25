@@ -9,6 +9,7 @@ import { db } from '@/db';
 import { album, artist, song } from '@/db/schema';
 import type { SearchHit } from '@/app/lib/search';
 import { fold, toWords } from '@/utils/fold';
+import { toCoverUrl } from './coverUrl';
 import { sleep } from './http';
 import { MusicBrainzBusyError, searchAlbums, searchArtists, searchSongs } from './musicbrainz';
 import { saveFoundAlbums, saveFoundArtists, saveFoundSongs } from './store';
@@ -102,11 +103,11 @@ export async function searchMusic(rawQuery: string, limit: number, found: FoundI
         hits: {
             canciones: sortFound(songs, found.canciones).map((row) => ({
                 id: row.id, key: `cancion-${row.id}`, type: 'canciones', card: 'cancion', title: row.name, sub: row.artist,
-                imageUrl: row.imageUrl ?? '/default-cover.svg', href: `/song/${row.id}`,
+                imageUrl: toCoverUrl(row.imageUrl), href: `/song/${row.id}`,
             })),
             albumes: sortFound(albums, found.albumes).map((row) => ({
                 id: row.id, key: `album-${row.id}`, type: 'albumes', card: row.type, title: row.name, sub: row.artist,
-                imageUrl: row.imageUrl ?? '/default-cover.svg', href: `/album/${row.id}`,
+                imageUrl: toCoverUrl(row.imageUrl), href: `/album/${row.id}`,
             })),
             artistas: sortFound(artists, found.artistas).map((row) => ({
                 id: row.id, key: `artista-${row.id}`, type: 'artistas', title: row.name, sub: 'Artista',

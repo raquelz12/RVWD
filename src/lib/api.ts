@@ -6,10 +6,10 @@ import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { album, albumSong, artist, song } from '@/db/schema';
 import type { Album, AlbumSummary, Artist, ArtistSummary, Song, SongSummary } from '@/types/music';
+import { toCoverUrl } from './catalog/coverUrl';
 import { MusicBrainzBusyError } from './catalog/musicbrainz';
 import { syncAlbumSongs, syncArtistAlbums } from './catalog/store';
 
-const DEFAULT_COVER = '/default-cover.svg';
 const DEFAULT_ARTIST = '/default-avatar.svg';
 
 /** Los carruseles tienen 4 letras (Я V W D) */
@@ -62,7 +62,7 @@ async function getTopAlbums(owner: ArtistSummary, types: ('album' | 'ep' | 'sing
         .where(and(eq(album.artistId, owner.id), inArray(album.type, types)))
         .orderBy(sql`${albumScore} desc nulls last`, sql`${album.releaseDate} desc nulls last`)
         .limit(TOP);
-    return rows.map((row) => ({ ...row, coverUrl: row.coverUrl ?? DEFAULT_COVER, artist: owner }));
+    return rows.map((row) => ({ ...row, coverUrl: toCoverUrl(row.coverUrl), artist: owner }));
 }
 
 async function getTopSongs(owner: ArtistSummary): Promise<SongSummary[]> {
@@ -74,7 +74,7 @@ async function getTopSongs(owner: ArtistSummary): Promise<SongSummary[]> {
         .where(eq(song.artistId, owner.id))
         .orderBy(sql`${songScore} desc nulls last`, sql`${song.releaseDate} desc nulls last`, asc(albumSong.position))
         .limit(TOP);
-    return rows.map((row) => ({ ...row, coverUrl: row.coverUrl ?? DEFAULT_COVER, artist: owner }));
+    return rows.map((row) => ({ ...row, coverUrl: toCoverUrl(row.coverUrl), artist: owner }));
 }
 
 export const getArtistDetails = cache(async (id: string): Promise<Artist | null> => {
@@ -114,7 +114,7 @@ export const getArtistDetails = cache(async (id: string): Promise<Artist | null>
     return {
         id: row.id,
         name: row.name,
-        pictureUrl: row.pictureUrl ?? lastCover?.url ?? DEFAULT_ARTIST,
+        pictureUrl: row.pictureUrl ?? (lastCover ? toCoverUrl(lastCover.url) : DEFAULT_ARTIST),
         pictureCredit: row.pictureCredit,
         score: row.score,
         stats: { followers: row.followers, favs: row.favs, rvws: row.rvws },
@@ -170,7 +170,7 @@ export const getAlbumDetails = cache(async (id: string): Promise<Album | null> =
         .innerJoin(artist, eq(artist.id, song.artistId))
         .where(eq(albumSong.albumId, id))
         .orderBy(asc(albumSong.position));
-    const coverUrl = row.coverUrl ?? DEFAULT_COVER;
+    const coverUrl = toCoverUrl(row.coverUrl);
     return {
         id: row.id,
         name: row.name,
@@ -209,7 +209,7 @@ export const getSongDetails = cache(async (id: string): Promise<Song | null> => 
         .where(eq(song.id, id));
     if (!row) return null;
     const summary = toArtistSummary(row.artist);
-    const coverUrl = row.album?.coverUrl ?? DEFAULT_COVER;
+    const coverUrl = toCoverUrl(row.album?.coverUrl);
     return {
         id: row.id,
         name: row.name,

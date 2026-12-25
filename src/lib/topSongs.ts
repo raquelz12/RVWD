@@ -5,6 +5,7 @@ import { db } from '@/db';
 import { album, artist, song, topSong } from '@/db/schema';
 import type { MusicPick } from '@/types/music';
 import { copyCovers } from './catalog/coverCopies';
+import { toCoverUrl } from './catalog/coverUrl';
 
 export const TOP_SIZE = 4;
 
@@ -19,7 +20,7 @@ export async function getTopSongs(userId: string): Promise<(MusicPick | null)[]>
         .where(eq(topSong.userId, userId));
     return Array.from({ length: TOP_SIZE }, (_, i) => {
         const row = rows.find((r) => r.position === i + 1);
-        return row ? { id: row.id, title: row.title, subtitle: row.subtitle, imageUrl: row.imageUrl ?? '/default-cover.svg' } : null;
+        return row ? { id: row.id, title: row.title, subtitle: row.subtitle, imageUrl: toCoverUrl(row.imageUrl) } : null;
     });
 }
 
