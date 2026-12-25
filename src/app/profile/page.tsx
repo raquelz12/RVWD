@@ -16,7 +16,7 @@ async function Profile() {
     const { username, fullName, bio, image } = await requireUser('/profile');
     return (
         <ProfileView
-            user={{ username: `@${username}`, name: fullName, bio, avatarUrl: image ?? '/placeholder.png' }}
+            user={{ username: `@${username}`, name: fullName, bio, avatarUrl: image ?? '/default-avatar.svg' }}
             canChangePhoto={canStoreAvatars()}
         />
     );

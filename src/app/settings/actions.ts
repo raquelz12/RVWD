@@ -3,11 +3,15 @@
 // Guardar los cambios de la cuenta. Cualquiera puede llamar a estas acciones con cualquier dato:
 // todas miran quién es con la sesión, validan lo que llega y solo tocan la fila de esa persona.
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
+import { APIError } from 'better-auth/api';
 import { refresh } from 'next/cache';
+import { headers } from 'next/headers';
 import { db } from '@/db';
 import { user } from '@/db/schema';
 import { DEFAULT_NOTIFICATION_PREFS, type NotificationPrefs } from '@/db/schema/auth';
-import { usernameCooldownLimit } from '@/lib/account';
+import { getPasswordChangedOn, usernameCooldownLimit } from '@/lib/account';
+import { closeAccount } from '@/lib/accountDeletion';
+import { auth } from '@/lib/auth';
 import { canStoreAvatars, deleteAvatar, isValidAvatar, uploadAvatar } from '@/lib/avatars';
 import { requireUser } from '@/lib/session';
 import { ACTION_FAILED, type ActionResult } from '@/lib/tryAction';
@@ -121,5 +125,31 @@ export async function saveNotification(key: keyof NotificationPrefs, channel: 'b
         .set({ notificationPrefs: sql`jsonb_set(${user.notificationPrefs}, ${path}::text[], ${JSON.stringify(on)}::jsonb)` })
         .where(eq(user.id, me.id));
     refresh();
+    return {};
+}
+
+/**
+ * Cierra la cuenta; a los 30 días se borra del todo. `confirmation` es la contraseña o, si la cuenta no tiene
+ * (entra con Google), el nombre de usuario
+ */
+export async function deleteAccount(confirmation: string, deleteContent: boolean): Promise<ActionResult> {
+    const me = await requireUser('/settings');
+    if (typeof confirmation !== 'string' || typeof deleteContent !== 'boolean') return { error: ACTION_FAILED };
+    // La web se quedaría sin nadie que la administre
+    if (me.isAdmin) return { error: 'Una cuenta de administrador no se puede eliminar desde aquí.' };
+
+    if ((await getPasswordChangedOn(me.id)) !== null) {
+        if (!confirmation) return { error: 'Escribe tu contraseña.' };
+        try {
+            await auth.api.verifyPassword({ body: { password: confirmation }, headers: await headers() });
+        } catch (error) {
+            if (error instanceof APIError && error.status === 'BAD_REQUEST') return { error: 'La contraseña no es correcta.' };
+            throw error;
+        }
+    } else if (confirmation.trim().replace(/^@/, '').toLowerCase() !== me.username) {
+        return { error: 'Ese no es tu nombre de usuario.' };
+    }
+
+    await closeAccount(me.id, deleteContent);
     return {};
 }

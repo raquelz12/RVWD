@@ -30,6 +30,7 @@ export const config = {
         '/settings/:path*',
         '/notifications/:path*',
         '/onboarding/:path*',
+        '/recover-account/:path*',
         '/admin/:path*',
     ],
 };

@@ -103,8 +103,7 @@ export const auth = betterAuth({
 
     user: {
         changeEmail: { enabled: true },
-        // La acción de eliminar perfil (con la casilla de borrar también el contenido) se hace en el paso 3.5
-        deleteUser: { enabled: true },
+        // deleteUser no se activa: borraría la cuenta al momento, sin los 30 días para recuperarla (src/lib/accountDeletion.ts)
         // Columnas propias de `user` (ver src/db/schema/auth.ts). input: false = no se pueden mandar al registrarse
         additionalFields: {
             lastName: { type: 'string', required: false },

@@ -19,6 +19,8 @@ export interface SessionUser {
     isAdmin: boolean;
     /** Ha terminado el onboarding */
     onboarded: boolean;
+    /** Cuándo pidió eliminar la cuenta, o null */
+    deactivatedAt: Date | null;
 }
 
 /** cache: aunque la pidan varios componentes, se consulta una vez por petición */
@@ -35,13 +37,21 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
         image: user.image ?? null,
         isAdmin: user.role === 'admin',
         onboarded: !!user.onboardedAt,
+        deactivatedAt: user.deactivatedAt ?? null,
     };
 });
 
-/** El usuario conectado o, si no hay, a la portada con el login abierto (y al entrar, vuelta a `path`) */
-export async function requireUser(path: string): Promise<SessionUser> {
+/** Como requireUser, pero deja pasar a quien ha eliminado su cuenta: solo para la página de recuperarla */
+export async function requireSession(path: string): Promise<SessionUser> {
     const user = await getSessionUser();
     if (!user) redirect(loginUrl(path));
+    return user;
+}
+
+/** El usuario conectado o, si no hay, a la portada con el login abierto (y al entrar, vuelta a `path`) */
+export async function requireUser(path: string): Promise<SessionUser> {
+    const user = await requireSession(path);
+    if (user.deactivatedAt) redirect('/recover-account');
     return user;
 }
 

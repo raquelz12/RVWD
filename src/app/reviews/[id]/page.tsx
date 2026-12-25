@@ -25,7 +25,7 @@ const COMMENT_MAX = 500;
 // TODO: datos de prueba hasta que haya backend. Las dos vistas (escritorio y móvil) leen de aquí
 const REVIEW = {
     author: '@raquelz.12204',
-    authorImage: '/placeholder.png',
+    authorImage: '/default-avatar.svg',
     type: 'Álbum' as const,
     title: 'No pasa nada hombre',
     artist: 'Clarent',
@@ -56,7 +56,7 @@ const COMMENTS: ReviewComment[] = [
     {
         id: 1,
         author: '@clarent',
-        avatar: '/placeholder.png',
+        avatar: '/default-avatar.svg',
         date: '2026-11-22T09:30:00',
         text: 'Curabitur quis turpis quis sapien luctus iaculis. Aenean venenatis eros suscipit urna tristique congue ac non metus.',
         favs: 15,
@@ -80,7 +80,7 @@ function ReviewContent({ reviewId }: { reviewId: string }) {
     const { openReport, requireLogin } = useModal();
     const { user } = useCurrentUser();
     // Con la sesión iniciada, quien comenta
-    const me = user && { name: `@${user.username}`, image: user.image ?? '/placeholder.png' };
+    const me = user && { name: `@${user.username}`, image: user.image ?? '/default-avatar.svg' };
     const ownReview = me?.name === REVIEW.author;
     const nowMinute = useNowMinute();
 
@@ -225,7 +225,7 @@ function ReviewContent({ reviewId }: { reviewId: string }) {
 
                     <form className="single-review-leave-comment" onSubmit={submitComment}>
                         <div className="single-review-user">
-                            <img className="single-review-user-avatar" src={me?.image ?? '/placeholder.png'} alt="" />
+                            <img className="single-review-user-avatar" src={me?.image ?? '/default-avatar.svg'} alt="" />
                             {me && <span className="single-review-user-name">{me.name}</span>}
                         </div>
                         <TextArea
@@ -365,7 +365,7 @@ function ReviewContent({ reviewId }: { reviewId: string }) {
                 closeAboveWidth={768}
                 footer={
                     <form className="sheet-comment-form" onSubmit={submitComment}>
-                        <img src={me?.image ?? '/placeholder.png'} alt="" />
+                        <img src={me?.image ?? '/default-avatar.svg'} alt="" />
                         <div className="sheet-input-pill">
                             <Input
                                 type="text"

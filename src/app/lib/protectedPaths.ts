@@ -1,6 +1,6 @@
 /* Páginas que piden sesión. Lo usan src/proxy.ts (control rápido) y src/lib/session.ts (el de verdad) */
 
-export const PROTECTED_PATHS = ['/feed', '/profile', '/settings', '/notifications', '/onboarding'];
+export const PROTECTED_PATHS = ['/feed', '/profile', '/settings', '/notifications', '/onboarding', '/recover-account'];
 
 const isUnder = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`);
 

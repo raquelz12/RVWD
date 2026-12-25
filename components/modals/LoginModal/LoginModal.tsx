@@ -96,6 +96,12 @@ export default function LoginModal({ isOpen, onClose, googleEnabled = false }: L
     const role = (data?.user as { role?: string | null } | undefined)?.role;
     // Se abrió al pulsar un botón que pide sesión: se queda en la página (en la portada no, que es para quien no ha entrado)
     if (loginTarget === 'stay' && window.location.pathname !== '/') {
+      // Si ha eliminado la cuenta, a la página de recuperarla (en las que piden sesión ya lo hace el servidor)
+      const { data: session } = await tryAuth(authClient.getSession());
+      if (session?.user.deactivatedAt) {
+        window.location.assign('/recover-account');
+        return;
+      }
       handleClose();
       router.refresh();
       return;

@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { getPreferences } from '@/lib/account';
+import { getPasswordChangedOn, getPreferences } from '@/lib/account';
 import { requireUser } from '@/lib/session';
 import SettingsView from './SettingsView';
 
@@ -13,6 +13,7 @@ export default function SettingsPage() {
 }
 
 async function Settings() {
-    const { id, username, email } = await requireUser('/settings');
-    return <SettingsView user={{ username, email, ...(await getPreferences(id)) }} />;
+    const { id, username, email, isAdmin } = await requireUser('/settings');
+    const [preferences, passwordChangedOn] = await Promise.all([getPreferences(id), getPasswordChangedOn(id)]);
+    return <SettingsView user={{ username, email, isAdmin, hasPassword: passwordChangedOn !== null, ...preferences }} />;
 }

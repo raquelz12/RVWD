@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
 import type { NotificationPrefs } from '@/db/schema/auth';
-import { refreshCurrentUser } from '@/lib/auth-client';
+import { authClient, refreshCurrentUser, tryAuth } from '@/lib/auth-client';
 import { requestEmailChange } from '@/lib/requestEmailChange';
 import { tryAction, type ActionResult } from '@/lib/tryAction';
 import { useLogout } from '@/lib/useLogout';
@@ -12,8 +11,8 @@ import Select from '../../../components/Select/Select';
 import Input from '../../../components/Input/Input';
 import Button from '../../../components/Button/Button';
 import Modal from '../../../components/Modal/Modal';
-import { USERNAME_COOLDOWN_DAYS, USERNAME_RULES_TEXT, isValidUsername } from '../lib/accountRules';
-import { saveNotification, savePrivacy, saveShowFullName, saveUsername } from './actions';
+import { ACCOUNT_RECOVERY_DAYS, USERNAME_COOLDOWN_DAYS, USERNAME_RULES_TEXT, isValidUsername } from '../lib/accountRules';
+import { deleteAccount, saveNotification, savePrivacy, saveShowFullName, saveUsername } from './actions';
 import OptionRow from './OptionRow';
 import SettingsShell from './SettingsShell';
 import './settings.css';
@@ -37,6 +36,9 @@ type ModalId = 'username' | 'email' | 'delete';
 interface SettingsUser {
     username: string;
     email: string;
+    isAdmin: boolean;
+    /** false si solo entra con Google */
+    hasPassword: boolean;
     privacy: string;
     showFullName: boolean;
     notificationPrefs: NotificationPrefs;
@@ -45,8 +47,7 @@ interface SettingsUser {
 }
 
 export default function SettingsView({ user }: { user: SettingsUser }) {
-    const router = useRouter();
-    const { username, email, usernameLockedUntil } = user;
+    const { username, email, isAdmin, hasPassword, usernameLockedUntil } = user;
 
     // Se ven al momento y, si no se pueden guardar, vuelven a lo de antes
     const [privacy, setPrivacy] = useState(user.privacy);
@@ -58,6 +59,8 @@ export default function SettingsView({ user }: { user: SettingsUser }) {
     const [pending, setPending] = useState(false);
     const [modal, setModal] = useState<ModalId | null>(null);
     const [draft, setDraft] = useState('');
+    /** Casilla del modal de eliminar perfil */
+    const [deleteContent, setDeleteContent] = useState(false);
     const [error, setError] = useState('');
     const [toast, setToast] = useState('');
 
@@ -70,9 +73,14 @@ export default function SettingsView({ user }: { user: SettingsUser }) {
     const openModal = (id: ModalId, value = '') => {
         setModal(id);
         setDraft(value);
+        setDeleteContent(false);
         setError('');
     };
-    const closeModal = () => setModal(null);
+    // Se vacía para no dejar escrita la contraseña
+    const closeModal = () => {
+        setModal(null);
+        setDraft('');
+    };
 
     /** Guarda lo del modal abierto: con error se queda abierto y lo enseña */
     const submitModal = async (save: () => Promise<ActionResult>, onSaved: () => void) => {
@@ -120,10 +128,14 @@ export default function SettingsView({ user }: { user: SettingsUser }) {
     };
 
     const { logout, label: logoutLabel } = useLogout();
-    // TODO: borrar la cuenta de verdad (paso 3.5)
     const deleteProfile = () => {
-        closeModal();
-        router.push('/');
+        if (!draft.trim()) return setError(hasPassword ? 'Escribe tu contraseña.' : 'Escribe tu nombre de usuario.');
+        submitModal(async () => {
+            const result = await tryAction(deleteAccount(draft, deleteContent));
+            // La sesión ya está cerrada en el servidor: esto quita la cookie
+            if (!result.error) await tryAuth(authClient.signOut());
+            return result;
+        }, () => window.location.assign('/'));
     };
 
     const sections = [
@@ -294,9 +306,14 @@ export default function SettingsView({ user }: { user: SettingsUser }) {
                     <OptionRow label="Cerrar sesión" description="Saldrás de tu cuenta en este dispositivo." actionLabel={logoutLabel} onClick={logout} />
                     <OptionRow
                         label="Eliminar perfil"
-                        description="Se borrarán tu perfil, reseñas y datos de forma permanente. No se puede deshacer."
+                        description={
+                            isAdmin
+                                ? 'Una cuenta de administrador no se puede eliminar desde aquí.'
+                                : `Tendrás ${ACCOUNT_RECOVERY_DAYS} días para recuperarlo. Después se borrará de forma permanente.`
+                        }
                         actionLabel="Eliminar perfil"
                         danger
+                        disabled={isAdmin}
                         onClick={() => openModal('delete')}
                     />
                 </>
@@ -359,12 +376,47 @@ export default function SettingsView({ user }: { user: SettingsUser }) {
             <SettingsModal
                 isOpen={modal === 'delete'}
                 title="¿Eliminar tu perfil?"
-                text="Se borrarán tu perfil, tus RVWs, comentarios y datos de forma permanente. No se puede deshacer."
+                text={`Se cerrará tu sesión en todos tus dispositivos. Tienes ${ACCOUNT_RECOVERY_DAYS} días para recuperarlo iniciando sesión; después, tu perfil y tus datos se borrarán de forma permanente.`}
                 confirmLabel="Eliminar perfil"
+                pendingLabel="Eliminando…"
                 danger
+                error={error}
+                pending={pending}
                 onClose={closeModal}
                 onConfirm={deleteProfile}
-            />
+            >
+                <div className="settings-modal-field">
+                    <label className="settings-modal-check">
+                        <input
+                            type="checkbox"
+                            checked={deleteContent}
+                            onChange={(e) => setDeleteContent(e.target.checked)}
+                            aria-describedby="settings-delete-content-help"
+                        />
+                        <span>Borrar también mis RVWs y comentarios</span>
+                    </label>
+                    <p className="settings-modal-text" id="settings-delete-content-help">
+                        Si no la marcas, se quedarán publicados como «usuario eliminado».
+                    </p>
+                </div>
+                <div className="settings-modal-field">
+                    <label className="settings-modal-label" htmlFor="settings-delete-confirm">
+                        {hasPassword ? 'Tu contraseña' : `Escribe tu nombre de usuario (${username})`}
+                    </label>
+                    <Input
+                        id="settings-delete-confirm"
+                        aria-invalid={error ? true : undefined}
+                        type={hasPassword ? 'password' : 'text'}
+                        autoComplete={hasPassword ? 'current-password' : 'off'}
+                        autoCapitalize="none"
+                        value={draft}
+                        onChange={(e) => {
+                            setDraft(e.target.value);
+                            setError('');
+                        }}
+                    />
+                </div>
+            </SettingsModal>
 
             <div role="status">{toast && <div className="settings-toast">{toast}</div>}</div>
         </SettingsShell>
@@ -378,6 +430,7 @@ function SettingsModal({
     text,
     children,
     confirmLabel = 'Guardar',
+    pendingLabel = 'Guardando…',
     danger,
     error,
     pending = false,
@@ -389,6 +442,7 @@ function SettingsModal({
     text?: string;
     children?: ReactNode;
     confirmLabel?: string;
+    pendingLabel?: string;
     danger?: boolean;
     error?: string;
     /** Guardando: el botón se bloquea */
@@ -421,7 +475,7 @@ function SettingsModal({
                         Cancelar
                     </Button>
                     <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={pending}>
-                        {pending ? 'Guardando…' : confirmLabel}
+                        {pending ? pendingLabel : confirmLabel}
                     </Button>
                 </div>
             </form>

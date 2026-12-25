@@ -14,6 +14,9 @@ export const USERNAME_RULES_TEXT =
 /** Días que hay que esperar para volver a cambiar el nombre de usuario */
 export const USERNAME_COOLDOWN_DAYS = 30;
 
+/** Días para recuperar una cuenta eliminada, antes de borrarla del todo */
+export const ACCOUNT_RECOVERY_DAYS = 30;
+
 export const NAME_MAX_LENGTH = 50;
 export const BIO_MAX_LENGTH = 300;
 /** Las fotos llegan ya reducidas (src/lib/resizeAvatar.ts) y pesan mucho menos. Las acciones admiten hasta 1 MB */

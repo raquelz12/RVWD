@@ -36,43 +36,43 @@ const BIO = 'Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Aenean co
 
 const USERS: PublicUser[] = [
     {
-        id: '2', username: '@lucia.music', name: 'Lucía Martín', avatarUrl: '/placeholder.png', bio: BIO,
+        id: '2', username: '@lucia.music', name: 'Lucía Martín', avatarUrl: '/default-avatar.svg', bio: BIO,
         privacy: 'publica', status: 'activa', follow: 'no',
         stats: { followers: 1240, following: 310, rvws: 318 },
         topSongs: [song('1', 'Jukiar 1', 'Clarent'), song('5', 'Motomami', 'Rosalía'), song('6', 'El Madrileño', 'C. Tangana'), song('3', 'Jukiar 3', 'Clarent')],
     },
     {
-        id: '7', username: '@clarent', name: 'Clarent', avatarUrl: '/placeholder.png', bio: BIO,
+        id: '7', username: '@clarent', name: 'Clarent', avatarUrl: '/default-avatar.svg', bio: BIO,
         privacy: 'publica', status: 'activa', follow: 'siguiendo',
         stats: { followers: 15400, following: 87, rvws: 42 },
         topSongs: [song('2', 'Jukiar 2', 'Clarent'), null, song('4', 'Jukiar 4', 'Clarent'), null],
     },
     {
-        id: '8', username: '@juanp', name: 'Juan Pérez', avatarUrl: '/placeholder.png', bio: BIO,
+        id: '8', username: '@juanp', name: 'Juan Pérez', avatarUrl: '/default-avatar.svg', bio: BIO,
         privacy: 'privada', status: 'activa', follow: 'no',
         stats: { followers: 58, following: 112, rvws: 9 },
         topSongs: [song('1', 'Jukiar 1', 'Clarent'), null, null, null],
     },
     {
-        id: '3', username: '@marcos_rvw', name: 'Marcos Gil', avatarUrl: '/placeholder.png', bio: BIO,
+        id: '3', username: '@marcos_rvw', name: 'Marcos Gil', avatarUrl: '/default-avatar.svg', bio: BIO,
         privacy: 'privada', status: 'activa', follow: 'solicitado',
         stats: { followers: 230, following: 198, rvws: 127 },
         topSongs: [null, null, null, null],
     },
     {
-        id: '4', username: '@sara.vinilos', name: 'Sara Vidal', avatarUrl: '/placeholder.png', bio: BIO,
+        id: '4', username: '@sara.vinilos', name: 'Sara Vidal', avatarUrl: '/default-avatar.svg', bio: BIO,
         privacy: 'privada', status: 'activa', follow: 'siguiendo',
         stats: { followers: 402, following: 377, rvws: 96 },
         topSongs: [song('5', 'Motomami', 'Rosalía'), song('2', 'Jukiar 2', 'Clarent'), song('6', 'El Madrileño', 'C. Tangana'), null],
     },
     {
-        id: '5', username: '@quevedo.20', name: 'Quevedo', avatarUrl: '/placeholder.png', bio: '',
+        id: '5', username: '@quevedo.20', name: 'Quevedo', avatarUrl: '/default-avatar.svg', bio: '',
         privacy: 'publica', status: 'desactivada', follow: 'no',
         stats: { followers: 0, following: 0, rvws: 0 },
         topSongs: [null, null, null, null],
     },
     {
-        id: '6', username: '@resenas.gratis', name: 'Reseñas Gratis', avatarUrl: '/placeholder.png', bio: '',
+        id: '6', username: '@resenas.gratis', name: 'Reseñas Gratis', avatarUrl: '/default-avatar.svg', bio: '',
         privacy: 'publica', status: 'desactivada', follow: 'no',
         stats: { followers: 0, following: 0, rvws: 0 },
         topSongs: [null, null, null, null],
@@ -127,7 +127,7 @@ export interface FollowListUser {
 }
 
 /** Los datos del usuario conectado que salen en las listas. TODO: saldrán de la sesión */
-const SESSION_PROFILE = { id: '1', name: 'Raquel Arnaiz Mínguez', avatarUrl: '/placeholder.png' };
+const SESSION_PROFILE = { id: '1', name: 'Raquel Arnaiz Mínguez', avatarUrl: '/default-avatar.svg' };
 
 // TODO: vendrá del backend (y paginado). Quién sigue a quién, por @usuario.
 // Coherente con el "follow" de USERS: la sesión sigue a @clarent y @sara.vinilos (@marcos_rvw está solicitado)

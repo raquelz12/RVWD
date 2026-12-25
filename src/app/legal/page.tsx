@@ -72,7 +72,7 @@ export default function LegalPage() {
 
                 <section className="text-block">
                     <h2 className="block-title">Eliminar tu cuenta</h2>
-                    <p>Puedes eliminarla cuando quieras desde <Link href="/settings" className="inline-link">Ajustes de tu perfil</Link>. Nosotros podemos suspenderla o cerrarla si se incumple este documento o las normas de la comunidad.</p>
+                    <p>Puedes eliminarla cuando quieras desde <Link href="/settings" className="inline-link">Ajustes de tu perfil</Link>. Tienes 30 días para recuperarla iniciando sesión; después se borra de forma permanente. Nosotros podemos suspenderla o cerrarla si se incumple este documento o las normas de la comunidad.</p>
                 </section>
 
                 <section className="text-block">
