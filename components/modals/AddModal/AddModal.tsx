@@ -7,11 +7,10 @@ import Button from '../../Button/Button';
 import Input from '../../Input/Input';
 import TextArea from '../../TextArea/TextArea';
 import Score from '../../Score/Score';
-import SearchResults from '../../SearchResults/SearchResults';
+import MusicResults from '../../MusicResults/MusicResults';
 import Rvw from '../../Rvw/Rvw';
-import { mockAlbums, mockArtists, mockSongs } from '@/app/lib/mockData';
-import { pickerEmptyText, searchPicker } from '@/app/lib/search';
-import type { MediaType } from '@/types/music';
+import { useMusicSearch } from '@/lib/useMusicSearch';
+import type { MediaType, MusicPick } from '@/types/music';
 import type { AddTarget } from '@/context/ModalContext';
 import '@/styles/forms.css';
 import './AddModal.css';
@@ -25,12 +24,8 @@ export interface AddModalProps {
 
 type ReviewType = MediaType;
 
-interface SelectedItem {
-    key: string;
-    title: string;
-    subtitle: string;
-    imageUrl: string;
-}
+/** Lo que se busca con cada tipo. En "álbum" entran también EPs y singles */
+const SEARCH_TYPE = { album: 'albumes', cancion: 'canciones', artista: 'artistas' } as const;
 
 const TYPE_INFO: Record<ReviewType, { label: string; icon: string; choose: string }> = {
     album: { label: 'Álbum', icon: '/compact-disc-solid-full.svg', choose: 'el álbum' },
@@ -39,18 +34,6 @@ const TYPE_INFO: Record<ReviewType, { label: string; icon: string; choose: strin
 };
 
 const TYPE_ORDER: ReviewType[] = ['album', 'cancion', 'artista'];
-
-// TODO: la búsqueda vendrá del backend; mientras, se filtran los datos de prueba
-const SEARCH_SOURCE: Record<ReviewType, SelectedItem[]> = {
-    album: mockAlbums.map((a) => ({ key: `album-${a.id}`, title: a.name, subtitle: a.artist.name, imageUrl: a.coverUrl })),
-    cancion: mockSongs.map((s) => ({ key: `cancion-${s.id}`, title: s.name, subtitle: s.artist.name, imageUrl: s.coverUrl })),
-    artista: mockArtists.map((a) => ({ key: `artista-${a.id}`, title: a.name, subtitle: 'Artista', imageUrl: a.pictureUrl })),
-};
-
-const toItem = ({ type, id, title, subtitle, imageUrl }: AddTarget): SelectedItem => ({ key: `${type}-${id}`, title, subtitle, imageUrl });
-
-const searchItems = (type: ReviewType, query: string) =>
-    searchPicker(SEARCH_SOURCE[type], query, (item) => [item.title, item.subtitle]);
 
 /* Hasta dónde se ha mostrado el formulario. Los campos aparecen de uno en uno,
    pero uno que ya ha salido no se vuelve a ocultar aunque se borre el anterior */
@@ -63,22 +46,24 @@ const SEARCH_ID = 'add-search';
 export default function AddModal({ isOpen, onClose, target = null }: AddModalProps) {
     const [type, setType] = useState<ReviewType | null>(null);
     const [searchText, setSearchText] = useState('');
-    const [selectedItem, setSelectedItem] = useState<SelectedItem | null>(null);
+    const [selectedItem, setSelectedItem] = useState<MusicPick | null>(null);
     const [score, setScore] = useState('');
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [revealed, setRevealed] = useState(0);
     // Abierto desde una ficha con una RVW a medias de otra cosa: se pregunta antes de cambiarla
-    const [pendingTarget, setPendingTarget] = useState<{ type: ReviewType; item: SelectedItem } | null>(null);
+    const [pendingTarget, setPendingTarget] = useState<{ type: ReviewType; item: MusicPick } | null>(null);
     const [wasOpen, setWasOpen] = useState(false);
 
     const scoreRef = useRef<HTMLDivElement>(null);
     const searchRef = useRef<HTMLDivElement>(null);
     const typesRef = useRef<HTMLDivElement>(null);
 
+    const search = useMusicSearch(type && SEARCH_TYPE[type], searchText);
+
     const hasDraft = score !== '' || title.trim() !== '' || description.trim() !== '';
 
-    const startWith = (newType: ReviewType, item: SelectedItem) => {
+    const startWith = (newType: ReviewType, item: MusicPick) => {
         setType(newType);
         setSelectedItem(item);
         setSearchText('');
@@ -92,10 +77,10 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
     // un fotograma con el formulario anterior). Si el borrador ya es de eso, se deja tal cual
     if (isOpen !== wasOpen) {
         setWasOpen(isOpen);
-        const item = isOpen && target ? toItem(target) : null;
-        if (target && item && selectedItem?.key !== item.key) {
-            if (hasDraft) setPendingTarget({ type: target.type, item });
-            else startWith(target.type, item);
+        // Los ids son únicos entre canciones, discos y artistas
+        if (isOpen && target && selectedItem?.id !== target.id) {
+            if (hasDraft) setPendingTarget({ type: target.type, item: target });
+            else startWith(target.type, target);
         }
     }
 
@@ -266,18 +251,12 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
                                     />
                                     {/* Con 1 letra solo el aviso; desde 2, los resultados */}
                                     {searchText.trim() && (
-                                        <SearchResults
-                                            notFound={pickerEmptyText(searchText, `No se encontró "${searchText.trim()}"`)}
-                                            items={searchItems(type, searchText).map((item) => ({
-                                                key: item.key,
-                                                title: item.title,
-                                                sub: item.subtitle,
-                                                imageUrl: item.imageUrl,
-                                                onSelect: () => {
-                                                    setSelectedItem(item);
-                                                    setSearchText('');
-                                                },
-                                            }))}
+                                        <MusicResults
+                                            search={search}
+                                            onSelect={(item) => {
+                                                setSelectedItem(item);
+                                                setSearchText('');
+                                            }}
                                         />
                                     )}
                                 </div>

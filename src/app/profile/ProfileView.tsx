@@ -19,22 +19,17 @@ import TextArea from '../../../components/TextArea/TextArea';
 import Carousel from '../../../components/Carousel/Carousel';
 import ProfileStats from '../../../components/ProfileStats/ProfileStats';
 import Rvw from '../../../components/Rvw/Rvw';
-import SearchResults from '../../../components/SearchResults/SearchResults';
-import { pickerEmptyText, searchPicker } from '@/app/lib/search';
-
-interface SongData {
-    id: string;
-    title: string;
-    artist: string;
-    imageUrl: string;
-}
+import MusicResults from '../../../components/MusicResults/MusicResults';
+import { useMusicSearch } from '@/lib/useMusicSearch';
+import type { MusicPick } from '@/types/music';
 
 interface ProfileData {
     name: string;
     username: string;
     bio: string;
     avatarUrl: string;
-    topSongs: (SongData | null)[];
+    /** Siempre 4 huecos; null = vacío */
+    topSongs: (MusicPick | null)[];
 }
 
 /** Solo icono: si falla, el aviso sale debajo de los botones */
@@ -50,18 +45,7 @@ function LogoutButton() {
     );
 }
 
-// TODO: las canciones, los contadores y las RVWs vendrán del backend
-const SONGS_LIST: SongData[] = [
-    { id: '1', title: 'Jukiar 1', artist: 'Clarent', imageUrl: '/placeholderCards.png' },
-    { id: '2', title: 'Jukiar 2', artist: 'Clarent', imageUrl: '/placeholderCards.png' },
-    { id: '3', title: 'Jukiar 3', artist: 'Clarent', imageUrl: '/placeholderCards.png' },
-    { id: '4', title: 'Jukiar 4', artist: 'Clarent', imageUrl: '/placeholderCards.png' },
-    { id: '5', title: 'Motomami', artist: 'Rosalía', imageUrl: '/placeholderCards.png' },
-    { id: '6', title: 'El Madrileño', artist: 'C. Tangana', imageUrl: '/placeholderCards.png' },
-];
-
-const TOP_SONGS = [SONGS_LIST[0], SONGS_LIST[1], null, SONGS_LIST[3]];
-
+// TODO: los contadores y las RVWs vendrán del backend (paso 5)
 const STATS = { followers: 569, following: 124, rvws: 38 };
 
 const MY_REVIEWS = [
@@ -80,13 +64,13 @@ const revokeIfBlob = (url: string) => {
 };
 
 /** Tu perfil. El de otra persona es /user/[username] */
-export default function ProfileView({ user, canChangePhoto }: { user: Omit<ProfileData, 'topSongs'>; canChangePhoto: boolean }) {
+export default function ProfileView({ user, canChangePhoto }: { user: ProfileData; canChangePhoto: boolean }) {
     const ownProfile = true;
 
     const [isEditing, setIsEditing] = useState(false);
     // Mientras se edita, lo escrito; si no, lo guardado (`user`), que se actualiza solo al guardar
-    const [draftData, setProfileData] = useState<ProfileData>({ ...user, topSongs: TOP_SONGS });
-    const profileData: ProfileData = isEditing ? draftData : { ...draftData, ...user };
+    const [draftData, setProfileData] = useState<ProfileData>(user);
+    const profileData: ProfileData = isEditing ? draftData : user;
     const [newPhoto, setNewPhoto] = useState<File | null>(null);
     const [saveError, setSaveError] = useState('');
     const [isSaving, startSaving] = useTransition();
@@ -167,18 +151,15 @@ export default function ProfileView({ user, canChangePhoto }: { user: Omit<Profi
     const handleSave = () => {
         if (!canSave) return;
         // Las canciones que se estaban quitando se quitan ya, sin esperar a la animación
-        const pendingRemovals = removingSlots;
+        const topSongs = profileData.topSongs.map((s, i) => (removingSlots.includes(i) ? null : s));
         resetSlots();
-        setProfileData((prev) => ({
-            ...prev,
-            topSongs: prev.topSongs.map((s, i) => (pendingRemovals.includes(i) ? null : s)),
-        }));
+        setProfileData((prev) => ({ ...prev, topSongs }));
         setSaveError('');
 
-        // TODO: guardar también las canciones (paso 4)
         const data = new FormData();
         data.set('name', profileData.name);
         data.set('bio', profileData.bio);
+        data.set('topSongs', JSON.stringify(topSongs.map((s) => s?.id ?? null)));
         if (newPhoto) data.set('photo', newPhoto);
         startSaving(async () => {
             const { error } = await tryAction(saveProfile(data));
@@ -247,10 +228,10 @@ export default function ProfileView({ user, canChangePhoto }: { user: Omit<Profi
     };
 
     /* Top 4 */
-    const validTopSongs = profileData.topSongs.filter((s): s is SongData => s !== null);
-    const isInTopSongs = (song: SongData) => validTopSongs.some((s) => s.id === song.id);
+    const validTopSongs = profileData.topSongs.filter((s): s is MusicPick => s !== null);
+    const isInTopSongs = (song: MusicPick) => validTopSongs.some((s) => s.id === song.id);
 
-    const searchResultsSongs = searchPicker(SONGS_LIST, songSearchQuery, (s) => [s.title]);
+    const songSearch = useMusicSearch('canciones', songSearchQuery);
 
     const openSlotSearch = (slotIndex: number) => {
         // Fuera del modo edición, pulsar un hueco vacío entra en edición y abre su buscador
@@ -261,7 +242,7 @@ export default function ProfileView({ user, canChangePhoto }: { user: Omit<Profi
         setSongSearchQuery('');
     };
 
-    const handleSelectSong = (song: SongData, slotIndex: number) => {
+    const handleSelectSong = (song: MusicPick, slotIndex: number) => {
         // Las repetidas salen desactivadas en los resultados; esto es solo por seguridad
         if (isInTopSongs(song)) return;
         setProfileData((prev) => ({
@@ -313,7 +294,7 @@ export default function ProfileView({ user, canChangePhoto }: { user: Omit<Profi
                         <MediaCard
                             title={song.title}
                             type="cancion"
-                            artist={song.artist}
+                            artist={song.subtitle}
                             imageUrl={song.imageUrl}
                             forceShowInfo={true}
                             href={isEditing ? undefined : `/song/${song.id}`}
@@ -350,20 +331,12 @@ export default function ProfileView({ user, canChangePhoto }: { user: Omit<Profi
                             autoFocus
                         />
                         {hasOpenSearch && (
-                            <SearchResults
+                            <MusicResults
                                 className="slot-search-dropdown"
-                                notFound={pickerEmptyText(songSearchQuery, `No se encontró "${songSearchQuery}"`)}
-                                items={searchResultsSongs.map((resultSong) => {
-                                    const alreadyInTop = isInTopSongs(resultSong);
-                                    return {
-                                        key: resultSong.id,
-                                        title: resultSong.title,
-                                        sub: alreadyInTop ? 'Ya está en tu top 4' : resultSong.artist,
-                                        imageUrl: resultSong.imageUrl,
-                                        disabled: alreadyInTop,
-                                        onSelect: () => handleSelectSong(resultSong, index),
-                                    };
-                                })}
+                                search={songSearch}
+                                isTaken={isInTopSongs}
+                                takenText="Ya está en tu top 4"
+                                onSelect={(result) => handleSelectSong(result, index)}
                             />
                         )}
                         <button type="button" className="cancel-search-btn" onClick={() => handleCancelSearch(index)}>

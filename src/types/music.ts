@@ -48,6 +48,15 @@ export interface UserSummary {
     pictureUrl: string;
 }
 
+/** Una canción, un disco o un artista para elegirlo en una lista o un buscador */
+export interface MusicPick {
+    id: string;
+    title: string;
+    /** El artista o, si es un artista, "Artista" */
+    subtitle: string;
+    imageUrl: string;
+}
+
 // ---------- Catálogo musical ----------
 
 export interface Artist {

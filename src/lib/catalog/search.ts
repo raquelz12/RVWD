@@ -101,15 +101,15 @@ export async function searchMusic(rawQuery: string, limit: number, found: FoundI
         isExact: artists.some((row) => row.rank === 0) || songs.some(isWithArtist),
         hits: {
             canciones: sortFound(songs, found.canciones).map((row) => ({
-                key: `cancion-${row.id}`, type: 'canciones', card: 'cancion', title: row.name, sub: row.artist,
+                id: row.id, key: `cancion-${row.id}`, type: 'canciones', card: 'cancion', title: row.name, sub: row.artist,
                 imageUrl: row.imageUrl ?? '/default-cover.svg', href: `/song/${row.id}`,
             })),
             albumes: sortFound(albums, found.albumes).map((row) => ({
-                key: `album-${row.id}`, type: 'albumes', card: row.type, title: row.name, sub: row.artist,
+                id: row.id, key: `album-${row.id}`, type: 'albumes', card: row.type, title: row.name, sub: row.artist,
                 imageUrl: row.imageUrl ?? '/default-cover.svg', href: `/album/${row.id}`,
             })),
             artistas: sortFound(artists, found.artistas).map((row) => ({
-                key: `artista-${row.id}`, type: 'artistas', title: row.name, sub: 'Artista',
+                id: row.id, key: `artista-${row.id}`, type: 'artistas', title: row.name, sub: 'Artista',
                 imageUrl: row.imageUrl ?? '/default-avatar.svg', href: `/artist/${row.id}`,
             })),
         },
@@ -146,7 +146,7 @@ function importOnce(type: MusicType, words: string): Promise<string[]> {
 }
 
 /** Busca en MusicBrainz y guarda lo que encuentra. isComplete: false si alguna parte no ha contestado a tiempo */
-export async function importFromMusicBrainz(query: string): Promise<{ found: FoundIds; isComplete: boolean }> {
+export async function importFromMusicBrainz(query: string, types: MusicType[] = ['canciones', 'albumes', 'artistas']): Promise<{ found: FoundIds; isComplete: boolean }> {
     const found: FoundIds = { canciones: [], albumes: [], artistas: [] };
     const words = toWords(query).slice(0, MAX_WORDS).join(' ');
     if (!words) return { found, isComplete: true };
@@ -155,7 +155,7 @@ export async function importFromMusicBrainz(query: string): Promise<{ found: Fou
         throw new MusicBrainzBusyError('Tarda demasiado');
     });
     tooLate.catch(() => {});
-    await Promise.all((Object.keys(IMPORTERS) as MusicType[]).map(async (type) => {
+    await Promise.all(types.map(async (type) => {
         try {
             const task = importOnce(type, words);
             after(() => task.catch(() => {}));

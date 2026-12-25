@@ -1,5 +1,6 @@
 // Lo común del buscador de toda la web (header, barra inferior, portada y /search).
 // La música se busca en el servidor: src/lib/catalog/search.ts
+import type { MusicPick } from '@/types/music';
 import { fold } from '@/utils/fold';
 import { listPublicUsers, userHref, usernameSlug } from './publicUsers';
 
@@ -18,6 +19,7 @@ const LABELS = { cancion: 'Canción', album: 'Álbum', ep: 'EP', single: 'Single
 export const MAX_QUERY_LENGTH = 100;
 
 export interface SearchHit {
+    id: string;
     key: string;
     type: SearchType;
     /** Cómo se enseña en su tarjeta (canciones y álbumes) */
@@ -73,13 +75,12 @@ export const PICKER_LIMIT = 5;
 /** Aviso del desplegable mientras hay menos de 2 letras */
 export const SHORT_QUERY_HINT = `Escribe al menos ${MIN_QUERY_LENGTH} letras`;
 
-/** Para esos desplegables: nada con menos de 2 letras y como mucho PICKER_LIMIT resultados */
-export const searchPicker = <T,>(items: T[], query: string, texts: (item: T) => string[]): T[] =>
-    isLongEnough(query) ? filterByQuery(items, query, texts).slice(0, PICKER_LIMIT) : [];
-
-/** Texto del desplegable sin resultados: el aviso de las 2 letras o el "no se encontró" */
-export const pickerEmptyText = (query: string, notFound: string) =>
-    isLongEnough(query) ? notFound : SHORT_QUERY_HINT;
+/** Lo que contesta /api/search/music */
+export interface MusicSearchResponse {
+    items: MusicPick[];
+    /** false si MusicBrainz no ha contestado a tiempo */
+    isComplete: boolean;
+}
 
 /** Usuarios por nombre y por @usuario, con o sin la @. Los perfiles desactivados no salen.
  *  TODO: usuarios de prueba hasta que los perfiles públicos sean reales (paso 5) */
@@ -88,7 +89,7 @@ export function searchUsers(query: string): SearchHit[] {
     if (!isLongEnough(q)) return [];
     const active = listPublicUsers().filter((u) => u.status === 'activa');
     return filterByQuery(active, q, (u) => [u.name, usernameSlug(u.username)]).map((u) => ({
-        key: `usuario-${u.id}`, type: 'usuarios', title: u.name, sub: u.username, imageUrl: u.avatarUrl, href: userHref(u.username),
+        id: u.id, key: `usuario-${u.id}`, type: 'usuarios', title: u.name, sub: u.username, imageUrl: u.avatarUrl, href: userHref(u.username),
     }));
 }
 

@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { canStoreAvatars } from '@/lib/avatars';
 import { requireUser } from '@/lib/session';
+import { getTopSongs } from '@/lib/topSongs';
 import ProfileView from './ProfileView';
 
 export default function ProfilePage() {
@@ -13,10 +14,11 @@ export default function ProfilePage() {
 }
 
 async function Profile() {
-    const { username, fullName, bio, image } = await requireUser('/profile');
+    const { id, username, fullName, bio, image } = await requireUser('/profile');
+    const topSongs = await getTopSongs(id);
     return (
         <ProfileView
-            user={{ username: `@${username}`, name: fullName, bio, avatarUrl: image ?? '/default-avatar.svg' }}
+            user={{ username: `@${username}`, name: fullName, bio, avatarUrl: image ?? '/default-avatar.svg', topSongs }}
             canChangePhoto={canStoreAvatars()}
         />
     );
