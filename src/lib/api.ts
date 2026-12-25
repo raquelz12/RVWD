@@ -2,15 +2,15 @@
 // de MusicBrainz la primera vez que se abre. Solo para el servidor.
 import 'server-only';
 import { cache } from 'react';
-import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { album, albumSong, artist, song } from '@/db/schema';
 import type { Album, AlbumSummary, Artist, ArtistSummary, Song, SongSummary } from '@/types/music';
+import { artistPicture, toArtistPictureUrl } from './catalog/artistPicture';
 import { toCoverUrl } from './catalog/coverUrl';
 import { MusicBrainzBusyError } from './catalog/musicbrainz';
 import { syncAlbumSongs, syncArtistAlbums } from './catalog/store';
 
-const DEFAULT_ARTIST = '/default-avatar.svg';
 
 /** Los carruseles tienen 4 letras (Я V W D) */
 const TOP = 4;
@@ -34,7 +34,7 @@ const songScore = average('song_id', 'song');
 const toArtistSummary = (row: { id: string; name: string; pictureUrl: string | null }): ArtistSummary => ({
     id: row.id,
     name: row.name,
-    pictureUrl: row.pictureUrl ?? DEFAULT_ARTIST,
+    pictureUrl: toArtistPictureUrl(row.pictureUrl),
 });
 
 /** Si MusicBrainz no contesta, se enseña lo que haya y se volverá a intentar en la próxima visita */
@@ -83,7 +83,7 @@ export const getArtistDetails = cache(async (id: string): Promise<Artist | null>
             id: artist.id,
             mbid: artist.mbid,
             name: artist.name,
-            pictureUrl: artist.pictureUrl,
+            pictureUrl: artistPicture,
             pictureCredit: artist.pictureCredit,
             albumsSyncedAt: artist.albumsSyncedAt,
             score: average('artist_id', 'artist'),
@@ -97,24 +97,17 @@ export const getArtistDetails = cache(async (id: string): Promise<Artist | null>
     if (!row.albumsSyncedAt) await trySync(() => syncArtistAlbums([row]));
 
     const summary = toArtistSummary(row);
-    const [albums, singles, songs, [lastCover]] = await Promise.all([
+    const [albums, singles, songs, [picture]] = await Promise.all([
         getTopAlbums(summary, ['album', 'ep']),
         getTopAlbums(summary, ['single']),
         getTopSongs(summary),
-        // Sin foto se enseña la portada de su último disco
-        row.pictureUrl
-            ? []
-            : db
-                .select({ url: album.coverUrl })
-                .from(album)
-                .where(and(eq(album.artistId, id), isNotNull(album.coverUrl)))
-                .orderBy(sql`${album.releaseDate} desc nulls last`)
-                .limit(1),
+        // Aparte y no arriba: sin foto se enseña una portada, y sus discos pueden acabar de llegar
+        db.select({ url: artistPicture }).from(artist).where(eq(artist.id, id)),
     ]);
     return {
         id: row.id,
         name: row.name,
-        pictureUrl: row.pictureUrl ?? (lastCover ? toCoverUrl(lastCover.url) : DEFAULT_ARTIST),
+        pictureUrl: toArtistPictureUrl(picture?.url),
         pictureCredit: row.pictureCredit,
         score: row.score,
         stats: { followers: row.followers, favs: row.favs, rvws: row.rvws },
@@ -149,7 +142,7 @@ export const getAlbumDetails = cache(async (id: string): Promise<Album | null> =
             score: albumScore,
             favs: countIn('fav_album', 'album_id', 'album'),
             rvws: reviewCount('album_id', 'album'),
-            artist: { id: artist.id, name: artist.name, pictureUrl: artist.pictureUrl },
+            artist: { id: artist.id, name: artist.name, pictureUrl: artistPicture },
         })
         .from(album)
         .innerJoin(artist, eq(artist.id, album.artistId))
@@ -163,7 +156,7 @@ export const getAlbumDetails = cache(async (id: string): Promise<Album | null> =
             name: song.name,
             durationMs: song.durationMs,
             score: songScore,
-            artist: { id: artist.id, name: artist.name, pictureUrl: artist.pictureUrl },
+            artist: { id: artist.id, name: artist.name, pictureUrl: artistPicture },
         })
         .from(albumSong)
         .innerJoin(song, eq(song.id, albumSong.songId))
@@ -199,7 +192,7 @@ export const getSongDetails = cache(async (id: string): Promise<Song | null> => 
             score: songScore,
             favs: countIn('fav_song', 'song_id', 'song'),
             rvws: reviewCount('song_id', 'song'),
-            artist: { id: artist.id, name: artist.name, pictureUrl: artist.pictureUrl },
+            artist: { id: artist.id, name: artist.name, pictureUrl: artistPicture },
             album: { id: album.id, type: album.type, name: album.name, coverUrl: album.coverUrl, releaseDate: album.releaseDate },
             albumScore,
         })

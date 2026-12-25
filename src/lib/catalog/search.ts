@@ -9,6 +9,7 @@ import { db } from '@/db';
 import { album, artist, song } from '@/db/schema';
 import type { SearchHit } from '@/app/lib/search';
 import { fold, toWords } from '@/utils/fold';
+import { artistPicture, toArtistPictureUrl } from './artistPicture';
 import { toCoverUrl } from './coverUrl';
 import { sleep } from './http';
 import { MusicBrainzBusyError, searchAlbums, searchArtists, searchSongs } from './musicbrainz';
@@ -84,7 +85,7 @@ export async function searchMusic(rawQuery: string, limit: number, found: FoundI
             .orderBy(albumRank, ...foundFirst(album.id, found.albumes), sql`${album.type} = 'single'`, sql`${album.releaseDate} desc nulls last`, album.id)
             .limit(limit),
         db
-            .select({ id: artist.id, name: artist.name, imageUrl: artist.pictureUrl, rank: artistRank })
+            .select({ id: artist.id, name: artist.name, imageUrl: artistPicture, rank: artistRank })
             .from(artist)
             .where(or(hasWords(artistName, words), isFound(artist.id, found.artistas)))
             .orderBy(artistRank, ...foundFirst(artist.id, found.artistas), sql`${artist.pictureUrl} is null`, artist.name, artist.id)
@@ -111,7 +112,7 @@ export async function searchMusic(rawQuery: string, limit: number, found: FoundI
             })),
             artistas: sortFound(artists, found.artistas).map((row) => ({
                 id: row.id, key: `artista-${row.id}`, type: 'artistas', title: row.name, sub: 'Artista',
-                imageUrl: row.imageUrl ?? '/default-avatar.svg', href: `/artist/${row.id}`,
+                imageUrl: toArtistPictureUrl(row.imageUrl), href: `/artist/${row.id}`,
             })),
         },
     };

@@ -36,10 +36,9 @@ interface CommonsPage {
     }[];
 }
 
-/** La foto de cada artista (por su id de MusicBrainz). Los que no tienen no salen */
+/** La foto que Wikidata pone a cada artista (por su id de MusicBrainz). Los que no tienen no salen */
 export async function fetchArtistPictures(mbids: string[]): Promise<Map<string, ArtistPicture>> {
-    const pictures = new Map<string, ArtistPicture>();
-    if (mbids.length === 0) return pictures;
+    if (mbids.length === 0) return new Map();
     assertMbids(mbids);
 
     // Wikidata: qué archivo de Commons es la foto de cada uno
@@ -52,12 +51,17 @@ export async function fetchArtistPictures(mbids: string[]): Promise<Map<string, 
     const fileOf = new Map<string, string>();
     for (const { mbid, image } of results.bindings) {
         const file = decodeURIComponent(image.value.split('/Special:FilePath/')[1] ?? '').replace(/_/g, ' ');
-        if (file && !fileOf.has(mbid.value)) fileOf.set(mbid.value, `File:${file}`);
+        if (file && !fileOf.has(mbid.value)) fileOf.set(mbid.value, file);
     }
+    return fetchCommonsPictures(fileOf);
+}
 
-    // Commons: la foto a 500px, su autor y su licencia (hasta 50 por petición)
+/** De Commons: la foto a 500px, su autor y su licencia. fileOf: el nombre del archivo (sin "File:") de cada artista */
+export async function fetchCommonsPictures(fileOf: Map<string, string>): Promise<Map<string, ArtistPicture>> {
+    const pictures = new Map<string, ArtistPicture>();
+    // Hasta 50 por petición
     const infoOf = new Map<string, ArtistPicture>();
-    for (const titles of chunk([...new Set(fileOf.values())], 50)) {
+    for (const titles of chunk([...new Set(fileOf.values())].map((file) => `File:${file}`), 50)) {
         const params = new URLSearchParams({
             action: 'query',
             format: 'json',
@@ -88,7 +92,7 @@ export async function fetchArtistPictures(mbids: string[]): Promise<Map<string, 
         }
     }
     for (const [mbid, file] of fileOf) {
-        const picture = infoOf.get(file);
+        const picture = infoOf.get(`File:${file}`);
         if (picture) pictures.set(mbid, picture);
     }
     return pictures;

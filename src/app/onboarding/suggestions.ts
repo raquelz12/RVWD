@@ -3,6 +3,7 @@ import 'server-only';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { album, artist, song } from '@/db/schema';
+import { artistPicture, toArtistPictureUrl } from '@/lib/catalog/artistPicture';
 import { toCoverUrl } from '@/lib/catalog/coverUrl';
 import type { MusicPick } from '@/types/music';
 
@@ -19,7 +20,7 @@ const SUGGESTED_ARTISTS = [
 export async function getSuggestions(): Promise<{ artists: MusicPick[]; songs: MusicPick[] }> {
     const [artists, songs] = await Promise.all([
         db
-            .select({ id: artist.id, mbid: artist.mbid, title: artist.name, imageUrl: artist.pictureUrl })
+            .select({ id: artist.id, mbid: artist.mbid, title: artist.name, imageUrl: artistPicture })
             .from(artist)
             .where(inArray(artist.mbid, SUGGESTED_ARTISTS)),
         // Para quien no elige top 4: lo último de artistas distintos. Con foto, que son los conocidos
@@ -35,7 +36,7 @@ export async function getSuggestions(): Promise<{ artists: MusicPick[]; songs: M
     return {
         artists: artists
             .sort((a, b) => SUGGESTED_ARTISTS.indexOf(a.mbid) - SUGGESTED_ARTISTS.indexOf(b.mbid))
-            .map(({ id, title, imageUrl }) => ({ id, title, subtitle: 'Artista', imageUrl: imageUrl ?? '/default-avatar.svg' })),
+            .map(({ id, title, imageUrl }) => ({ id, title, subtitle: 'Artista', imageUrl: toArtistPictureUrl(imageUrl) })),
         songs: songs.map((s) => ({ ...s, imageUrl: toCoverUrl(s.imageUrl) })),
     };
 }

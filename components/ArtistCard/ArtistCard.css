@@ -33,6 +33,7 @@
   width: 13rem;
   height: 13rem;
   object-fit: cover;
+  object-position: top;
   transition: all 0.3s ease;
   border-radius: 9rem;
 }

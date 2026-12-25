@@ -1,12 +1,14 @@
 // Carga inicial del catálogo: los artistas de seed-artists.json con sus discos. Las canciones se traen al abrir cada disco.
 // Se puede repetir: sigue por los que falten. Uso: npm run catalog:seed
+// En seed-artists.json, "photo" es un archivo de Wikimedia Commons elegido a mano (en vez de la foto de Wikidata) y
+// "useCover" es no usar foto: se ve la portada de su último disco. Se aplican siempre.
 // Para volver a mirar los discos de todos (los nuevos que hayan salido): npm run catalog:seed -- --refresh
 import { and, inArray, isNull } from 'drizzle-orm';
 import { db } from '@/db';
 import { artist } from '@/db/schema';
 import { chunk, sleep } from '@/lib/catalog/http';
 import { MusicBrainzBusyError } from '@/lib/catalog/musicbrainz';
-import { importArtists, syncArtistAlbums } from '@/lib/catalog/store';
+import { importArtists, setArtistPictures, syncArtistAlbums } from '@/lib/catalog/store';
 import list from './seed-artists.json' with { type: 'json' };
 
 /** Pocos por petición: con todos sus discos deben caber en una página de 100 */
@@ -31,6 +33,10 @@ const known = new Set(saved.map((a) => a.mbid));
 for (const group of chunk(mbids.filter((mbid) => !known.has(mbid)), 100)) {
     console.log(`Artistas guardados: ${await insist(() => importArtists(group))} de ${group.length}`);
 }
+
+const choices = new Map(list.flatMap((a) => (a.photo || a.useCover ? [[a.mbid, a.photo ?? null] as const] : [])));
+const missing = await setArtistPictures(choices);
+console.log(`Fotos elegidas: ${choices.size - missing.length} de ${choices.size}`, missing);
 
 const pending = await db
     .select({ id: artist.id, mbid: artist.mbid, name: artist.name })

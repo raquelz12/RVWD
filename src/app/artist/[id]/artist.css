@@ -35,6 +35,7 @@
     width: 23rem;
     height: 23rem;
     object-fit: cover;
+    object-position: top;
 }
 
 .artist-info-desktop {
@@ -128,6 +129,11 @@
         width: 100%;
         height: 100vw;
         max-height: 50vh;
+    }
+
+    /* Desde arriba, para no cortar cabezas */
+    .mobile-artist-hero .mobile-hero-bg {
+        object-position: top;
     }
 
     /* Contenido central Móvil */

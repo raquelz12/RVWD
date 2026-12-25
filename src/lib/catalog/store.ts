@@ -6,7 +6,7 @@ import { db } from '@/db';
 import { album, albumSong, artist, song } from '@/db/schema';
 import { fold } from '@/utils/fold';
 import { chunk } from './http';
-import { fetchArtistPictures, fetchCoverUrls, type ArtistPicture } from './images';
+import { fetchArtistPictures, fetchCommonsPictures, fetchCoverUrls, type ArtistPicture } from './images';
 import { fetchAlbums, fetchAlbumSongs, fetchArtists, type MbAlbum, type MbArtist, type MbFoundSong } from './musicbrainz';
 
 const ROWS_PER_INSERT = 200;
@@ -40,6 +40,27 @@ export async function importArtists(mbids: string[]): Promise<number> {
             },
         });
     return found.length;
+}
+
+/**
+ * Pone las fotos elegidas a mano: el archivo de Commons de cada artista (por su id de MusicBrainz), o null para quitarle
+ * la suya y que se vea la portada de su último disco. Devuelve los que no se han podido poner
+ */
+export async function setArtistPictures(choices: Map<string, string | null>): Promise<string[]> {
+    const pictures = await fetchCommonsPictures(new Map([...choices].flatMap(([mbid, file]) => (file ? [[mbid, file]] : []))));
+    const missing: string[] = [];
+    for (const [mbid, file] of choices) {
+        const picture = pictures.get(mbid);
+        if (file && !picture) {
+            missing.push(mbid);
+            continue;
+        }
+        await db
+            .update(artist)
+            .set({ pictureUrl: picture?.url ?? null, pictureCredit: picture?.credit ?? null })
+            .where(eq(artist.mbid, mbid));
+    }
+    return missing;
 }
 
 /** Trae los discos de esos artistas (que ya tienen que estar guardados). Devuelve cuántos */

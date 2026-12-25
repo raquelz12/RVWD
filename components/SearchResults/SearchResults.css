@@ -49,6 +49,7 @@
     height: 4rem;
     border-radius: 0.8rem;
     object-fit: cover;
+    object-position: top;
 }
 
 .search-result-text {
