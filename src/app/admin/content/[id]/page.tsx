@@ -478,6 +478,7 @@ function AdminContentDetail({ initial, initialAuthor }: { initial: AdminContent;
                     <span id="content-dialog-motivo-label" className="admin-dialog-label">Motivo</span>
                     <Select
                         labelledBy="content-dialog-motivo-label"
+                        invalid={!!sanctionError && !sanctionReason}
                         options={SANCTION_REASONS}
                         value={sanctionReason}
                         onChange={(val) => {
@@ -493,6 +494,7 @@ function AdminContentDetail({ initial, initialAuthor }: { initial: AdminContent;
                     </label>
                     <TextArea
                         id="content-sanction-note"
+                        aria-invalid={sanctionError && !sanctionNote.trim() ? true : undefined}
                         value={sanctionNote}
                         onChange={(e) => {
                             setSanctionNote(e.target.value);

@@ -9,10 +9,12 @@ import NotificationDropdown from '../NotificationDropdown/NotificationDropdown';
 import GlobalSearch from '../GlobalSearch/GlobalSearch';
 import BottomNavAdmin from '../BottomNavAdmin/BottomNavAdmin';
 import { isAdminPath } from '@/app/lib/adminNav';
+import { useCurrentUser } from '@/lib/useCurrentUser';
 import { parseSearchQuery } from '@/app/lib/search';
 
 function BottomNavContent() {
     const { openModal } = useModal();
+    const { user, isPending, isAdmin } = useCurrentUser();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     // En /search el buscador se abre con lo buscado
@@ -96,9 +98,19 @@ function BottomNavContent() {
     };
 
     // En /admin la barra es la del panel de admin
+    // (a quien no lo es, ahí le sale un 404 con la barra normal)
     if (isAdminPath(pathname)) {
-        return <BottomNavAdmin pathname={pathname} />;
+        if (isAdmin) return <BottomNavAdmin pathname={pathname} />;
+        if (isPending) return <nav className="bottom-nav"></nav>;
     }
+    // Sin sesión: portada en vez de feed, y sin campana ni perfil (el login está en la cabecera)
+    const isGuest = !user && !isPending;
+
+    const createButton = (
+        <button type="button" className="primary-action" onClick={() => openModal('add')} aria-label="Crear RVW">
+            <img src="/logo.svg" alt="" className="icon-logo-img" />
+        </button>
+    );
 
     return (
         <>
@@ -117,14 +129,26 @@ function BottomNavContent() {
             </div>
         )}
         <nav className="bottom-nav" ref={navRef} aria-label="Navegación principal">
-            <Link
-                href="/feed"
-                className={`bottom-item ${isActive('/feed') ? 'active' : ''}`}
-                aria-label="Feed"
-                aria-current={isActive('/feed') ? 'page' : undefined}
-            >
-                <span className="icon-home"></span>
-            </Link>
+            {isGuest ? (
+                <Link
+                    href="/"
+                    className={`bottom-item ${pathname === '/' ? 'active' : ''}`}
+                    aria-label="Inicio"
+                    aria-current={pathname === '/' ? 'page' : undefined}
+                >
+                    <span className="icon-home"></span>
+                </Link>
+            ) : (
+                <Link
+                    href="/feed"
+                    className={`bottom-item ${isActive('/feed') ? 'active' : ''}`}
+                    aria-label="Feed"
+                    aria-current={isActive('/feed') ? 'page' : undefined}
+                >
+                    <span className="icon-home"></span>
+                </Link>
+            )}
+            {isGuest && createButton}
             <button
                 type="button"
                 className={`bottom-item bottom-search-btn ${isSearchOpen || isSearchPage ? 'active' : ''}`}
@@ -134,28 +158,30 @@ function BottomNavContent() {
             >
                 <span className="icon-search"></span>
             </button>
-            <button type="button" className="primary-action" onClick={() => openModal('add')} aria-label="Crear RVW">
-                <img src="/logo.svg" alt="" className="icon-logo-img" />
-            </button>
-            <button
-                type="button"
-                ref={notifButtonRef}
-                className={`bottom-item ${isNotifOpen || isActive('/notifications') ? 'active' : ''}`}
-                onClick={toggleNotifMenu}
-                aria-label="Notificaciones"
-                aria-expanded={isNotifOpen}
-                aria-controls={notifMenuId}
-            >
-                <span className="icon-bell"></span>
-            </button>
-            <Link
-                href="/profile"
-                className={`bottom-item ${isActive('/profile') ? 'active' : ''}`}
-                aria-label="Perfil"
-                aria-current={isActive('/profile') ? 'page' : undefined}
-            >
-                <span className="icon-user"></span>
-            </Link>
+            {!isGuest && (
+                <>
+                    {createButton}
+                    <button
+                        type="button"
+                        ref={notifButtonRef}
+                        className={`bottom-item ${isNotifOpen || isActive('/notifications') ? 'active' : ''}`}
+                        onClick={toggleNotifMenu}
+                        aria-label="Notificaciones"
+                        aria-expanded={isNotifOpen}
+                        aria-controls={notifMenuId}
+                    >
+                        <span className="icon-bell"></span>
+                    </button>
+                    <Link
+                        href="/profile"
+                        className={`bottom-item ${isActive('/profile') ? 'active' : ''}`}
+                        aria-label="Perfil"
+                        aria-current={isActive('/profile') ? 'page' : undefined}
+                    >
+                        <span className="icon-user"></span>
+                    </Link>
+                </>
+            )}
             {/* Se abre encima de la barra, con su mismo ancho (igual que la búsqueda) */}
             {isNotifOpen && (
                 <NotificationDropdown

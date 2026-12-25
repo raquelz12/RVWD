@@ -1,13 +1,13 @@
 import { Suspense } from 'react';
-import { checkVerifyToken } from '../lib/emailVerification';
+import { getVerifyStatus } from '../lib/emailVerification';
 import VerifyEmailContent from './VerifyEmailContent';
 import '@/styles/status-page.css';
 import '@/styles/forms.css';
 import './verify-email.css';
 
-type SearchParams = Promise<{ token?: string | string[] }>;
+type SearchParams = Promise<{ status?: string | string[]; error?: string | string[] }>;
 
-/** Página a la que lleva el enlace del correo al registrarse o al cambiar el email: /verify-email?token=... */
+/** Página a la que se llega desde el enlace del correo (al registrarse o al cambiar el email), ya comprobado por Better Auth */
 export default function VerifyEmailPage({ searchParams }: { searchParams: SearchParams }) {
     // Con cacheComponents, los searchParams solo se conocen en runtime, así que van dentro de un Suspense
     return (
@@ -20,7 +20,5 @@ export default function VerifyEmailPage({ searchParams }: { searchParams: Search
 }
 
 async function VerifyEmailStatus({ searchParams }: { searchParams: SearchParams }) {
-    const { token } = await searchParams;
-    // TODO: con backend, la comprobación es una llamada (y su estado de error)
-    return <VerifyEmailContent status={checkVerifyToken(token)} />;
+    return <VerifyEmailContent status={getVerifyStatus(await searchParams)} />;
 }

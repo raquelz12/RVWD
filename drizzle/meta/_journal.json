@@ -8,6 +8,27 @@
       "when": 1796123083823,
       "tag": "0000_esquema_inicial",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798137435110,
+      "tag": "0001_usuario_cambiado",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798196088113,
+      "tag": "0002_onboarding_hecho",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798196896547,
+      "tag": "0003_eliminar_cuenta",
+      "breakpoints": true
     }
   ]
 }

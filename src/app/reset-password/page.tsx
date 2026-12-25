@@ -1,13 +1,13 @@
 import { Suspense } from 'react';
-import { checkResetToken } from '../lib/passwordReset';
+import { getResetToken } from '../lib/passwordReset';
 import ResetPasswordForm from './ResetPasswordForm';
 import '@/styles/status-page.css';
 import '@/styles/forms.css';
 import './reset-password.css';
 
-type SearchParams = Promise<{ token?: string | string[] }>;
+type SearchParams = Promise<{ token?: string | string[]; error?: string | string[] }>;
 
-/** Página a la que lleva el enlace del correo de recuperar contraseña: /reset-password?token=... */
+/** Página a la que se llega desde el enlace del correo de recuperar contraseña, ya comprobado por Better Auth */
 export default function ResetPasswordPage({ searchParams }: { searchParams: SearchParams }) {
     // Con cacheComponents, los searchParams solo se conocen en runtime, así que van dentro de un Suspense
     return (
@@ -20,7 +20,5 @@ export default function ResetPasswordPage({ searchParams }: { searchParams: Sear
 }
 
 async function ResetPasswordContent({ searchParams }: { searchParams: SearchParams }) {
-    const { token } = await searchParams;
-    // TODO: con backend, la comprobación es una llamada (y su estado de error)
-    return <ResetPasswordForm status={checkResetToken(token)} />;
+    return <ResetPasswordForm token={getResetToken(await searchParams)} />;
 }

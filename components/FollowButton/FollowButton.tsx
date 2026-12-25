@@ -8,6 +8,7 @@ import './FollowButton.css';
 import Button from '../Button/Button';
 import Modal from '../Modal/Modal';
 import Rvw from '../Rvw/Rvw';
+import { useModal } from '@/context/ModalContext';
 import type { FollowState } from '@/app/lib/publicUsers';
 
 const FOLLOW_LABEL: Record<FollowState, string> = {
@@ -32,6 +33,7 @@ interface FollowButtonProps {
 }
 
 export default function FollowButton({ username, isPrivate, state, onChange, className = '' }: FollowButtonProps) {
+    const { requireLogin } = useModal();
     const [confirmUnfollow, setConfirmUnfollow] = useState(false);
 
     // TODO: seguir / pedir seguir de verdad cuando haya backend
@@ -59,7 +61,7 @@ export default function FollowButton({ username, isPrivate, state, onChange, cla
                 className={`follow-button ${className}`.trim()}
                 aria-pressed={state !== 'no'}
                 aria-label={FOLLOW_ARIA[state](username)}
-                onClick={toggle}
+                onClick={() => requireLogin(toggle)}
             >
                 {FOLLOW_LABEL[state]}
             </Button>

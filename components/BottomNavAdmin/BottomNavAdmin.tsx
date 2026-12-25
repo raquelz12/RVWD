@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useLogout } from '@/lib/useLogout';
 import {
     ADMIN_BOTTOM_LINKS,
     ADMIN_MORE_LINKS,
@@ -17,7 +17,7 @@ interface Props {
 }
 
 export default function BottomNavAdmin({ pathname }: Props) {
-    const router = useRouter();
+    const { logout, label: logoutLabel } = useLogout();
     // Se guarda la ruta en la que se abrió el menú "Más": al cambiar de página deja de coincidir y queda cerrado
     const [moreOpenOn, setMoreOpenOn] = useState<string | null>(null);
     const isMoreOpen = moreOpenOn !== null && moreOpenOn === pathname;
@@ -46,10 +46,6 @@ export default function BottomNavAdmin({ pathname }: Props) {
 
     const isMoreActive = ADMIN_MORE_LINKS.some((l) => isActivePath(pathname, l.href));
 
-    const handleLogout = () => {
-        setIsMoreOpen(false);
-        router.push('/');
-    };
 
     return (
         <nav className="bottom-nav bottom-nav-admin" aria-label="Navegación de admin" ref={navRef}>
@@ -97,9 +93,9 @@ export default function BottomNavAdmin({ pathname }: Props) {
                         ))}
                         <li className="admin-more-divider" aria-hidden="true" />
                         <li>
-                            <button className="admin-more-item danger" onClick={handleLogout}>
+                            <button className="admin-more-item danger" onClick={logout}>
                                 <span className="icon-logout"></span>
-                                <span className="admin-more-label">Cerrar sesión</span>
+                                <span className="admin-more-label">{logoutLabel}</span>
                             </button>
                         </li>
                     </ul>

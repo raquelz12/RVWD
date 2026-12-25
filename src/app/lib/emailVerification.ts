@@ -1,26 +1,25 @@
-/* Confirmar email: maqueta del enlace del correo (al registrarse y al cambiar el email en Ajustes) */
+/* Confirmar email: el enlace del correo (al registrarse y al cambiar el email en Ajustes) */
 
 /** Lo que dura el enlace del correo (se dice en los textos) */
 export const VERIFY_LINK_DURATION = '24 horas';
 
 /** confirmed: cuenta nueva; email-changed: email nuevo de Ajustes */
-export type VerifyTokenStatus = 'confirmed' | 'email-changed' | 'expired' | 'invalid';
+export type VerifyStatus = 'confirmed' | 'email-changed' | 'expired' | 'invalid';
 
-/** Tokens de prueba: /verify-email?token=caducado y /verify-email?token=cambio */
-const MOCK_EXPIRED_TOKEN = 'caducado';
-const MOCK_EMAIL_CHANGE_TOKEN = 'cambio';
+/** A dónde manda Better Auth después de comprobar el enlace de una cuenta nueva */
+export const VERIFY_CALLBACK_URL = '/verify-email?status=confirmed';
+
+/** Lo mismo para el email nuevo de Ajustes */
+export const EMAIL_CHANGED_CALLBACK_URL = '/verify-email?status=email-changed';
+
+type Param = string | string[] | undefined;
 
 /**
- * Estado del enlace del correo (/verify-email?token=...).
- * Maqueta: sin token, no válido; «caducado», caducado; «cambio», email de Ajustes confirmado;
- * cualquier otro, cuenta confirmada (p. ej. ?token=demo).
- * TODO: comprobar el token con el backend (si ya se usó, si es de registro o de cambio de email)
+ * Resultado del enlace. El token lo comprueba Better Auth (/api/auth/verify-email), que después
+ * redirige a /verify-email?status=... y, si algo falla, le añade &error=CÓDIGO.
  */
-export function checkVerifyToken(token: string | string[] | undefined): VerifyTokenStatus {
-    // ?token=a&token=b: se toma el primero, como en reset-password
-    const value = (Array.isArray(token) ? token[0] : token)?.trim() ?? '';
-    if (value === '') return 'invalid';
-    if (value === MOCK_EXPIRED_TOKEN) return 'expired';
-    if (value === MOCK_EMAIL_CHANGE_TOKEN) return 'email-changed';
-    return 'confirmed';
+export function getVerifyStatus({ status, error }: { status?: Param; error?: Param }): VerifyStatus {
+    if (error !== undefined) return error === 'TOKEN_EXPIRED' ? 'expired' : 'invalid';
+    if (status === 'confirmed' || status === 'email-changed') return status;
+    return 'invalid';
 }

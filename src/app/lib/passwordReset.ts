@@ -1,4 +1,4 @@
-/* Recuperar contraseña: validaciones comunes y maqueta del enlace del correo */
+/* Recuperar contraseña: validaciones comunes y resultado del enlace del correo */
 
 /** Mínimo de caracteres de una contraseña (el mismo que en Admin > Ajustes) */
 export const PASSWORD_MIN_LENGTH = 8;
@@ -15,20 +15,13 @@ export function newPasswordError(password: string, repeat: string): string {
     return '';
 }
 
-export type ResetTokenStatus = 'valid' | 'expired' | 'invalid';
-
-/** Token de prueba que da el enlace caducado: /reset-password?token=caducado */
-const MOCK_EXPIRED_TOKEN = 'caducado';
+type Param = string | string[] | undefined;
 
 /**
- * Estado del enlace del correo (/reset-password?token=...).
- * Maqueta: sin token, no válido; con «caducado», caducado; cualquier otro, válido (p. ej. ?token=demo).
- * TODO: comprobar el token con el backend (y si ya se usó)
+ * Token del enlace, o null si ya no vale. Lo comprueba Better Auth (/api/auth/reset-password/...), que
+ * redirige a /reset-password con ?token=... o, si ha caducado, se ha usado o no existe, con ?error=...
  */
-export function checkResetToken(token: string | string[] | undefined): ResetTokenStatus {
-    // ?token=a&token=b: se toma el primero, como en la búsqueda
-    const value = (Array.isArray(token) ? token[0] : token)?.trim() ?? '';
-    if (value === '') return 'invalid';
-    if (value === MOCK_EXPIRED_TOKEN) return 'expired';
-    return 'valid';
+export function getResetToken({ token, error }: { token?: Param; error?: Param }): string | null {
+    if (error !== undefined || typeof token !== 'string') return null;
+    return token.trim() || null;
 }

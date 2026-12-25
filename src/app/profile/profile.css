@@ -90,6 +90,8 @@
 
 .profile-info-bio-text {
   text-align: justify;
+  /* Respeta los saltos de línea escritos */
+  white-space: pre-line;
 }
 
 .profile-edit-inputs {
@@ -154,6 +156,15 @@
   width: 2rem;
   height: 2rem;
   filter: invert(100%) sepia(0%) saturate(0%) hue-rotate(93deg) brightness(103%) contrast(103%);
+}
+
+/* Si falla cerrar sesión: en su propia línea, debajo de los botones */
+.profile-edit-actions:has(.profile-logout-error) {
+  flex-wrap: wrap;
+}
+
+.profile-logout-error {
+  flex-basis: 100%;
 }
 
 /* Capa para cambiar la foto: es un <label> con un <input type="file"> oculto dentro */
@@ -374,6 +385,11 @@
 
   .profile-edit-actions {
     gap: 4rem;
+  }
+
+  /* Sin editar son tres botones: más juntos, para dejar sitio al nombre */
+  .profile-view-anim.profile-edit-actions {
+    gap: 1.2rem;
   }
 
   .profile-info-bio-text {

@@ -60,6 +60,12 @@ npm run dev
 
 La app queda en http://localhost:3000. En local los correos no se envían: se muestran en la terminal.
 
+Para entrar en el panel de administración (`/admin`), regístrate en la web y haz admin a tu usuario:
+
+```bash
+npm run admin -- tu_usuario
+```
+
 ## Lo que falta
 
 - [x] Front completo con datos de prueba

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import '@/styles/forms.css';
 import '@/styles/top-songs.css';
 import './onboarding.css';
 import SearchBar from '../../../components/SearchBar/SearchBar';
@@ -16,6 +16,8 @@ import TextArea from '../../../components/TextArea/TextArea';
 import Rvw from '../../../components/Rvw/Rvw';
 import SearchResults from '../../../components/SearchResults/SearchResults';
 import { pickerEmptyText, searchPicker } from '@/app/lib/search';
+import { tryAction } from '@/lib/tryAction';
+import { finishOnboarding } from './actions';
 
 interface SongData {
   title: string;
@@ -41,7 +43,6 @@ const songKey = (song: SongData) => `${song.title}|${song.artist}`;
 
 
 export default function OnboardingPage() {
-  const router = useRouter();
   const [currentStep, setCurrentStep] = useState(1);
   const mainRef = useRef<HTMLElement>(null);
   const isFirstRender = useRef(true);
@@ -65,6 +66,10 @@ export default function OnboardingPage() {
   const [reviewScore, setReviewScore] = useState('');
   const [reviewTitle, setReviewTitle] = useState('');
   const [reviewText, setReviewText] = useState('');
+
+  /* Al terminar */
+  const [finishing, setFinishing] = useState(false);
+  const [finishError, setFinishError] = useState('');
 
   // Al cambiar de paso (o de subpaso): arriba del todo y foco en el título, para que se anuncie
   useEffect(() => {
@@ -112,7 +117,18 @@ export default function OnboardingPage() {
     prevStep();
   };
 
-  const goToFeed = () => router.push('/feed');
+  const finish = async () => {
+    setFinishing(true);
+    setFinishError('');
+    const { error } = await tryAction(finishOnboarding());
+    if (error) {
+      setFinishing(false);
+      setFinishError(error);
+      return;
+    }
+    // Carga completa y no router.push: el feed precargado antes de terminar es una redirección al onboarding
+    window.location.assign('/feed');
+  };
 
   /* Del paso 1 */
   const toggleArtist = (artistName: string) => {
@@ -506,10 +522,11 @@ export default function OnboardingPage() {
               </div>
             )}
 
+            {finishError && <p className="form-error" role="alert">{finishError}</p>}
             <div className="button-group">
               <Button variant="text" onClick={goBack}>‹ Atrás</Button>
               <div className="button-group-end">
-                <Button variant="text" onClick={goToFeed}>
+                <Button variant="text" onClick={finish} disabled={finishing}>
                   Omitir
                 </Button>
                 {reviewSubStep === 1 ? (
@@ -517,8 +534,8 @@ export default function OnboardingPage() {
                     Siguiente
                   </Button>
                 ) : (
-                  <Button onClick={goToFeed} disabled={!canPublish}>
-                    Publicar e ir al feed
+                  <Button onClick={finish} disabled={!canPublish || finishing}>
+                    {finishing ? 'Entrando…' : 'Publicar e ir al feed'}
                   </Button>
                 )}
               </div>

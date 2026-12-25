@@ -51,7 +51,7 @@ export default function NotificationDropdown({ id, triggerRef, onClose }: Props)
                 {recentNotifications.map(notif => (
                     <li key={notif.id}>
                         <Link href={notif.href} className="notif-item" onClick={onClose}>
-                            <img src="/placeholder.png" alt="" className="notif-avatar" />
+                            <img src="/default-avatar.svg" alt="" className="notif-avatar" />
                             <div className="notif-content-wrapper">
                                 <div className="notif-item-header">
                                     <span className="notif-username">{notif.user}</span>

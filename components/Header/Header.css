@@ -138,9 +138,43 @@
 
 /* Hasta 1024px se ve la barra inferior, que ya tiene feed, buscar, perfil y notificaciones:
    la cabecera se queda solo con el logo */
+/* Sin sesión: Iniciar sesión y Registrarse */
+.header-guest {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1.5rem 0 0.5rem;
+}
+
+.header-guest .custom-button {
+  padding: 0.7rem 1.6rem;
+  font-size: 1.4rem;
+  white-space: nowrap;
+}
+
+/* El buscador ocupa el hueco del medio y los botones quedan a la derecha */
+@media (min-width: 1025px) {
+  .nav-links:has(+ .header-guest) {
+    margin-left: auto;
+  }
+}
+
 @media (max-width: 1024px) {
   .nav-links {
     display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .header-guest {
+    gap: 0.6rem;
+    padding: 0;
+  }
+
+  .header-guest .custom-button {
+    padding: 0.6rem 1rem;
+    font-size: 1.2rem;
+    letter-spacing: 0;
   }
 }
 

@@ -265,6 +265,22 @@
     gap: 1rem;
 }
 
+/* Casilla del modal de eliminar perfil */
+.settings-modal-check {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font-size: 1.6rem;
+    cursor: pointer;
+}
+
+.settings-modal-check input {
+    flex-shrink: 0;
+    width: 1.8rem;
+    height: 1.8rem;
+    cursor: pointer;
+}
+
 /* --- Aviso al guardar (ajustes de usuario; admin usa .admin-toast) --- */
 .settings-toast {
     position: fixed;

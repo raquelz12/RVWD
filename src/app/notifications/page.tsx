@@ -39,7 +39,7 @@ function NotificationItem({ notif, nowMinute }: { notif: MockNotification; nowMi
             <img src="/placeholderCards.png" alt="" className="notif-cover" />
             <div className="notif-content-wrapper">
                 <div className="notif-item-header">
-                    <img src="/placeholder.png" alt="" className="notif-avatar" />
+                    <img src="/default-avatar.svg" alt="" className="notif-avatar" />
                     <span className="notif-username">{notif.user}</span>
                     <RelativeDate iso={notif.date} nowMinute={nowMinute} />
                     {!notif.read && <UnreadDot label="No leída" />}
@@ -106,7 +106,7 @@ export default function Notifications() {
                         {followRequests.map((req) => (
                             <li key={req.id} className="follow-request-item">
                                 <div className="notif-item-header">
-                                    <img src="/placeholder.png" alt="" className="notif-avatar" />
+                                    <img src="/default-avatar.svg" alt="" className="notif-avatar" />
                                     {/* Para ver su perfil antes de aceptar */}
                                     <Link href={userHref(req.user)} className="notif-username notif-username-link">{req.user}</Link>
                                     <RelativeDate iso={req.date} nowMinute={nowMinute} />

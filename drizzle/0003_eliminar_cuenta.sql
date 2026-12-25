@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "delete_content" boolean DEFAULT false NOT NULL;

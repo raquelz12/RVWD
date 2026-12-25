@@ -30,6 +30,8 @@ export const user = pgTable('user', {
     // Plugin username. Sin la @ delante
     username: text().notNull().unique(),
     displayUsername: text(),
+    /** Último cambio desde Ajustes (hay que esperar 30 días para el siguiente) */
+    usernameChangedAt: timestamp({ withTimezone: true }),
 
     // Plugin admin. Un baneo con banExpires es una suspensión temporal
     role: userRole().notNull().default('usuario'),
@@ -44,8 +46,12 @@ export const user = pgTable('user', {
     showFullName: boolean().notNull().default(true),
     notificationPrefs: jsonb().$type<NotificationPrefs>().notNull().default(DEFAULT_NOTIFICATION_PREFS),
     lastLoginAt: timestamp({ withTimezone: true }),
-    /** La ha cerrado su dueño (se puede reactivar entrando). Eliminar la cuenta borra la fila */
+    /** Cuándo terminó el onboarding. Vacío: al entrar en el feed se le lleva a hacerlo */
+    onboardedAt: timestamp({ withTimezone: true }),
+    /** Cuándo pidió su dueño eliminarla. Durante 30 días la puede recuperar entrando; después se borra la fila (src/lib/accountDeletion.ts) */
     deactivatedAt: timestamp({ withTimezone: true }),
+    /** Al eliminarla marcó borrar también sus RVWs y comentarios */
+    deleteContent: boolean().notNull().default(false),
 });
 
 export const session = pgTable('session', {

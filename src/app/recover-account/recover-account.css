@@ -1,0 +1,20 @@
+/* El contenedor y los textos están en src/styles/status-page.css */
+
+.recover-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1.6rem;
+}
+
+/* Un nombre de usuario largo no debe desbordar en móvil */
+.recover-username {
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 768px) {
+    .recover-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}

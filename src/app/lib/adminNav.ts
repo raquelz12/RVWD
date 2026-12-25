@@ -2,8 +2,7 @@
 import { UNREAD_INBOX_COUNT } from '@/app/admin/inbox/mockInbox';
 import { PENDING_REPORTS_COUNT } from '@/app/admin/reports/mockReports';
 
-export const isAdminPath = (pathname: string | null) =>
-    !!pathname && (pathname === '/admin' || pathname.startsWith('/admin/'));
+export { isAdminPath } from './adminPath';
 
 export const isActivePath = (pathname: string | null, href: string) =>
     !!pathname && (pathname === href || pathname.startsWith(`${href}/`));

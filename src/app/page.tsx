@@ -7,6 +7,7 @@ import Button from '../../components/Button/Button';
 import { useModal } from '@/context/ModalContext';
 import Carousel from '../../components/Carousel/Carousel';
 import Rvw from '../../components/Rvw/Rvw';
+import LoginFromUrl from '../../components/LoginFromUrl/LoginFromUrl';
 
 export default function Home() {
   const { openModal } = useModal();
@@ -30,6 +31,7 @@ export default function Home() {
 
   return (
     <main className="body-landing-page">
+      <LoginFromUrl />
       <div className="head">
         <h1 className="head-text head-title">Tu opinión sobre música, en una <Rvw>RVW</Rvw></h1>
         <p className="head-text">Puntúa canciones, álbumes y artistas, y comparte tus <Rvw>RVWS</Rvw> con la comunidad</p>

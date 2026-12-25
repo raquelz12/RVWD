@@ -7,7 +7,7 @@ import ForgotPasswordModal from './modals/ForgotPasswordModal/ForgotPasswordModa
 import AddModal from './modals/AddModal/AddModal';
 import ReportModal from './modals/ReportModal/ReportModal';
 
-export default function GlobalModals() {
+export default function GlobalModals({ googleEnabled }: { googleEnabled: boolean }) {
   const { activeModal, closeModal, reportTarget, addTarget } = useModal();
 
   return (
@@ -15,11 +15,13 @@ export default function GlobalModals() {
       <RegisterModal
         isOpen={activeModal === 'register'}
         onClose={closeModal}
+        googleEnabled={googleEnabled}
       />
 
       <LoginModal
         isOpen={activeModal === 'login'}
         onClose={closeModal}
+        googleEnabled={googleEnabled}
       />
 
       <ForgotPasswordModal

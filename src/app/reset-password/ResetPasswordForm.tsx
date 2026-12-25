@@ -4,30 +4,26 @@ import { useEffect, useRef, useState } from 'react';
 import Button from '../../../components/Button/Button';
 import Input from '../../../components/Input/Input';
 import { useModal } from '@/context/ModalContext';
+import { authClient, tryAuth } from '@/lib/auth-client';
+import { authErrorMessage } from '../lib/authErrors';
 import { CONTACT_EMAIL } from '../lib/siteSettings';
 import {
     newPasswordError,
     PASSWORD_MIN_LENGTH,
     RESET_LINK_DURATION,
-    type ResetTokenStatus,
 } from '../lib/passwordReset';
 
-const LINK_ERRORS: Record<Exclude<ResetTokenStatus, 'valid'>, { title: string; text: string }> = {
-    invalid: {
-        title: 'Este enlace no es válido',
-        text: 'Puede que esté incompleto o que ya lo hayas usado. Pide uno nuevo y ábrelo desde el último correo que te enviemos.',
-    },
-    expired: {
-        title: 'Este enlace ha caducado',
-        text: `Por seguridad, los enlaces para cambiar la contraseña duran ${RESET_LINK_DURATION}. Pide uno nuevo y úsalo cuanto antes.`,
-    },
-};
-
-export default function ResetPasswordForm({ status }: { status: ResetTokenStatus }) {
+/** token: el del enlace del correo, o null si el enlace ya no vale */
+export default function ResetPasswordForm({ token }: { token: string | null }) {
     const { openModal } = useModal();
     const [password, setPassword] = useState('');
     const [repeat, setRepeat] = useState('');
     const [error, setError] = useState('');
+    // El campo que falla (en rojo); null si el error no es de un campo
+    const [errorField, setErrorField] = useState<'new' | 'repeat' | null>(null);
+    const [pending, setPending] = useState(false);
+    // El enlace puede caducar o usarse en otra pestaña con el formulario ya abierto
+    const [linkExpired, setLinkExpired] = useState(false);
     const [saved, setSaved] = useState(false);
     const titleRef = useRef<HTMLHeadingElement>(null);
 
@@ -42,12 +38,13 @@ export default function ResetPasswordForm({ status }: { status: ResetTokenStatus
         </p>
     );
 
-    if (status !== 'valid') {
-        const { title, text } = LINK_ERRORS[status];
+    if (token === null || linkExpired) {
         return (
             <>
-                <h1 className="page-title">{title}</h1>
-                <p className="status-description">{text}</p>
+                <h1 className="page-title">Este enlace ya no vale</h1>
+                <p className="status-description">
+                    Los enlaces para cambiar la contraseña duran {RESET_LINK_DURATION} y solo se pueden usar una vez. Pide uno nuevo y ábrelo desde el último correo que te enviemos.
+                </p>
                 <Button type="button" className="status-action" onClick={() => openModal('forgot')}>
                     Pedir un enlace nuevo
                 </Button>
@@ -68,14 +65,24 @@ export default function ResetPasswordForm({ status }: { status: ResetTokenStatus
         );
     }
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         const message = newPasswordError(password, repeat);
         if (message) {
             setError(message);
+            setErrorField(password.length < PASSWORD_MIN_LENGTH ? 'new' : 'repeat');
             return;
         }
-        // TODO: guardar la contraseña con el backend (y mostrar su error si el token ya no vale)
+        setPending(true);
+        const { error: saveError } = await tryAuth(authClient.resetPassword({ newPassword: password, token }));
+        setPending(false);
+        if (saveError) {
+            const { code } = saveError;
+            if (code === 'INVALID_TOKEN') setLinkExpired(true);
+            setError(authErrorMessage(saveError));
+            setErrorField(code === 'PASSWORD_TOO_LONG' ? 'new' : null);
+            return;
+        }
         setPassword('');
         setRepeat('');
         setSaved(true);
@@ -84,6 +91,7 @@ export default function ResetPasswordForm({ status }: { status: ResetTokenStatus
     const edit = (setter: (value: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => {
         setter(e.target.value);
         setError('');
+        setErrorField(null);
     };
 
     return (
@@ -99,7 +107,7 @@ export default function ResetPasswordForm({ status }: { status: ResetTokenStatus
                         autoComplete="new-password"
                         aria-required="true"
                         aria-describedby={error ? 'reset-password-hint reset-password-error' : 'reset-password-hint'}
-                        aria-invalid={error && password.length < PASSWORD_MIN_LENGTH ? true : undefined}
+                        aria-invalid={errorField === 'new' ? true : undefined}
                         value={password}
                         onChange={edit(setPassword)}
                         placeholder="••••••••"
@@ -114,7 +122,7 @@ export default function ResetPasswordForm({ status }: { status: ResetTokenStatus
                         autoComplete="new-password"
                         aria-required="true"
                         aria-describedby={error ? 'reset-password-error' : undefined}
-                        aria-invalid={error && password.length >= PASSWORD_MIN_LENGTH ? true : undefined}
+                        aria-invalid={errorField === 'repeat' ? true : undefined}
                         value={repeat}
                         onChange={edit(setRepeat)}
                         placeholder="••••••••"
@@ -126,7 +134,9 @@ export default function ResetPasswordForm({ status }: { status: ResetTokenStatus
                     </p>
                 )}
                 <p className="required-fields-note">* Campos obligatorios</p>
-                <Button type="submit" className="status-action">Guardar contraseña</Button>
+                <Button type="submit" className="status-action" disabled={pending}>
+                    {pending ? 'Guardando…' : 'Guardar contraseña'}
+                </Button>
             </form>
             {help}
         </>

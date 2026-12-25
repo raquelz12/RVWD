@@ -32,9 +32,19 @@
     background-color: color-mix(in srgb, var(--primary-white) 15%, transparent);
 }
 
+/* Con error: igual que en Input */
+.custom-select-trigger.invalid {
+    border-color: var(--danger-red);
+    background-color: color-mix(in srgb, var(--danger-red) 15%, transparent);
+}
+
 .custom-select-trigger:focus-visible {
     outline: 0.2rem solid var(--primary-white);
     outline-offset: 0.2rem;
+}
+
+.custom-select-trigger.invalid:focus-visible {
+    outline-color: var(--danger-red);
 }
 
 .custom-select-placeholder {

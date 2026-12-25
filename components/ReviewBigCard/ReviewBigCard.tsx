@@ -82,7 +82,7 @@ export default function ReviewBigCard({
     onDelete,
     onClick
 }: ReviewBigCardProps) {
-    const { openReport } = useModal();
+    const { openReport, requireLogin } = useModal();
     // TODO: seguir / dejar de seguir de verdad cuando haya backend
     const [isFollowed, setIsFollowed] = useState(!!followed);
 
@@ -102,7 +102,7 @@ export default function ReviewBigCard({
                   // Sin cabecera (p. ej. en el perfil del autor) seguir ya está en la propia página
                   ...(showUserHeader ? [{
                       label: isFollowed ? `Dejar de seguir a ${username}` : `Seguir a ${username}`,
-                      onClick: () => setIsFollowed((f) => !f),
+                      onClick: () => requireLogin(() => setIsFollowed((f) => !f)),
                   }] : []),
                   'divider' as const,
                   {

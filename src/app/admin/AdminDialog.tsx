@@ -14,6 +14,7 @@ export default function AdminDialog({
     confirmLabel,
     danger = false,
     error,
+    pending = false,
     onClose,
     onConfirm,
 }: {
@@ -24,6 +25,8 @@ export default function AdminDialog({
     confirmLabel: string;
     danger?: boolean;
     error?: string;
+    /** Guardando: el botón se bloquea */
+    pending?: boolean;
     onClose: () => void;
     onConfirm: () => void;
 }) {
@@ -51,8 +54,8 @@ export default function AdminDialog({
                     <Button type="button" variant="text" onClick={onClose}>
                         Cancelar
                     </Button>
-                    <Button type="submit" variant={danger ? 'danger' : 'primary'}>
-                        {confirmLabel}
+                    <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={pending}>
+                        {pending ? 'Guardando…' : confirmLabel}
                     </Button>
                 </div>
             </form>
