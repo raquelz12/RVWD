@@ -19,7 +19,14 @@
   color: inherit;
 }
 
-.follow-button {
+.artist-card-cover-link {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.artist-card .follow-button {
+  position: relative;
   width: 100%;
 }
 

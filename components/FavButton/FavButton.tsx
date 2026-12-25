@@ -8,7 +8,7 @@ import { useModal } from '@/context/ModalContext';
 import './FavButton.css';
 
 interface FavButtonProps {
-    /** Qué se guarda. TODO: sin él solo cambia en pantalla (comentarios y feed, hasta que sean reales) */
+    /** Qué se guarda. TODO: sin él solo cambia en pantalla (comentarios, hasta que sean reales) */
     target?: { type: FavType; id: string };
     /** Número de favoritos; si no se pasa, solo se ve la estrella */
     count?: number;

@@ -15,7 +15,7 @@ import { EMPTY_TOP, getTopSongs } from './topSongs';
 const DEFAULT_AVATAR = '/default-avatar.svg';
 
 /** Ni cerrada por su dueño ni suspendida o baneada por un admin. Las demás no salen en listas ni en el buscador */
-const isActive = sql<boolean>`(
+export const isActive = sql<boolean>`(
     ${user.deactivatedAt} is null
     and not (${user.banned} and (${user.banExpires} is null or ${user.banExpires} > now()))
 )`;
@@ -23,7 +23,7 @@ const isActive = sql<boolean>`(
 /** Nombre y apellidos, o null si ha elegido enseñar solo su @usuario */
 const publicName = sql<string | null>`case when ${user.showFullName} then concat_ws(' ', ${user.name}, ${user.lastName}) end`;
 
-const listColumns = (viewerId: string | null) => ({
+export const listColumns = (viewerId: string | null) => ({
     id: user.id,
     username: user.username,
     name: publicName,
@@ -34,7 +34,7 @@ const listColumns = (viewerId: string | null) => ({
 
 interface ListRow { id: string; username: string; name: string | null; image: string | null; privacy: string; follow: FollowState }
 
-const toListUser = (row: ListRow, viewerId: string | null): FollowListUser => ({
+export const toListUser = (row: ListRow, viewerId: string | null): FollowListUser => ({
     id: row.id,
     username: `@${row.username}`,
     name: row.name || null,

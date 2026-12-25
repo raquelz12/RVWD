@@ -30,6 +30,13 @@
     min-width: 0;
 }
 
+/* Todas igual de anchas, tengan mucho o poco texto */
+.feed-main-column .review-big-card {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
 /* Todas las secciones de las dos pestañas se separan igual */
 .feed-section {
     display: flex;
@@ -45,7 +52,47 @@
     margin: 2rem 0 1rem;
 }
 
+/* Enlaces con aspecto de botón (Ver más, filtros) */
+.feed-link-button {
+    text-decoration: none;
+}
+
+/* Sin nada que enseñar */
+.feed-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.6rem;
+    padding: 4rem 0;
+    text-align: center;
+}
+
+.feed-empty-text {
+    margin: 0;
+    font-size: 1.6rem;
+    color: var(--text-secondary);
+}
+
+.feed-empty-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1.2rem;
+}
+
 /* --------------------------- Para ti ------------------------------*/
+
+/* Pegado arriba al bajar. Sin nada nuevo no ocupa sitio */
+.show-new-wrapper {
+    position: sticky;
+    top: 8rem;
+    z-index: 30;
+    align-self: center;
+}
+
+.show-new-wrapper:empty {
+    display: none;
+}
 
 .show-new {
     width: fit-content;
@@ -63,10 +110,8 @@
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    position: sticky;
-    top: 8rem;
-    z-index: 30;
-    align-self: center;
+    font: inherit;
+    cursor: pointer;
 }
 
 .show-new:hover {
@@ -85,7 +130,7 @@
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 4rem;
     width: 100%;
 }
@@ -184,7 +229,7 @@
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 2rem;
     width: 100%;
 }
@@ -297,7 +342,7 @@
         padding: 1rem;
     }
 
-    .show-new {
+    .show-new-wrapper {
         top: 10rem;
     }
 

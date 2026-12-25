@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
 import './ReviewBigCard.css';
 import Score from '../Score/Score';
 import FavButton from '../FavButton/FavButton';
@@ -17,9 +16,8 @@ interface ReviewBigCardProps {
     /** Perfil del autor: su nombre en la cabecera pasa a ser un enlace */
     userHref?: string;
     userImageUrl?: string;
-    /** El autor, para poder seguirle. TODO: el feed aún pasa `followed`, que solo cambia en pantalla */
+    /** El autor, para poder seguirle */
     authorTarget?: FollowTarget | null;
-    followed?: boolean;
     /** Ha eliminado su cuenta: no se le puede seguir */
     authorDeleted?: boolean;
     type?: 'Álbum' | 'Canción' | 'Artista';
@@ -38,8 +36,6 @@ interface ReviewBigCardProps {
     favoritesCount?: number;
     /** Está entre los favoritos de quien la ve */
     isFaved?: boolean;
-    /** La estrella se guarda. TODO: quitarlo cuando el feed sea real */
-    canFav?: boolean;
     profile?: boolean; // Indica si la tarjeta sale solo la socre red o las dos
     /** Enseña la reseña entera en vez de cortarla a 3 líneas (página de la propia RVW) */
     fullText?: boolean;
@@ -81,7 +77,6 @@ export default function ReviewBigCard({
     userHref,
     userImageUrl,
     authorTarget = null,
-    followed,
     authorDeleted,
     type,
     title,
@@ -96,7 +91,6 @@ export default function ReviewBigCard({
     commentsCount,
     favoritesCount,
     isFaved,
-    canFav,
     profile,
     fullText,
     commentsHref,
@@ -109,13 +103,10 @@ export default function ReviewBigCard({
     onDelete,
     onClick
 }: ReviewBigCardProps) {
-    const { openReport, requireLogin } = useModal();
-    const { state: savedFollow, toggle, error: followError, confirmation } = useFollow(authorTarget);
-    const [mockFollowed, setMockFollowed] = useState(!!followed);
-    const follow = authorTarget ? savedFollow : mockFollowed ? 'siguiendo' : 'no';
-    const toggleFollow = authorTarget ? toggle : () => requireLogin(() => setMockFollowed((f) => !f));
+    const { openReport } = useModal();
+    const { state: follow, toggle: toggleFollow, error: followError, confirmation } = useFollow(authorTarget);
 
-    const showUserHeader = !!(userImageUrl && username && (authorTarget || ownReview || authorDeleted || followed !== undefined));
+    const showUserHeader = !!(userImageUrl && username && (authorTarget || ownReview || authorDeleted));
 
     // Opciones del menú ⋮: las de una reseña propia o las de la de otra persona
     const menuItems: MoreMenuItem[] = [
@@ -252,7 +243,7 @@ export default function ReviewBigCard({
                                 </span>
                             )}
                             <FavButton
-                                target={canFav && reviewId ? { type: 'rvw', id: reviewId } : undefined}
+                                target={reviewId ? { type: 'rvw', id: reviewId } : undefined}
                                 initialFaved={isFaved}
                                 count={favoritesCount} itemLabel="esta RVW" className="review-big-card-footer-btn" />
                         </div>

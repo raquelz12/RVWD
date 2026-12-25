@@ -124,7 +124,7 @@ export default function UserProfile({ user, reviews }: { user: ProfileUser; revi
                                     <ul className="profile-reviews-list">
                                         {reviews.map(({ id, author, editable: _editable, ...card }) => (
                                             <li key={id}>
-                                                <ReviewBigCard {...card} href={`/reviews/${id}`} reviewId={id} username={author} canFav profile />
+                                                <ReviewBigCard {...card} href={`/reviews/${id}`} reviewId={id} username={author} profile />
                                             </li>
                                         ))}
                                     </ul>

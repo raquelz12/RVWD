@@ -15,7 +15,6 @@ export default function OwnReviewCard({ review }: { review: ReviewCardData }) {
             reviewId={id}
             username={author}
             ownReview
-            canFav
             profile
             onEdit={editable && (() => openEdit(editable))}
             onDelete={editable && (() => openDelete(editable))}

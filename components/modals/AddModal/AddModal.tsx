@@ -411,7 +411,7 @@ export default function AddModal({ isOpen, onClose, target = null, editing }: Ad
                         <Button variant="primary" type="submit" disabled={!canPublish || saving}>
                             {editing
                                 ? (saving ? 'Guardando…' : 'Guardar cambios')
-                                : saving ? 'Publicando…' : <>Publicar <Rvw>RVW</Rvw></>}
+                                : saving ? 'Publicando…' : <span>Publicar <Rvw>RVW</Rvw></span>}
                         </Button>
                     </div>
                 )}

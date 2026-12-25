@@ -40,11 +40,11 @@ const visibleTo = (viewerId: string | null): SQL => sql`(
     )
 )`;
 
-const favs = sql<number>`(select count(*)::int from fav_review f where f.review_id = "review"."id")`;
+export const favs = sql<number>`(select count(*)::int from fav_review f where f.review_id = "review"."id")`;
 
 const songAlbum = alias(album, 'song_album');
 
-async function findReviews(
+export async function findReviews(
     viewerId: string | null,
     where: SQL | undefined,
     { orderBy, limit, offset = 0 }: { orderBy: SQL[]; limit: number; offset?: number },
@@ -121,6 +121,8 @@ async function findReviews(
     });
 }
 
+export const toSummary = ({ text, ...rest }: Review): ReviewSummary => ({ ...rest, excerpt: text.slice(0, EXCERPT_LENGTH) });
+
 /** null si no existe, está retirada o esa persona no puede verla */
 export async function getReview(id: string, viewerId: string | null): Promise<Review | null> {
     const [found] = await findReviews(viewerId, eq(review.id, id), { orderBy: [asc(review.id)], limit: 1 });
@@ -143,7 +145,7 @@ export async function getTopReviews(type: MediaType, targetId: string, viewerId:
         orderBy: [desc(favs), desc(review.createdAt)],
         limit,
     });
-    return found.map(({ text, ...rest }) => ({ ...rest, excerpt: text.slice(0, EXCERPT_LENGTH) }));
+    return found.map(toSummary);
 }
 
 const SORTS: Record<ReviewSort, SQL[]> = {

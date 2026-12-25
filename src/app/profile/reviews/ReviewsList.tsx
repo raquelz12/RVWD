@@ -57,7 +57,7 @@ export default function ReviewsList({ reviews, sort, page, totalPages, basePath,
                     const { id, author, editable: _editable, ...card } = review;
                     return (
                         <li key={id}>
-                            <ReviewBigCard {...card} href={`/reviews/${id}`} reviewId={id} username={author} canFav profile />
+                            <ReviewBigCard {...card} href={`/reviews/${id}`} reviewId={id} username={author} profile />
                         </li>
                     );
                 })}

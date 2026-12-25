@@ -1,15 +1,9 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { deleteExpiredAccounts } from '@/lib/accountDeletion';
+import { isCronRequest } from '@/lib/cronAuth';
 
-const hash = (value: string) => createHash('sha256').update(value).digest();
-
-/** Tarea diaria (vercel.json). Vercel manda CRON_SECRET en la cabecera; sin esa clave no se ejecuta */
+/** Tarea diaria: borra del todo las cuentas eliminadas hace 30 días */
 export async function GET(request: Request) {
-    const secret = process.env.CRON_SECRET;
-    const sent = request.headers.get('authorization') ?? '';
-    if (!secret || !timingSafeEqual(hash(sent), hash(`Bearer ${secret}`))) {
-        return Response.json({ error: 'No autorizado' }, { status: 401 });
-    }
+    if (!isCronRequest(request)) return Response.json({ error: 'No autorizado' }, { status: 401 });
     const result = await deleteExpiredAccounts();
     return Response.json(result, { status: result.failed > 0 ? 500 : 200 });
 }

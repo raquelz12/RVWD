@@ -197,7 +197,6 @@ export default function ReviewView({ review }: { review: Review }) {
                         userImageUrl={authorImage}
                         authorDeleted={!review.author}
                         authorTarget={authorTarget(review)}
-                        canFav
                         ownReview={ownReview}
                         reviewId={reviewId}
                         onEdit={editable && (() => openEdit(editable))}

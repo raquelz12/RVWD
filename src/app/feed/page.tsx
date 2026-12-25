@@ -1,30 +1,34 @@
-import React from 'react';
-import SmallCard from '../../../components/SmallCard/SmallCard';
-import Button from '../../../components/Button/Button';
-import './feed.css';
-import ReviewBigCard from '../../../components/ReviewBigCard/ReviewBigCard';
-import ArtistCard from '../../../components/ArtistCard/ArtistCard';
-import MediaCard from '../../../components/MediaCard/MediaCard';
-import FeedTabs, { type FeedTab } from '../../../components/FeedTabs/FeedTabs';
-import SideDrawer from '../../../components/SideDrawer/SideDrawer';
+import { after } from 'next/server';
 import Link from 'next/link';
-import { mockAlbums } from '../lib/mockData';
-import Rvw from '../../../components/Rvw/Rvw';
+import './feed.css';
+import ArtistCard from '../../../components/ArtistCard/ArtistCard';
+import FeedEmpty from '../../../components/FeedEmpty/FeedEmpty';
+import FeedTabs from '../../../components/FeedTabs/FeedTabs';
+import FollowButton from '../../../components/FollowButton/FollowButton';
+import NewReviewsButton from '../../../components/NewReviewsButton/NewReviewsButton';
 import RequireSession from '../../../components/RequireSession/RequireSession';
+import ReviewBigCard from '../../../components/ReviewBigCard/ReviewBigCard';
+import ReviewMediaCard from '../../../components/ReviewMediaCard/ReviewMediaCard';
+import Rvw from '../../../components/Rvw/Rvw';
+import SideDrawer from '../../../components/SideDrawer/SideDrawer';
+import SmallCard from '../../../components/SmallCard/SmallCard';
+import { copyCovers } from '@/lib/catalog/coverCopies';
+import {
+    getFavoriteReviews, getFeedReviews, getNewReleases, getSimilarUsers, getSuggestedArtists, getSuggestedReviews,
+    getWeekFavoriteReviews, getWeekTop,
+} from '@/lib/feed';
+import { requireOnboarded } from '@/lib/session';
+import type { Review, ReviewSummary } from '@/types/music';
+import {
+    FEED_FILTERS, REVIEWS_PER_BATCH, filterHref, parseBatches, parseFilter, type FeedFilter, type FeedSearchParams,
+} from '../lib/feedPages';
+import { authorHref, authorTarget, mediaHref, toReviewCard } from '../lib/reviewCard';
 import { userHref } from '../lib/users';
-
-// TODO: vendrán del backend
-const SIMILAR_USERS = [
-    { username: '@lucia.music', name: 'Lucía Martín' },
-    { username: '@clarent', name: 'Clarent' },
-    { username: '@juanp', name: 'Juan Pérez' },
-    { username: '@sara.vinilos', name: 'Sara Vidal' },
-];
 
 export const instant = false;
 
 interface FeedProps {
-    searchParams: Promise<{ tab?: string }>;
+    searchParams: FeedSearchParams;
 }
 
 export default function FeedPage(props: FeedProps) {
@@ -36,172 +40,198 @@ export default function FeedPage(props: FeedProps) {
 }
 
 async function Feed({ searchParams }: FeedProps) {
-    const resolvedParams = await searchParams;
-    const currentTab: FeedTab = resolvedParams.tab === 'descubrir' ? 'descubrir' : 'para-ti';
+    const me = await requireOnboarded('/feed');
+    const { tab, ver, tipo } = await searchParams;
+    const isDiscover = tab === 'descubrir';
 
     return (
         <div className="feed-container">
             <h1 className="sr-only">Feed</h1>
-            <FeedTabs currentTab={currentTab} />
-            {currentTab === 'para-ti' ? (
-                <div className="feed">
-                    <div className="feed-main-column">
-                        <Link href="/feed" className="show-new">
-                            <img src="/arrow-up-long-solid-full.svg" alt="" />
-                            <Rvw>RVWS</Rvw> nuevas
-                        </Link>
-                        <ReviewBigCard
-                            href="/reviews/123"
-                            mediaHref="/album/123"
-                            reviewId="123"
-                            username="@clarent"
-                            userHref={userHref('@clarent')}
-                            userImageUrl="/placeholderCards.png"
-                            followed={true}
-                            type="Álbum"
-                            title="No pasa nada hombre"
-                            artist="Clarent"
-                            imageUrl="/placeholderCards.png"
-                            score={8.5}
-                            titleReview="Mi opinión sobre este álbum"
-                            reviewText="Este álbum es increíble. Toda la música es genial y los arreglos son perfectos."
-                            reviewDate="2023-01-01"
-                            commentsCount={10}
-                            favoritesCount={5}
-                        />
-                        <section className="feed-section">
-                            <h2 className="section-title">Artistas que te podrían gustar</h2>
-                            <div className="might-like-cards">
-                                <ArtistCard href="/artist/123" name="Clarent" hasScore={true} showFollow={true} score={8.5} variant="white" />
-                                <ArtistCard href="/artist/123" name="Clarent" hasScore={true} showFollow={true} score={9.5} variant="white" />
-                                <ArtistCard href="/artist/123" name="Clarent" hasScore={true} showFollow={true} score={7.8} variant="white" />
-                                <ArtistCard href="/artist/123" name="Clarent" hasScore={true} showFollow={true} score={9.4} variant="white" />
-                            </div>
-                        </section>
-                        <section className="feed-section">
-                            <h2 className="section-title"><Rvw>RVWS</Rvw> favoritas para ti</h2>
-                            <div className="media-cards-row">
-                                <MediaCard href="/reviews/123" type="album" title="No pasa nada hombre" artist="Clarent" imageUrl="/placeholderCards.png" userName="@raquelz.12204" userPicture="/placeholderCards.png" score={8.5} />
-                                <MediaCard href="/reviews/123" type="album" title="No pasa nada hombre" artist="Clarent" imageUrl="/placeholderCards.png" userName="@raquelz.12204" userPicture="/placeholderCards.png" score={8.5} />
-                                <MediaCard href="/reviews/123" type="album" title="No pasa nada hombre" artist="Clarent" imageUrl="/placeholderCards.png" userName="@raquelz.12204" userPicture="/placeholderCards.png" score={8.5} />
-                            </div>
-                        </section>
-                        <ReviewBigCard
-                            href="/reviews/123"
-                            mediaHref="/album/123"
-                            reviewId="123"
-                            username="@sara.vinilos"
-                            userHref={userHref('@sara.vinilos')}
-                            userImageUrl="/placeholderCards.png"
-                            followed={true}
-                            type="Álbum"
-                            title="No pasa nada hombre"
-                            artist="Clarent"
-                            imageUrl="/placeholderCards.png"
-                            score={8.5}
-                            titleReview="Mi opinión sobre este álbum"
-                            reviewText="Este álbum es increíble. Toda la música es genial y los arreglos son perfectos."
-                            reviewDate="2023-01-01"
-                            commentsCount={10}
-                            favoritesCount={5}
-                        />
-                    </div>
-                    <SideDrawer title="Nuevos lanzamientos" icon="/fire-solid-full.svg">
-                        {mockAlbums.map((album) => (
-                            <Link key={album.id} href={`/album/${album.id}`}>
-                                <SmallCard
-                                    type="album"
-                                    title={album.name}
-                                    artist={album.artist.name}
-                                    imageUrl={album.coverUrl}
+            <FeedTabs currentTab={isDiscover ? 'descubrir' : 'para-ti'} />
+            {isDiscover
+                ? <Discover userId={me.id} filter={parseFilter(tipo)} />
+                : <ForYou userId={me.id} batches={parseBatches(ver)} />}
+        </div>
+    );
+}
+
+async function ForYou({ userId, batches }: { userId: string; batches: number }) {
+    // Antes de consultar: lo que se publique mientras tanto cuenta como nuevo
+    const loadedAt = new Date().toISOString();
+    const shown = batches * REVIEWS_PER_BATCH;
+    const [reviews, artists, favorites, releases] = await Promise.all([
+        // Una más, para saber si quedan
+        getFeedReviews(userId, shown + 1),
+        getSuggestedArtists(userId),
+        getFavoriteReviews(userId),
+        getNewReleases(userId),
+    ]);
+    after(() => copyCovers(releases.map((album) => album.id)));
+    const [first, ...rest] = reviews.slice(0, shown);
+
+    return (
+        <div className="feed">
+            <div className="feed-main-column">
+                <NewReviewsButton since={loadedAt} />
+                {!first && artists.length === 0 && favorites.length === 0 && <FeedEmpty />}
+                {first && <FeedReview review={first} />}
+                {artists.length > 0 && (
+                    <section className="feed-section">
+                        <h2 className="section-title">Artistas que te podrían gustar</h2>
+                        <div className="might-like-cards">
+                            {artists.map((artist) => (
+                                <ArtistCard
+                                    key={artist.id}
+                                    href={mediaHref('artista', artist.id)}
+                                    name={artist.name}
+                                    imageUrl={artist.pictureUrl}
+                                    followId={artist.id}
+                                    hasScore
+                                    score={artist.score ?? undefined}
+                                    variant="white"
                                 />
-                            </Link>
-                        ))}
-                    </SideDrawer>
-                </div>
-            ) : (
-                // ----------------------------DESCUBRIR TAB----------------------------
-                <div className="feed">
-                    {/* ----------------------------COLUMNA PRINCIPAL---------------------------- */}
-                    <div className="feed-main-column">
-                        <section className="feed-section">
-                            <div className="buttons-container">
-                                <Button variant="primary">Todo</Button>
-                                <Button variant="outline">Canciones</Button>
-                                <Button variant="outline">Álbumes</Button>
-                                <Button variant="outline">Artistas</Button>
-                            </div>
-                            <h2 className="section-title">Top de la semana</h2>
+                            ))}
+                        </div>
+                    </section>
+                )}
+                {favorites.length > 0 && <ReviewRow title={<><Rvw>RVWS</Rvw> favoritas para ti</>} reviews={favorites} />}
+                {rest.map((review) => <FeedReview key={review.id} review={review} />)}
+                {reviews.length > shown && (
+                    <Link href={`/feed?ver=${batches + 1}`} scroll={false} className="custom-button outline feed-link-button">
+                        Ver más
+                    </Link>
+                )}
+            </div>
+            {releases.length > 0 && (
+                <SideDrawer title="Nuevos lanzamientos" icon="/fire-solid-full.svg">
+                    {releases.map((album) => (
+                        <Link key={album.id} href={mediaHref('album', album.id)}>
+                            <SmallCard type={album.type} title={album.name} artist={album.artist.name} imageUrl={album.coverUrl} />
+                        </Link>
+                    ))}
+                </SideDrawer>
+            )}
+        </div>
+    );
+}
+
+async function Discover({ userId, filter }: { userId: string; filter: FeedFilter }) {
+    const [top, favorites, users, reviews] = await Promise.all([
+        getWeekTop(filter),
+        getWeekFavoriteReviews(userId),
+        getSimilarUsers(userId),
+        getSuggestedReviews(userId),
+    ]);
+    // Con un filtro sin resultados el bloque se queda: si no, no se podría quitar el filtro
+    const showTop = top.length > 0 || filter !== 'todo';
+
+    return (
+        <div className="feed">
+            <div className="feed-main-column">
+                {!showTop && favorites.length === 0 && users.length === 0 && reviews.length === 0 && <FeedEmpty />}
+                {showTop && (
+                    <section className="feed-section">
+                        <nav className="buttons-container" aria-label="Filtrar el top de la semana">
+                            {FEED_FILTERS.map(({ value, label }) => (
+                                <Link
+                                    key={value}
+                                    href={filterHref(value)}
+                                    scroll={false}
+                                    className={`custom-button ${value === filter ? 'primary' : 'outline'} feed-link-button`}
+                                    aria-current={value === filter ? 'true' : undefined}
+                                >
+                                    {label}
+                                </Link>
+                            ))}
+                        </nav>
+                        <h2 className="section-title">Top de la semana</h2>
+                        {top.length > 0 ? (
                             <ol className="weekly-top-cards-list">
-                                {[1, 2, 3].map((position) => (
-                                    <li key={position} className="weekly-top-card">
-                                        <span className="weekly-top-card-number">{position}</span>
-                                        <Link href="/album/123" className="weekly-top-link">
-                                            <SmallCard variant="large" type="album" title="No pasa nada hombre" artist="Clarent" imageUrl="/placeholderCards.png" score={8.5} />
+                                {top.map((item, index) => (
+                                    <li key={`${item.type}-${item.id}`} className="weekly-top-card">
+                                        <span className="weekly-top-card-number">{index + 1}</span>
+                                        <Link href={mediaHref(item.type, item.id)} className="weekly-top-link">
+                                            <SmallCard
+                                                variant="large"
+                                                type={item.card}
+                                                title={item.title}
+                                                artist={item.artist}
+                                                imageUrl={item.imageUrl}
+                                                score={item.score ?? undefined}
+                                            />
                                         </Link>
                                     </li>
                                 ))}
                             </ol>
-                        </section>
-                        <section className="feed-section">
-                            <h2 className="section-title"><Rvw>RVWS</Rvw> favoritas de la semana</h2>
-                            <div className="media-cards-row">
-                                <MediaCard href="/reviews/123" type="album" title="No pasa nada hombre" artist="Clarent" imageUrl="/placeholderCards.png" userName="@raquelz.12204" userPicture="/placeholderCards.png" score={8.5} />
-                                <MediaCard href="/reviews/123" type="album" title="No pasa nada hombre" artist="Clarent" imageUrl="/placeholderCards.png" userName="@raquelz.12204" userPicture="/placeholderCards.png" score={8.5} />
-                                <MediaCard href="/reviews/123" type="album" title="No pasa nada hombre" artist="Clarent" imageUrl="/placeholderCards.png" userName="@raquelz.12204" userPicture="/placeholderCards.png" score={8.5} />
-                            </div>
-                        </section>
-                        <section className="feed-section">
-                            <h2 className="section-title">Tienes mucho en común con...</h2>
-                            <div className="users-cards">
-                                {SIMILAR_USERS.map((user) => (
-                                    <div key={user.username} className="user-card">
-                                        <Link href={userHref(user.username)} className="user-card-link">
-                                            <img src="/placeholderCards.png" alt="" className="user-image" />
-                                            <div className="user-info">
-                                                <span className="username">{user.username}</span>
-                                                <span className="name">{user.name}</span>
-                                            </div>
-                                        </Link>
-                                        <Button variant="primary">Seguir</Button>
-                                    </div>
-                                ))}
-                            </div>
-                        </section>
-                        <section className="feed-section">
-                            <h2 className="section-title"><Rvw>RVWS</Rvw> que podrían gustarte</h2>
-                            <ReviewBigCard
-                                href="/reviews/123"
-                                mediaHref="/album/123"
-                                reviewId="123"
-                                username="@juanp"
-                                userHref={userHref('@juanp')}
-                                userImageUrl="/placeholderCards.png"
-                                followed={false}
-                                type="Álbum"
-                                title="No pasa nada hombre"
-                                artist="Clarent"
-                                imageUrl="/placeholderCards.png"
-                                score={8.5}
-                                titleReview="Mi opinión sobre este álbum"
-                                reviewText="Este álbum es increíble. Toda la música es genial y los arreglos son perfectos."
-                                reviewDate="2023-01-01"
-                                commentsCount={10}
-                                favoritesCount={5}
-                            />
-                        </section>
-                    </div>
-                    {/* ----------------------------COLUMNA LATERAL---------------------------- */}
-                    <SideDrawer title="Novedades" icon="/newspaper-solid-full.svg">
-                        <div className="discovery-card">
-                            <p>Gracias a vuestras sugerencias, ya se pueden guardar reseñas.</p>
-                            <Link href="/suggestions" className="discovery-link">
-                                Ver sugerencias hechas
-                            </Link>
+                        ) : (
+                            <p className="feed-empty-text">Esta semana no hay <Rvw>RVWS</Rvw> de este tipo.</p>
+                        )}
+                    </section>
+                )}
+                {favorites.length > 0 && <ReviewRow title={<><Rvw>RVWS</Rvw> favoritas de la semana</>} reviews={favorites} />}
+                {users.length > 0 && (
+                    <section className="feed-section">
+                        <h2 className="section-title">Tienes mucho en común con...</h2>
+                        <div className="users-cards">
+                            {users.map((user) => (
+                                <div key={user.id} className="user-card">
+                                    <Link href={userHref(user.username)} className="user-card-link">
+                                        <img src={user.avatarUrl} alt="" className="user-image" />
+                                        <div className="user-info">
+                                            <span className="username">{user.username}</span>
+                                            {user.name && <span className="name">{user.name}</span>}
+                                        </div>
+                                    </Link>
+                                    <FollowButton user={user} />
+                                </div>
+                            ))}
                         </div>
-                    </SideDrawer>
+                    </section>
+                )}
+                {reviews.length > 0 && (
+                    <section className="feed-section">
+                        <h2 className="section-title"><Rvw>RVWS</Rvw> que podrían gustarte</h2>
+                        {reviews.map((review) => <FeedReview key={review.id} review={review} />)}
+                    </section>
+                )}
+            </div>
+            {/* TODO: las novedades, cuando se escriban desde el panel de admin */}
+            <SideDrawer title="Novedades" icon="/newspaper-solid-full.svg">
+                <div className="discovery-card">
+                    <p>Gracias a vuestras sugerencias, ya se pueden guardar reseñas.</p>
+                    <Link href="/suggestions" className="discovery-link">
+                        Ver sugerencias hechas
+                    </Link>
                 </div>
-            )}
+            </SideDrawer>
         </div>
+    );
+}
+
+/** Una RVW de otra persona, con su autor en la cabecera */
+function FeedReview({ review }: { review: Review }) {
+    const { id, author, editable: _editable, ...card } = toReviewCard(review);
+    return (
+        <ReviewBigCard
+            {...card}
+            href={`/reviews/${id}`}
+            reviewId={id}
+            username={author}
+            userHref={authorHref(review)}
+            userImageUrl={review.author?.pictureUrl ?? '/default-avatar.svg'}
+            authorTarget={authorTarget(review)}
+            authorDeleted={!review.author}
+        />
+    );
+}
+
+function ReviewRow({ title, reviews }: { title: React.ReactNode; reviews: ReviewSummary[] }) {
+    return (
+        <section className="feed-section">
+            <h2 className="section-title">{title}</h2>
+            <div className="media-cards-row">
+                {reviews.map((review) => <ReviewMediaCard key={review.id} review={review} />)}
+            </div>
+        </section>
     );
 }
