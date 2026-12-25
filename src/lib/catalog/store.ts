@@ -1,12 +1,13 @@
 // Guarda en nuestra base de datos lo que llega de MusicBrainz. Lo que ya está se actualiza, sin cambiar su id:
 // las RVWs, favs y tops apuntan a él. Solo para el servidor.
 import 'server-only';
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { album, albumSong, artist, song } from '@/db/schema';
+import { fold } from '@/utils/fold';
 import { chunk } from './http';
 import { fetchArtistPictures, fetchCoverUrls, type ArtistPicture } from './images';
-import { fetchAlbums, fetchAlbumSongs, fetchArtists, type MbArtist } from './musicbrainz';
+import { fetchAlbums, fetchAlbumSongs, fetchArtists, type MbAlbum, type MbArtist, type MbFoundSong } from './musicbrainz';
 
 const ROWS_PER_INSERT = 200;
 
@@ -87,6 +88,26 @@ async function ensureArtists(artists: MbArtist[]): Promise<Map<string, string>> 
     return new Map(rows.map((row) => [row.mbid, row.id]));
 }
 
+/**
+ * El buscador puede haber guardado una canción de este disco con otra de sus grabaciones: pasa a ser la del disco,
+ * con el mismo id nuestro, para que no salga dos veces
+ */
+async function adoptFoundSongs(albumId: string, songs: { mbid: string; name: string; artistId: string }[]): Promise<void> {
+    const saved = await db
+        .select({ id: song.id, mbid: song.mbid, name: song.name, artistId: song.artistId })
+        .from(song)
+        .where(or(eq(song.albumId, albumId), inArray(song.mbid, songs.map((s) => s.mbid))));
+    const taken = new Set(saved.map((s) => s.mbid));
+    const wanted = new Set(songs.map((s) => s.mbid));
+    for (const old of saved) {
+        if (wanted.has(old.mbid)) continue;
+        const match = songs.find((s) => !taken.has(s.mbid) && s.artistId === old.artistId && fold(s.name) === fold(old.name));
+        if (!match) continue;
+        taken.add(match.mbid);
+        await db.update(song).set({ mbid: match.mbid }).where(eq(song.id, old.id));
+    }
+}
+
 /** Trae las canciones de un disco. Devuelve cuántas */
 export async function syncAlbumSongs(target: { id: string; mbid: string; releaseDate: string | null }): Promise<number> {
     const songs = await fetchAlbumSongs(target.mbid);
@@ -96,6 +117,7 @@ export async function syncAlbumSongs(target: { id: string; mbid: string; release
         return 0;
     }
     const artistIds = await ensureArtists(songs.map((s) => s.artist));
+    await adoptFoundSongs(target.id, songs.map((s) => ({ mbid: s.mbid, name: s.name, artistId: artistIds.get(s.artist.mbid)! })));
     const saved = await db
         .insert(song)
         .values(songs.map((s) => ({
@@ -128,4 +150,91 @@ export async function syncAlbumSongs(target: { id: string; mbid: string; release
         markSynced,
     ]);
     return songs.length;
+}
+
+// ---------- Lo que encuentra el buscador ----------
+// Lo que ya estaba no se toca. Devuelven los ids nuestros, en el mismo orden
+
+/** Hay alguien esperando: si no se sabe a tiempo si un disco tiene portada, se da por hecho que sí */
+const COVER_TIMEOUT_MS = 2500;
+
+/** Como ensureArtists, pero a los nuevos les busca foto */
+async function ensureArtistsWithPicture(artists: MbArtist[]): Promise<Map<string, string>> {
+    const unique = [...new Map(artists.map((a) => [a.mbid, a])).values()];
+    const saved = await db.select({ mbid: artist.mbid }).from(artist).where(inArray(artist.mbid, unique.map((a) => a.mbid)));
+    const known = new Set(saved.map((a) => a.mbid));
+    const fresh = unique.filter((a) => !known.has(a.mbid));
+    if (fresh.length > 0) {
+        const pictures = await fetchArtistPictures(fresh.map((a) => a.mbid)).catch((error): Map<string, ArtistPicture> => {
+            console.error('No se han podido traer las fotos de los artistas', error);
+            return new Map();
+        });
+        await db
+            .insert(artist)
+            .values(fresh.map((a) => ({ ...a, pictureUrl: pictures.get(a.mbid)?.url, pictureCredit: pictures.get(a.mbid)?.credit })))
+            .onConflictDoNothing({ target: artist.mbid });
+    }
+    return ensureArtists(unique);
+}
+
+export async function saveFoundArtists(artists: MbArtist[]): Promise<string[]> {
+    if (artists.length === 0) return [];
+    const ids = await ensureArtistsWithPicture(artists);
+    return artists.map((a) => ids.get(a.mbid)!);
+}
+
+export async function saveFoundAlbums(albums: MbAlbum[]): Promise<string[]> {
+    if (albums.length === 0) return [];
+    const mbids = [...new Set(albums.map((a) => a.mbid))];
+    const saved = await db.select({ mbid: album.mbid }).from(album).where(inArray(album.mbid, mbids));
+    const known = new Set(saved.map((a) => a.mbid));
+    const fresh = [...new Map(albums.filter((a) => !known.has(a.mbid)).map((a) => [a.mbid, a])).values()];
+    if (fresh.length > 0) {
+        const [artistIds, covers] = await Promise.all([
+            ensureArtistsWithPicture(fresh.map((a) => a.artist)),
+            fetchCoverUrls(fresh.map((a) => a.mbid), COVER_TIMEOUT_MS),
+        ]);
+        await db
+            .insert(album)
+            .values(fresh.map(({ artist: main, ...rest }) => ({
+                ...rest,
+                artistId: artistIds.get(main.mbid)!,
+                coverUrl: covers.get(rest.mbid) ?? null,
+            })))
+            .onConflictDoNothing({ target: album.mbid });
+    }
+    const rows = await db.select({ id: album.id, mbid: album.mbid }).from(album).where(inArray(album.mbid, mbids));
+    const ids = new Map(rows.map((row) => [row.mbid, row.id]));
+    return albums.map((a) => ids.get(a.mbid)!);
+}
+
+export async function saveFoundSongs(songs: MbFoundSong[]): Promise<string[]> {
+    if (songs.length === 0) return [];
+    const albumIds = await saveFoundAlbums(songs.map((s) => s.album));
+    const artistIds = await ensureArtists(songs.map((s) => s.artist));
+    // Puede estar ya con otra grabación: cuenta como la misma si coinciden el artista y el nombre
+    const key = (artistId: string, name: string) => `${artistId} ${fold(name)}`;
+    const savedIds = async () => {
+        const rows = await db
+            .select({ id: song.id, name: song.name, artistId: song.artistId })
+            .from(song)
+            .where(inArray(song.artistId, [...artistIds.values()]))
+            .orderBy(song.createdAt, song.id);
+        // Del revés, para que con repetidas gane la primera que se guardó
+        return new Map(rows.reverse().map((row) => [key(row.artistId, row.name), row.id]));
+    };
+    const rows = songs.map((s, i) => ({
+        mbid: s.mbid,
+        name: s.name,
+        durationMs: s.durationMs,
+        artistId: artistIds.get(s.artist.mbid)!,
+        albumId: albumIds[i],
+        releaseDate: s.album.releaseDate,
+    }));
+    const known = await savedIds();
+    const fresh = rows.filter((row) => !known.has(key(row.artistId, row.name)));
+    if (fresh.length === 0) return rows.map((row) => known.get(key(row.artistId, row.name))!);
+    await db.insert(song).values(fresh).onConflictDoNothing({ target: song.mbid });
+    const saved = await savedIds();
+    return rows.flatMap((row) => saved.get(key(row.artistId, row.name)) ?? []);
 }

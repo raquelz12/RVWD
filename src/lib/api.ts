@@ -183,7 +183,7 @@ export const getAlbumDetails = cache(async (id: string): Promise<Album | null> =
             rvws: row.rvws,
         },
         artist: toArtistSummary(row.artist),
-        songs: songs.map((s) => ({ id: s.id, name: s.name, coverUrl, score: s.score, artist: toArtistSummary(s.artist) })),
+        songs: songs.map((s) => ({ id: s.id, name: s.name, coverUrl, score: s.score, durationMs: s.durationMs, artist: toArtistSummary(s.artist) })),
         songsUnavailable: !hasSongs,
         topRvws: [],
     };

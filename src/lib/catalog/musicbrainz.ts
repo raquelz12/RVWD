@@ -3,6 +3,7 @@
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
+import { fold, toWords } from '@/utils/fold';
 import { apiFetch, assertMbids, sleep } from './http';
 
 const API = 'https://musicbrainz.org/ws/2';
@@ -12,6 +13,8 @@ const SLOT_MS = 1100;
 const MAX_QUEUE_MS = 8000;
 /** Con sus servidores saturados deja pasar más o menos 1 de cada 3 (visto en diciembre de 2026) */
 const ATTEMPTS = 10;
+/** Buscando hay alguien esperando: se insiste menos y, si una petición se atasca, se repite antes */
+const SEARCH_LIMITS = { attempts: 6, timeoutMs: 4000 };
 const PAGE_SIZE = 100;
 
 /** MusicBrainz no contesta o hay demasiada cola. Se puede volver a intentar más tarde */
@@ -32,7 +35,7 @@ async function waitForSlot(): Promise<void> {
     await sleep(Math.max(0, Number(rows[0].wait)));
 }
 
-async function get<T>(path: string, params: Record<string, string>): Promise<T> {
+async function get<T>(path: string, params: Record<string, string>, limits: { attempts: number; timeoutMs?: number } = { attempts: ATTEMPTS }): Promise<T> {
     const url = `${API}/${path}?${new URLSearchParams({ ...params, fmt: 'json' })}`;
     for (let attempt = 1; ; attempt += 1) {
         await waitForSlot();
@@ -40,7 +43,7 @@ async function get<T>(path: string, params: Record<string, string>): Promise<T> 
         // Lo que pide esperar antes de repetir (Retry-After, en segundos)
         let retryAfter = 1;
         try {
-            const response = await apiFetch(url);
+            const response = await apiFetch(url, {}, limits.timeoutMs);
             if (response.ok) return (await response.json()) as T;
             // Los demás errores son de la propia petición: repetirla no sirve
             if (response.status < 500 && response.status !== 429) throw new Error(`MusicBrainz ha contestado ${response.status} a ${url}`);
@@ -51,7 +54,7 @@ async function get<T>(path: string, params: Record<string, string>): Promise<T> 
             if (!isNetwork) throw error;
             reason = (error as Error).message;
         }
-        if (attempt === ATTEMPTS) throw new MusicBrainzBusyError(`MusicBrainz no contesta (${reason})`);
+        if (attempt >= limits.attempts) throw new MusicBrainzBusyError(`MusicBrainz no contesta (${reason})`);
         await sleep(retryAfter * 1000);
     }
 }
@@ -197,4 +200,121 @@ export async function fetchAlbumSongs(albumMbid: string): Promise<MbSong[]> {
         }
     }
     return [...songs.values()];
+}
+
+// ---------- Búsqueda ----------
+
+/** Resultados que se guardan de cada búsqueda: más llenarían el catálogo de cosas que nadie busca */
+const MAX_FOUND = 10;
+const MAX_FOUND_ARTISTS = 3;
+/** "Varios artistas" no es un artista */
+const VARIOUS_ARTISTS = '89ad4ac3-39f7-470e-963a-56509c546377';
+
+interface ApiFoundRelease {
+    date?: string;
+    status?: string;
+    'artist-credit'?: ApiCredit;
+    'release-group'?: Pick<ApiReleaseGroup, 'id' | 'title' | 'primary-type' | 'secondary-types'>;
+}
+
+interface ApiFoundRecording {
+    id: string;
+    title: string;
+    length?: number | null;
+    'artist-credit': ApiCredit;
+    releases?: ApiFoundRelease[];
+}
+
+/** Una canción encontrada, con el disco en el que se enseña */
+export type MbFoundSong = MbSong & { album: MbAlbum };
+
+/** Cada palabra tiene que estar en alguno de esos campos. Las palabras llegan sin signos (toWords), así que no hay que escaparlas */
+const inFields = (words: string[], ...fields: string[]) =>
+    words.map((word) => `(${fields.map((field) => `${field}:"${word}"`).join(' OR ')})`).join(' AND ');
+
+const isAllowedType = (group: { 'primary-type'?: string; 'secondary-types'?: string[] }) =>
+    (group['primary-type'] ?? '') in ALBUM_TYPES && !group['secondary-types']?.some((type) => !ALLOWED_SECONDARY.has(type));
+
+/**
+ * Primero los títulos que no dicen nada más que lo buscado: con "beatles yesterday" va delante "Yesterday" y no
+ * "Homenaje a los Beatles: Yesterday". Después, por número de ediciones: es lo más conocido
+ */
+function byRelevance<T>(items: T[], words: string[], title: (item: T) => string, editions: (item: T) => number): T[] {
+    const matches = (item: T) => Number(toWords(title(item)).every((word) => words.includes(word)));
+    return items.sort((a, b) => matches(b) - matches(a) || editions(b) - editions(a));
+}
+
+/** Los que se llaman así o tienen ese alias */
+export async function searchArtists(words: string[]): Promise<MbArtist[]> {
+    const { artists } = await get<{ artists: (ApiArtist & { score: number })[] }>(
+        'artist',
+        { query: inFields(words, 'artist', 'alias'), limit: '10' },
+        SEARCH_LIMITS,
+    );
+    return artists.filter((a) => a.score >= 85 && a.id !== VARIOUS_ARTISTS).slice(0, MAX_FOUND_ARTISTS).map(toArtist);
+}
+
+export async function searchAlbums(words: string[]): Promise<MbAlbum[]> {
+    const page = await get<{ 'release-groups': (ApiReleaseGroup & { count?: number })[] }>(
+        'release-group',
+        {
+            query: `${inFields(words, 'releasegroup', 'artist')} AND primarytype:(album OR ep OR single) AND status:official`,
+            limit: String(PAGE_SIZE),
+        },
+        SEARCH_LIMITS,
+    );
+    const groups = page['release-groups'].filter((group) => {
+        const main = group['artist-credit']?.[0]?.artist;
+        return main && main.id !== VARIOUS_ARTISTS && isAllowedType(group);
+    });
+    return byRelevance(groups, words, (g) => g.title, (g) => g.count ?? 0).slice(0, MAX_FOUND).map((group) => ({
+        mbid: group.id,
+        name: group.title,
+        type: ALBUM_TYPES[group['primary-type']!],
+        releaseDate: toDay(group['first-release-date']),
+        artist: toArtist(group['artist-credit'][0].artist),
+    }));
+}
+
+const TYPE_ORDER: MbAlbum['type'][] = ['album', 'ep', 'single'];
+
+/** El disco con el que se enseña: suyo, mejor un álbum que un single, y el primero que salió */
+function pickAlbum(recording: ApiFoundRecording, main: ApiArtist): MbAlbum | null {
+    const options = (recording.releases ?? []).flatMap((release) => {
+        const group = release['release-group'];
+        const owner = release['artist-credit']?.[0]?.artist ?? main;
+        if (!group || release.status !== 'Official' || owner.id !== main.id || !isAllowedType(group)) return [];
+        return [{ group, type: ALBUM_TYPES[group['primary-type']!], date: release.date ?? '' }];
+    });
+    const sortDate = (date: string) => (date || '9999').padEnd(10, '~');
+    options.sort((a, b) =>
+        TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) || (sortDate(a.date) < sortDate(b.date) ? -1 : 1));
+    const best = options[0];
+    return best
+        ? { mbid: best.group.id, name: best.group.title, type: best.type, releaseDate: toDay(best.date), artist: toArtist(main) }
+        : null;
+}
+
+export async function searchSongs(words: string[]): Promise<MbFoundSong[]> {
+    const { recordings } = await get<{ recordings: ApiFoundRecording[] }>(
+        'recording',
+        {
+            query: `${inFields(words, 'recording', 'artist')} AND primarytype:(album OR ep OR single) AND status:official AND video:false`,
+            limit: String(PAGE_SIZE),
+        },
+        SEARCH_LIMITS,
+    );
+    const found = new Map<string, MbFoundSong>();
+    for (const recording of byRelevance(recordings, words, (r) => r.title, (r) => r.releases?.length ?? 0)) {
+        const main = recording['artist-credit']?.[0]?.artist;
+        if (!main || main.id === VARIOUS_ARTISTS || /\((live|karaoke)\b/i.test(recording.title)) continue;
+        // La misma canción sale con varias grabaciones: se queda la más editada
+        const key = `${main.id} ${fold(recording.title)}`;
+        if (found.has(key)) continue;
+        const from = pickAlbum(recording, main);
+        if (!from) continue;
+        found.set(key, { mbid: recording.id, name: recording.title, durationMs: recording.length ?? null, artist: toArtist(main), album: from });
+        if (found.size === MAX_FOUND) break;
+    }
+    return [...found.values()];
 }

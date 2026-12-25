@@ -36,6 +36,11 @@ export interface SongSummary {
     artist: ArtistSummary;
 }
 
+/** Una canción en la lista de su disco */
+export interface AlbumTrack extends SongSummary {
+    durationMs: number | null;
+}
+
 export interface UserSummary {
     id: string;
     /** Sin la @ delante: la pone la pantalla */
@@ -77,7 +82,7 @@ export interface Album {
         rvws: number;
     };
     artist: ArtistSummary;
-    songs: SongSummary[];
+    songs: AlbumTrack[];
     /** No se han podido traer las canciones: se volverá a intentar en la próxima visita */
     songsUnavailable: boolean;
     topRvws: ReviewSummary[];

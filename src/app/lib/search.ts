@@ -1,6 +1,6 @@
-// Buscador de toda la web (header, barra inferior, portada y /search).
-// TODO: la búsqueda vendrá del backend; mientras, se filtran los datos de prueba
-import { mockAlbums, mockArtists, mockSongs } from './mockData';
+// Lo común del buscador de toda la web (header, barra inferior, portada y /search).
+// La música se busca en el servidor: src/lib/catalog/search.ts
+import { fold } from '@/utils/fold';
 import { listPublicUsers, userHref, usernameSlug } from './publicUsers';
 
 export type SearchType = 'canciones' | 'albumes' | 'artistas' | 'usuarios';
@@ -13,18 +13,15 @@ export const SEARCH_TYPES: { id: SearchType; label: string; empty: string }[] = 
 ];
 
 /** Lo que se pone delante del subtítulo en el desplegable */
-const TYPE_PREFIX: Record<SearchType, string> = {
-    canciones: 'Canción',
-    albumes: 'Álbum',
-    artistas: 'Artista',
-    usuarios: 'Usuario',
-};
+const LABELS = { cancion: 'Canción', album: 'Álbum', ep: 'EP', single: 'Single' };
 
 export const MAX_QUERY_LENGTH = 100;
 
 export interface SearchHit {
     key: string;
     type: SearchType;
+    /** Cómo se enseña en su tarjeta (canciones y álbumes) */
+    card?: 'cancion' | 'album' | 'ep' | 'single';
     title: string;
     /** Artista (canciones y álbumes) o @usuario (usuarios) */
     sub: string;
@@ -48,9 +45,6 @@ export function parseSearchType(raw: string | string[] | undefined | null): Sear
 
 export const searchHref = (query: string, type: SearchType | null = null) =>
     `/search?q=${encodeURIComponent(query)}${type ? `&tipo=${type}` : ''}`;
-
-/** Sin mayúsculas ni tildes: "Úsame" se encuentra con "usame" */
-const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Letras mínimas para buscar: con una sola salen demasiados resultados */
 export const MIN_QUERY_LENGTH = 2;
@@ -87,59 +81,27 @@ export const searchPicker = <T,>(items: T[], query: string, texts: (item: T) => 
 export const pickerEmptyText = (query: string, notFound: string) =>
     isLongEnough(query) ? notFound : SHORT_QUERY_HINT;
 
-const CATALOG: SearchHit[] = [
-    ...mockSongs.map((s): SearchHit => ({
-        key: `cancion-${s.id}`, type: 'canciones', title: s.name, sub: s.artist.name, imageUrl: s.coverUrl, href: `/song/${s.id}`,
-    })),
-    ...mockAlbums.map((a): SearchHit => ({
-        key: `album-${a.id}`, type: 'albumes', title: a.name, sub: a.artist.name, imageUrl: a.coverUrl, href: `/album/${a.id}`,
-    })),
-    ...mockArtists.map((a): SearchHit => ({
-        key: `artista-${a.id}`, type: 'artistas', title: a.name, sub: 'Artista', imageUrl: a.pictureUrl, href: `/artist/${a.id}`,
-    })),
-    // Los perfiles desactivados no salen en el buscador
-    ...listPublicUsers()
-        .filter((u) => u.status === 'activa')
-        .map((u): SearchHit => ({
-            key: `usuario-${u.id}`, type: 'usuarios', title: u.name, sub: u.username, imageUrl: u.avatarUrl, href: userHref(u.username),
-        })),
-];
-
-/** Qué textos de cada resultado cuentan para la búsqueda */
-const searchableTexts = (hit: SearchHit): string[] => {
-    switch (hit.type) {
-        case 'usuarios':
-            // Por nombre y por @usuario, con o sin la @
-            return [hit.title, usernameSlug(hit.sub)];
-        case 'artistas':
-            return [hit.title];
-        default:
-            // Canciones y álbumes también por el artista
-            return [hit.title, hit.sub];
-    }
-};
-
-/** Todos los resultados, por tipo. Primero los que empiezan por lo buscado. Con menos de 2 letras, ninguno */
-export function searchCatalog(query: string): SearchResultsByType {
-    const results: SearchResultsByType = { canciones: [], albumes: [], artistas: [], usuarios: [] };
+/** Usuarios por nombre y por @usuario, con o sin la @. Los perfiles desactivados no salen.
+ *  TODO: usuarios de prueba hasta que los perfiles públicos sean reales (paso 5) */
+export function searchUsers(query: string): SearchHit[] {
     const q = usernameSlug(query.trim());
-    if (!isLongEnough(q)) return results;
-
-    for (const hit of filterByQuery(CATALOG, q, searchableTexts)) results[hit.type].push(hit);
-    return results;
+    if (!isLongEnough(q)) return [];
+    const active = listPublicUsers().filter((u) => u.status === 'activa');
+    return filterByQuery(active, q, (u) => [u.name, usernameSlug(u.username)]).map((u) => ({
+        key: `usuario-${u.id}`, type: 'usuarios', title: u.name, sub: u.username, imageUrl: u.avatarUrl, href: userHref(u.username),
+    }));
 }
 
 export const countResults = (results: SearchResultsByType) =>
     SEARCH_TYPES.reduce((total, t) => total + results[t.id].length, 0);
 
+export type PreviewHit = SearchHit & { label: string };
+
 /** Los primeros resultados para el desplegable: hasta 2 de cada tipo, 6 en total */
-export function searchPreview(query: string): { hits: (SearchHit & { label: string })[]; total: number } {
-    const results = searchCatalog(query);
-    const hits = SEARCH_TYPES.flatMap((t) => results[t.id].slice(0, 2))
+export const toPreview = (results: SearchResultsByType): PreviewHit[] =>
+    SEARCH_TYPES.flatMap((t) => results[t.id].slice(0, 2))
         .slice(0, 6)
         .map((hit) => ({
             ...hit,
-            label: hit.type === 'artistas' ? TYPE_PREFIX.artistas : `${TYPE_PREFIX[hit.type]} · ${hit.sub}`,
+            label: hit.type === 'artistas' ? 'Artista' : `${hit.card ? LABELS[hit.card] : 'Usuario'} · ${hit.sub}`,
         }));
-    return { hits, total: countResults(results) };
-}

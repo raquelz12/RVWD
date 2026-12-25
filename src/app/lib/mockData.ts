@@ -123,7 +123,7 @@ const review1Summary: ReviewSummary = { ...review1Rest, excerpt: review1Text.sli
 const songs1 = [song1, song2, song3, song4];
 artist1.albums.push(albumSummary(album1));
 artist1.songs.push(...songs1.map(songSummary));
-album1.songs.push(...songs1.map(songSummary));
+album1.songs.push(...songs1.map((s) => ({ ...songSummary(s), durationMs: null })));
 album1.topRvws.push(review1Summary);
 user1.topSongs[0] = songSummary(song1);
 
@@ -205,7 +205,7 @@ for (const extra of EXTRA_ARTISTS) {
     album: albumSummary(album),
     topRvws: [],
   }));
-  album.songs.push(...songs.map(songSummary));
+  album.songs.push(...songs.map((s) => ({ ...songSummary(s), durationMs: null })));
   artist.albums.push(albumSummary(album));
   artist.songs.push(...songs.map(songSummary));
   extraArtists.push(artist);

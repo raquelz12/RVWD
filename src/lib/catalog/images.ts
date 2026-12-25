@@ -97,7 +97,7 @@ export async function fetchArtistPictures(mbids: string[]): Promise<Map<string, 
 const COVERS_AT_ONCE = 8;
 
 /** La portada de cada disco (500px), o null si no tiene */
-export async function fetchCoverUrls(albumMbids: string[]): Promise<Map<string, string | null>> {
+export async function fetchCoverUrls(albumMbids: string[], timeoutMs?: number): Promise<Map<string, string | null>> {
     assertMbids(albumMbids);
     const covers = new Map<string, string | null>();
     for (const group of chunk(albumMbids, COVERS_AT_ONCE)) {
@@ -105,7 +105,7 @@ export async function fetchCoverUrls(albumMbids: string[]): Promise<Map<string, 
             const url = `https://coverartarchive.org/release-group/${mbid}/front-500`;
             try {
                 // Si existe, contesta con una redirección a la imagen: no hace falta descargarla
-                const { status } = await apiFetch(url, { method: 'HEAD', redirect: 'manual' });
+                const { status } = await apiFetch(url, { method: 'HEAD', redirect: 'manual' }, timeoutMs);
                 covers.set(mbid, status === 404 ? null : url);
             } catch {
                 // Sin respuesta no se sabe: se deja puesta, que casi todos tienen

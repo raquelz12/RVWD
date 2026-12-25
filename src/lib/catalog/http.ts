@@ -6,8 +6,8 @@ export const USER_AGENT = 'RVWD/0.1.0 ( https://rvwd-demo.vercel.app )';
 
 const TIMEOUT_MS = 10_000;
 
-export const apiFetch = (url: string, init: RequestInit = {}) =>
-    fetch(url, { ...init, headers: { 'User-Agent': USER_AGENT, ...init.headers }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+export const apiFetch = (url: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS) =>
+    fetch(url, { ...init, headers: { 'User-Agent': USER_AGENT, ...init.headers }, signal: AbortSignal.timeout(timeoutMs) });
 
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

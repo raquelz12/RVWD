@@ -12,6 +12,7 @@ import Breadcrumbs from '../../../../components/Breadcrumbs/Breadcrumbs';
 import { generateBreadcrumbs } from '@/utils/breadcrumbs';
 import type { Album } from '@/types/music';
 import FavButton from '../../../../components/FavButton/FavButton';
+import TrackList from '../../../../components/TrackList/TrackList';
 import Rvw from '../../../../components/Rvw/Rvw';
 import { useModal } from '@/context/ModalContext';
 
@@ -34,6 +35,9 @@ export default function AlbumView({ album }: { album: Album }) {
 
     // Las 4 mejor puntuadas (el Carousel solo tiene 4 letras: Я V W D); sin notas, en el orden del disco
     const topSongs = [...album.songs].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)).slice(0, 4);
+
+    // Si caben todas en las tarjetas, la lista solo las repetiría
+    const hasMoreSongs = album.songs.length > topSongs.length;
 
     const sections: CardSection[] = [
         {
@@ -138,6 +142,12 @@ export default function AlbumView({ album }: { album: Album }) {
                             )}
                         </section>
                     ))}
+                    {hasMoreSongs && (
+                        <section className="album-section" aria-labelledby="album-tracks-desktop">
+                            <h2 id="album-tracks-desktop" className="section-title">Lista de canciones</h2>
+                            <TrackList songs={album.songs} albumArtistId={album.artist.id} />
+                        </section>
+                    )}
                 </div>
             </div>
 
@@ -172,6 +182,12 @@ export default function AlbumView({ album }: { album: Album }) {
                                 )}
                             </section>
                         ))}
+                        {hasMoreSongs && (
+                            <section className="album-section" aria-labelledby="album-tracks-mobile">
+                                <h2 id="album-tracks-mobile" className="section-title album-section-title">Lista de canciones</h2>
+                                <TrackList songs={album.songs} albumArtistId={album.artist.id} />
+                            </section>
+                        )}
                     </div>
                 </div>
             </div>
