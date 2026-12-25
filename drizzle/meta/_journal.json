@@ -36,6 +36,20 @@
       "when": 1798198556087,
       "tag": "0004_catalogo",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798203646919,
+      "tag": "0005_rvw_eliminadas",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798227817594,
+      "tag": "0006_rvw_de_cuenta_privada",
+      "breakpoints": true
     }
   ]
 }

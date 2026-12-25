@@ -6,6 +6,7 @@ import Button from '../../../../components/Button/Button';
 import Score from '../../../../components/Score/Score';
 import './artist.css';
 import MediaCard from '../../../../components/MediaCard/MediaCard';
+import ReviewMediaCard from '../../../../components/ReviewMediaCard/ReviewMediaCard';
 import Carousel from '../../../../components/Carousel/Carousel';
 import ProfileStats from '../../../../components/ProfileStats/ProfileStats';
 import Breadcrumbs from '../../../../components/Breadcrumbs/Breadcrumbs';
@@ -15,6 +16,7 @@ import PictureCredit from '../../../../components/PictureCredit/PictureCredit';
 import FavButton from '../../../../components/FavButton/FavButton';
 import Rvw from '../../../../components/Rvw/Rvw';
 import { useModal } from '@/context/ModalContext';
+import { NO_RVWS, PRIVATE_RVWS } from '@/app/lib/reviewCard';
 
 interface CardSection {
     key: string;
@@ -46,9 +48,11 @@ export default function ArtistView({ artist }: { artist: Artist }) {
         {
             key: 'rvws',
             title: <>Top <Rvw>RVWS</Rvw></>,
-            // TODO: vendrán del backend (paso 5)
-            cards: [],
-            empty: 'Todavía no tiene RVWs. ¡Escribe la primera!',
+            cards: artist.topRvws.map((review) => ({
+                key: review.id,
+                node: <ReviewMediaCard review={review} />,
+            })),
+            empty: artist.stats.rvws > 0 ? PRIVATE_RVWS : NO_RVWS,
         },
         {
             key: 'albums',

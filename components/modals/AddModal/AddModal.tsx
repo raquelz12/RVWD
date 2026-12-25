@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import Modal from '../../Modal/Modal';
 import { revealInModal } from '../../Modal/revealInModal';
 import Button from '../../Button/Button';
@@ -11,7 +12,10 @@ import MusicResults from '../../MusicResults/MusicResults';
 import Rvw from '../../Rvw/Rvw';
 import { useMusicSearch } from '@/lib/useMusicSearch';
 import type { MediaType, MusicPick } from '@/types/music';
-import type { AddTarget } from '@/context/ModalContext';
+import { useModal, type AddTarget } from '@/context/ModalContext';
+import { findMyReview, publishReview, updateReview } from '@/app/reviews/actions';
+import { REVIEW_TEXT_MAX, REVIEW_TITLE_MAX, type EditableReview } from '@/app/lib/reviewRules';
+import { tryAction } from '@/lib/tryAction';
 import '@/styles/forms.css';
 import './AddModal.css';
 
@@ -20,6 +24,8 @@ export interface AddModalProps {
     onClose: () => void;
     /** Abierto desde una ficha: lo que se reseña ya viene elegido */
     target?: AddTarget | null;
+    /** Edita esta RVW en vez de crear una: no se puede cambiar lo reseñado */
+    editing?: EditableReview;
 }
 
 type ReviewType = MediaType;
@@ -43,14 +49,21 @@ const REVEAL_SUBMIT = 3;
 
 const SEARCH_ID = 'add-search';
 
-export default function AddModal({ isOpen, onClose, target = null }: AddModalProps) {
-    const [type, setType] = useState<ReviewType | null>(null);
+export default function AddModal({ isOpen, onClose, target = null, editing }: AddModalProps) {
+    const router = useRouter();
+    const { openEdit } = useModal();
+    const [type, setType] = useState<ReviewType | null>(editing?.target.type ?? null);
     const [searchText, setSearchText] = useState('');
-    const [selectedItem, setSelectedItem] = useState<MusicPick | null>(null);
-    const [score, setScore] = useState('');
-    const [title, setTitle] = useState('');
-    const [description, setDescription] = useState('');
-    const [revealed, setRevealed] = useState(0);
+    const [selectedItem, setSelectedItem] = useState<MusicPick | null>(editing?.target ?? null);
+    const [score, setScore] = useState(editing?.score ?? '');
+    const [title, setTitle] = useState(editing?.title ?? '');
+    const [description, setDescription] = useState(editing?.text ?? '');
+    const [revealed, setRevealed] = useState(editing ? REVEAL_SUBMIT : 0);
+    const [error, setError] = useState('');
+    const [saving, startSaving] = useTransition();
+    // Si ya tiene una RVW de lo elegido, se ofrece editarla (targetId: para no enseñar la de otra elección)
+    const [existing, setExisting] = useState<{ targetId: string; review: EditableReview | null } | null>(null);
+    const existingReview = existing && existing.targetId === selectedItem?.id ? existing.review : null;
     // Abierto desde una ficha con una RVW a medias de otra cosa: se pregunta antes de cambiarla
     const [pendingTarget, setPendingTarget] = useState<{ type: ReviewType; item: MusicPick } | null>(null);
     const [wasOpen, setWasOpen] = useState(false);
@@ -100,6 +113,19 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
         setPendingTarget(null);
         focusTypes();
     };
+
+    const selectedId = selectedItem?.id;
+    const isCreating = isOpen && !editing;
+    useEffect(() => {
+        if (!isCreating || !type || !selectedId) return;
+        let ignore = false;
+        findMyReview(type, selectedId)
+            .then((review) => { if (!ignore) setExisting({ targetId: selectedId, review }); })
+            // Sin respuesta se sigue: al publicar lo vuelve a comprobar el servidor
+            .catch(() => {});
+        return () => { ignore = true; };
+    }, [isCreating, type, selectedId]);
+
     // Al quitar la selección, el foco vuelve al buscador (el botón ✕ desaparece)
     const focusSearchAfterRemove = useRef(false);
 
@@ -154,6 +180,7 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
     // El borrador se conserva al cerrar (un clic fuera no debe borrar la reseña); solo se vacía la búsqueda
     const handleClose = () => {
         setSearchText('');
+        setError('');
         // Cerrar sin elegir en el aviso deja el borrador como estaba
         setPendingTarget(null);
         onClose();
@@ -169,23 +196,35 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
         setRevealed(0);
     };
 
-    const canPublish = Boolean(type && selectedItem && score !== '' && title.trim() && description.trim());
+    const canPublish = Boolean(type && selectedItem && score !== '' && title.trim() && description.trim() && !existingReview);
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!canPublish) return;
-        // TODO: enviar { type, id, score, title, description } cuando haya backend
-        reset();
-        onClose();
+        if (!canPublish || !type || !selectedItem || saving) return;
+        const input = { score, title, text: description };
+        setError('');
+        startSaving(async () => {
+            const result: { error?: string; id?: string } = await tryAction(
+                editing ? updateReview(editing.reviewId, input) : publishReview(type, selectedItem.id, input),
+            );
+            if (result.error) {
+                setError(result.error);
+                return;
+            }
+            if (!editing) reset();
+            onClose();
+            if (result.id) router.push(`/reviews/${result.id}`);
+        });
     };
 
+    const canWrite = selectedItem !== null && !existingReview;
     const info = type ? TYPE_INFO[type] : null;
 
     return (
         <Modal isOpen={isOpen} onClose={handleClose} labelledBy="add-title">
             <div className="modal-header add-modal-header">
-                <h2 id="add-title" className="section-title">Crea tu <Rvw>RVW</Rvw></h2>
-                <p>Comparte tu opinión con la comunidad de <Rvw>RVWD</Rvw></p>
+                <h2 id="add-title" className="section-title">{editing ? 'Edita' : 'Crea'} tu <Rvw>RVW</Rvw></h2>
+                {!editing && <p>Comparte tu opinión con la comunidad de <Rvw>RVWD</Rvw></p>}
             </div>
 
             {pendingTarget && (
@@ -208,7 +247,7 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
                 onInput={revealNextBlock}
                 className="modal-form add-modal-form"
             >
-                <fieldset className="add-modal-fieldset">
+                {!editing && <fieldset className="add-modal-fieldset">
                     <legend className="form-label">¿De qué quieres hacer una RVW?</legend>
                     <div className="add-modal-types" ref={typesRef}>
                         {TYPE_ORDER.map((t) => (
@@ -223,7 +262,7 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
                             </button>
                         ))}
                     </div>
-                </fieldset>
+                </fieldset>}
 
                 {type && info && (
                     <div className="form-group fade-in-section">
@@ -263,7 +302,7 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
                             </>
                         ) : (
                             <>
-                                <span className="form-label add-modal-selected-label">Elige {info.choose}</span>
+                                {!editing && <span className="form-label add-modal-selected-label">Elige {info.choose}</span>}
                                 <div className="add-modal-selected">
                                     <img src={selectedItem.imageUrl} alt="" className="add-modal-selected-img" />
                                     <div className="add-modal-selected-text">
@@ -274,21 +313,42 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
                                         <span className="add-modal-selected-title">{selectedItem.title}</span>
                                         <span>{selectedItem.subtitle}</span>
                                     </div>
-                                    <button
+                                    {!editing && <button
                                         type="button"
                                         className="add-modal-remove"
                                         onClick={handleRemoveSelection}
                                         aria-label={`Quitar ${selectedItem.title}`}
                                     >
                                         &times;
-                                    </button>
+                                    </button>}
                                 </div>
                             </>
                         )}
                     </div>
                 )}
 
-                {selectedItem && (
+                {existingReview && (
+                    <div className="add-modal-draft" role="status">
+                        <p className="add-modal-draft-text">
+                            Ya tienes una <Rvw>RVW</Rvw> de <strong>{existingReview.target.title}</strong>, con un {existingReview.score}.
+                        </p>
+                        <div className="add-modal-draft-actions">
+                            <Button
+                                type="button"
+                                variant="primary"
+                                onClick={() => {
+                                    // Lo escrito se conserva por si era para otra cosa
+                                    setSelectedItem(null);
+                                    openEdit(existingReview);
+                                }}
+                            >
+                                Editarla
+                            </Button>
+                        </div>
+                    </div>
+                )}
+
+                {canWrite && (
                     <div className="form-group fade-in-section" ref={scoreRef}>
                         <label htmlFor="add-score" className="form-label">Dale una nota</label>
                         <div className="add-modal-score">
@@ -307,12 +367,13 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
                     </div>
                 )}
 
-                {selectedItem && revealed >= REVEAL_TITLE && (
+                {canWrite && revealed >= REVEAL_TITLE && (
                     <div className="form-group fade-in-section">
                         <label htmlFor="add-review-title" className="form-label">Ponle un título a tu RVW</label>
                         <Input
                             id="add-review-title"
                             type="text"
+                            maxLength={REVIEW_TITLE_MAX}
                             value={title}
                             onChange={(e) => {
                                 setTitle(e.target.value);
@@ -323,26 +384,34 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
                     </div>
                 )}
 
-                {selectedItem && revealed >= REVEAL_TEXT && (
+                {canWrite && revealed >= REVEAL_TEXT && (
                     <div className="form-group fade-in-section">
                         <label htmlFor="add-review-text" className="form-label">Escribe tu RVW</label>
                         <TextArea
                             id="add-review-text"
+                            maxLength={REVIEW_TEXT_MAX}
                             value={description}
                             onChange={(e) => {
                                 setDescription(e.target.value);
                                 if (e.target.value.trim()) reveal(REVEAL_SUBMIT);
                             }}
                             placeholder="Escribe lo que piensas..."
-                            rows={3}
+                            rows={editing ? 6 : 3}
                         />
+                        {/* Solo cerca del límite, para no distraer */}
+                        {description.length > REVIEW_TEXT_MAX * 0.8 && (
+                            <span className="add-modal-length">{description.length}/{REVIEW_TEXT_MAX}</span>
+                        )}
                     </div>
                 )}
 
-                {selectedItem && revealed >= REVEAL_SUBMIT && (
+                {canWrite && revealed >= REVEAL_SUBMIT && (
                     <div className="button-group fade-in-section">
-                        <Button variant="primary" type="submit" disabled={!canPublish}>
-                            Publicar <Rvw>RVW</Rvw>
+                        {error && <p className="form-error" role="alert">{error}</p>}
+                        <Button variant="primary" type="submit" disabled={!canPublish || saving}>
+                            {editing
+                                ? (saving ? 'Guardando…' : 'Guardar cambios')
+                                : saving ? 'Publicando…' : <>Publicar <Rvw>RVW</Rvw></>}
                         </Button>
                     </div>
                 )}

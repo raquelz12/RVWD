@@ -257,6 +257,11 @@
   padding: 0 0 1rem;
 }
 
+.profile-reviews-empty {
+  margin: 0 0 3rem;
+  font-size: 1.6rem;
+}
+
 .profile-reviews-list > li {
   width: 100%;
 }
@@ -399,6 +404,11 @@
 
   .profile-reviews-list {
     padding: 0 2rem 1rem;
+  }
+
+  .profile-reviews-empty {
+    padding: 0 2rem;
+    text-align: center;
   }
 }
 

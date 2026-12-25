@@ -59,12 +59,17 @@ async function deleteForever(userId: string, limit: Date): Promise<boolean> {
     )`;
 
     // batch: o se hace todo o nada
-    const [, , , , deleted] = await db.batch([
+    const [, , , , , deleted] = await db.batch([
         db.select({ id: user.id }).from(user).where(isExpired).for('update'),
         db.delete(review).where(inArray(review.authorId, contentOwner())),
         db.delete(comment).where(and(inArray(comment.authorId, contentOwner()), sql`${comment.id} not in ${withOthersReplies}`)),
         // Los que quedan se vacían ("Comentario eliminado") para no llevarse las respuestas de los demás
         db.update(comment).set({ text: '', status: 'eliminada' }).where(inArray(comment.authorId, contentOwner())),
+        // Las RVWs de una cuenta privada siguen sin verse cuando ya no se sepa de quién eran
+        db.update(review).set({ authorWasPrivate: true }).where(inArray(
+            review.authorId,
+            db.select({ id: user.id }).from(user).where(and(isExpired, eq(user.privacy, 'privada'))),
+        )),
         // Lo demás lo borra o lo deja sin autor la propia base de datos (onDelete en src/db/schema)
         db.delete(user).where(isExpired).returning({ image: user.image }),
     ]);

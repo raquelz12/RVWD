@@ -233,3 +233,9 @@
         padding-left: 0;
     }
 }
+
+.add-modal-length {
+    align-self: flex-end;
+    font-size: 1.2rem;
+    color: var(--text-secondary);
+}

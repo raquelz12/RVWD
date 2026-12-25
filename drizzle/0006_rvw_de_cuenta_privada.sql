@@ -1,0 +1,1 @@
+ALTER TABLE "review" ADD COLUMN "author_was_private" boolean DEFAULT false NOT NULL;

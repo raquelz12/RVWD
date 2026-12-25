@@ -1,9 +1,12 @@
 'use client';
 
+import { Fragment } from 'react';
 import Link from 'next/link';
 import Button from '../../../../components/Button/Button';
 import Score from '../../../../components/Score/Score';
 import './song.css';
+import Carousel from '../../../../components/Carousel/Carousel';
+import ReviewMediaCard from '../../../../components/ReviewMediaCard/ReviewMediaCard';
 import ProfileStats from '../../../../components/ProfileStats/ProfileStats';
 import Breadcrumbs from '../../../../components/Breadcrumbs/Breadcrumbs';
 import { generateBreadcrumbs } from '@/utils/breadcrumbs';
@@ -11,14 +14,15 @@ import type { Song } from '@/types/music';
 import FavButton from '../../../../components/FavButton/FavButton';
 import Rvw from '../../../../components/Rvw/Rvw';
 import { useModal } from '@/context/ModalContext';
+import { NO_RVWS, PRIVATE_RVWS } from '@/app/lib/reviewCard';
 
 export default function SongView({ song }: { song: Song }) {
     const { openAdd } = useModal();
 
     const breadcrumbs = generateBreadcrumbs('song', song);
 
-    // TODO: las RVWs vendrán del backend (paso 5)
-    const noRvws = <p className="section-empty">Todavía no tiene RVWs. ¡Escribe la primera!</p>;
+    const hasRvws = song.topRvws.length > 0;
+    const noRvws = <p className="section-empty">{song.stats.rvws > 0 ? PRIVATE_RVWS : NO_RVWS}</p>;
 
     const nameRow = (
         <div className="media-name-row">
@@ -80,7 +84,13 @@ export default function SongView({ song }: { song: Song }) {
                 <div className="song-sections">
                     <section className="song-section" aria-labelledby="song-rvws-desktop">
                         <h2 id="song-rvws-desktop" className="section-title">Top <Rvw>RVWS</Rvw></h2>
-                        {noRvws}
+                        {hasRvws ? (
+                            <ul className="cards-grid">
+                                {song.topRvws.map((review) => (
+                                    <li key={review.id}><ReviewMediaCard review={review} /></li>
+                                ))}
+                            </ul>
+                        ) : noRvws}
                     </section>
                 </div>
             </div>
@@ -104,7 +114,13 @@ export default function SongView({ song }: { song: Song }) {
                     <div className="song-sections-mobile">
                         <section className="song-section" aria-labelledby="song-rvws-mobile">
                             <h2 id="song-rvws-mobile" className="section-title song-section-title">Top <Rvw>RVWS</Rvw></h2>
-                            {noRvws}
+                            {hasRvws ? (
+                                <Carousel>
+                                    {song.topRvws.map((review) => (
+                                        <Fragment key={review.id}><ReviewMediaCard review={review} /></Fragment>
+                                    ))}
+                                </Carousel>
+                            ) : noRvws}
                         </section>
                     </div>
                 </div>

@@ -129,13 +129,16 @@ export interface ReviewTarget {
 
 export interface Review {
     id: string;
-    author: UserSummary;
+    /** null = usuario eliminado */
+    author: UserSummary | null;
+    /** Es de quien la está viendo */
+    isOwn: boolean;
     target: ReviewTarget;
     score: number;
     title: string;
     text: string;
-    /** oculta = retirada por moderación */
-    status: 'publicada' | 'oculta';
+    /** El día que se publicó, en hora de España (AAAA-MM-DD) */
+    day: string;
     createdAt: string;
     editedAt: string | null;
     stats: {

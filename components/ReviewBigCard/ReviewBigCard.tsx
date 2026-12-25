@@ -16,6 +16,8 @@ interface ReviewBigCardProps {
     userHref?: string;
     userImageUrl?: string;
     followed?: boolean;
+    /** Ha eliminado su cuenta: no se le puede seguir */
+    authorDeleted?: boolean;
     type?: 'Álbum' | 'Canción' | 'Artista';
     title?: string;
     artist?: string;
@@ -26,6 +28,8 @@ interface ReviewBigCardProps {
     reviewText?: string;
     /** Fecha en formato AAAA-MM-DD; se enseña como DD/MM/AAAA */
     reviewDate?: string;
+    /** Se ha cambiado después de publicarla */
+    edited?: boolean;
     commentsCount?: number;
     favoritesCount?: number;
     profile?: boolean; // Indica si la tarjeta sale solo la socre red o las dos
@@ -37,8 +41,11 @@ interface ReviewBigCardProps {
     /** Si se pasa, toda la tarjeta lleva a esta ruta, pero sus botones siguen funcionando por separado
      *  (así no hay botones dentro de un enlace) */
     href?: string;
-    /** Ruta del álbum / canción / artista reseñado (opción "Ir al…" del menú ⋮) */
+    /** Ruta del álbum / canción / artista reseñado (opción "Ir al…" del menú ⋮).
+     *  Sin href (página de la propia RVW), la portada y el título también llevan a ella */
     mediaHref?: string;
+    /** Ruta del artista: sin href, su nombre es un enlace */
+    artistHref?: string;
     /** La reseña es del usuario: el menú enseña Editar / Eliminar (si se pasan onEdit / onDelete)
      *  en vez de Seguir / Denunciar. Sin cabecera de usuario, el menú ⋮ sale junto a la nota */
     ownReview?: boolean;
@@ -49,7 +56,7 @@ interface ReviewBigCardProps {
     onClick?: () => void;
 }
 
-const MEDIA_LABEL: Record<NonNullable<ReviewBigCardProps['type']>, string> = {
+export const GO_TO_MEDIA: Record<NonNullable<ReviewBigCardProps['type']>, string> = {
     'Álbum': 'Ir al álbum',
     'Canción': 'Ir a la canción',
     'Artista': 'Ir al artista',
@@ -60,6 +67,7 @@ export default function ReviewBigCard({
     userHref,
     userImageUrl,
     followed,
+    authorDeleted,
     type,
     title,
     artist,
@@ -69,6 +77,7 @@ export default function ReviewBigCard({
     titleReview,
     reviewText,
     reviewDate,
+    edited,
     commentsCount,
     favoritesCount,
     profile,
@@ -76,6 +85,7 @@ export default function ReviewBigCard({
     commentsHref,
     href,
     mediaHref,
+    artistHref,
     ownReview,
     reviewId,
     onEdit,
@@ -90,7 +100,7 @@ export default function ReviewBigCard({
 
     // Opciones del menú ⋮: las de una reseña propia o las de la de otra persona
     const menuItems: MoreMenuItem[] = [
-        ...(mediaHref && type ? [{ label: MEDIA_LABEL[type], href: mediaHref }] : []),
+        ...(mediaHref && type ? [{ label: GO_TO_MEDIA[type], href: mediaHref }] : []),
         ...(href ? [{ label: 'Copiar enlace', copyPath: href }] : []),
         ...(ownReview
             ? [
@@ -100,7 +110,7 @@ export default function ReviewBigCard({
               ]
             : [
                   // Sin cabecera (p. ej. en el perfil del autor) seguir ya está en la propia página
-                  ...(showUserHeader ? [{
+                  ...(showUserHeader && !authorDeleted ? [{
                       label: isFollowed ? `Dejar de seguir a ${username}` : `Seguir a ${username}`,
                       onClick: () => requireLogin(() => setIsFollowed((f) => !f)),
                   }] : []),
@@ -126,6 +136,10 @@ export default function ReviewBigCard({
     // Sin cabecera (p. ej. en un perfil): el menú va en la fila del título
     const showInlineMenu = !showUserHeader && menuItems.length > 0;
 
+    // Con href la tarjeta entera ya lleva a la RVW
+    const mediaLink = href ? undefined : mediaHref;
+    const cover = <img src={imageUrl || '/placeholderCards.png'} alt="" />;
+
     return (
         <div className="review-big-card" onClick={onClick}>
             {showUserHeader && (
@@ -138,7 +152,7 @@ export default function ReviewBigCard({
                                     <Link href={userHref} className="review-big-card-user-link">{username}</Link>
                                 ) : username}
                             </p>
-                            {!ownReview && (
+                            {!ownReview && !authorDeleted && (
                                 <p className="user-followed">{isFollowed ? 'Le sigues' : 'No le sigues'}</p>
                             )}
                         </div>
@@ -148,8 +162,8 @@ export default function ReviewBigCard({
             )}
             <div className="review-big-card-content">
                 <div className="review-big-card-image">
-                    {/* Decorativa: el título va justo al lado */}
-                    <img src={imageUrl || '/placeholderCards.png'} alt="" />
+                    {/* Decorativa: el título, con el mismo enlace, va justo al lado */}
+                    {mediaLink ? <Link href={mediaLink} tabIndex={-1} aria-hidden="true">{cover}</Link> : cover}
                 </div>
                 <div className="review-big-card-info">
                     <div className="review-big-card-header">
@@ -158,9 +172,15 @@ export default function ReviewBigCard({
                             <p className="review-big-card-title">
                                 {href ? (
                                     <Link href={href} className="review-big-card-link">{title}</Link>
+                                ) : mediaLink ? (
+                                    <Link href={mediaLink} className="review-big-card-user-link">{title}</Link>
                                 ) : title}
                             </p>
-                            <p className="review-big-card-artist">{artist}</p>
+                            <p className="review-big-card-artist">
+                                {!href && artistHref ? (
+                                    <Link href={artistHref} className="review-big-card-user-link">{artist}</Link>
+                                ) : artist}
+                            </p>
                         </div>
                         {profile && (
                         <div className="review-big-card-score">
@@ -173,7 +193,7 @@ export default function ReviewBigCard({
                             <p className="review-big-card-score-text">
                                     <Rvw>RVWD</Rvw> score
                                 </p>
-                                <Score variant="white" input={false} score={parseFloat(pageScore?.toString() || '0')} />
+                                <Score variant="white" input={false} score={pageScore ?? '–'} />
                             </div>
                         </div>
                         ) || (
@@ -190,7 +210,10 @@ export default function ReviewBigCard({
                         <span className="text">{reviewText}</span>
                     </div>
                     <div className="review-big-card-footer">
-                        <p>{reviewDate ? formatDate(reviewDate) : null}</p>
+                        <p>
+                            {reviewDate ? formatDate(reviewDate) : null}
+                            {edited && ' · editada'}
+                        </p>
                         <div className="review-big-card-footer-stats">
                             {commentsHref ? (
                                 <a

@@ -18,6 +18,7 @@ import MusicResults from '../../../components/MusicResults/MusicResults';
 import { useMusicSearch } from '@/lib/useMusicSearch';
 import { tryAction } from '@/lib/tryAction';
 import type { MusicPick } from '@/types/music';
+import { REVIEW_TEXT_MAX, REVIEW_TITLE_MAX } from '../lib/reviewRules';
 import { finishOnboarding } from './actions';
 
 const TOTAL_STEPS = 3;
@@ -105,12 +106,13 @@ export default function OnboardingView({ artists: suggestedArtists, songs: sugge
     prevStep();
   };
 
-  const finish = async () => {
+  const finish = async (withReview: boolean) => {
     setFinishing(true);
     setFinishError('');
     const { error } = await tryAction(finishOnboarding(
       selectedArtists.map((artist) => artist.id),
       selectedSongs.map((song) => song?.id ?? null),
+      withReview && reviewSong ? { songId: reviewSong.id, score: reviewScore, title: reviewTitle, text: reviewText } : null,
     ));
     if (error) {
       setFinishing(false);
@@ -483,6 +485,7 @@ export default function OnboardingView({ artists: suggestedArtists, songs: sugge
                       id="onboarding-review-title"
                       type="text"
                       placeholder="Escribe un título breve..."
+                      maxLength={REVIEW_TITLE_MAX}
                       value={reviewTitle}
                       onChange={(e) => setReviewTitle(e.target.value)}
                     />
@@ -492,6 +495,7 @@ export default function OnboardingView({ artists: suggestedArtists, songs: sugge
                     <TextArea
                       id="onboarding-review-text"
                       placeholder="Escribe lo que piensas..."
+                      maxLength={REVIEW_TEXT_MAX}
                       value={reviewText}
                       onChange={(e) => setReviewText(e.target.value)}
                     />
@@ -504,7 +508,7 @@ export default function OnboardingView({ artists: suggestedArtists, songs: sugge
             <div className="button-group">
               <Button variant="text" onClick={goBack}>‹ Atrás</Button>
               <div className="button-group-end">
-                <Button variant="text" onClick={finish} disabled={finishing}>
+                <Button variant="text" onClick={() => finish(false)} disabled={finishing}>
                   Omitir
                 </Button>
                 {reviewSubStep === 1 ? (
@@ -512,7 +516,7 @@ export default function OnboardingView({ artists: suggestedArtists, songs: sugge
                     Siguiente
                   </Button>
                 ) : (
-                  <Button onClick={finish} disabled={!canPublish || finishing}>
+                  <Button onClick={() => finish(true)} disabled={!canPublish || finishing}>
                     {finishing ? 'Entrando…' : 'Publicar e ir al feed'}
                   </Button>
                 )}

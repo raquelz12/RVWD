@@ -5,12 +5,13 @@ import { cache } from 'react';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { album, albumSong, artist, song } from '@/db/schema';
-import type { Album, AlbumSummary, Artist, ArtistSummary, Song, SongSummary } from '@/types/music';
+import type { Album, AlbumSummary, Artist, ArtistSummary, MediaType, Song, SongSummary } from '@/types/music';
 import { artistPicture, toArtistPictureUrl } from './catalog/artistPicture';
 import { toCoverUrl } from './catalog/coverUrl';
 import { MusicBrainzBusyError } from './catalog/musicbrainz';
 import { syncAlbumSongs, syncArtistAlbums } from './catalog/store';
-
+import { COUNTED, getTopReviews } from './reviews';
+import { getSessionUser } from './session';
 
 /** Los carruseles tienen 4 letras (Я V W D) */
 const TOP = 4;
@@ -19,10 +20,10 @@ const TOP = 4;
 // Drizzle escribiría solo "id" y Postgres entendería el de la tabla de dentro
 const average = (column: string, owner: string) => sql<number | null>`(
     select round(avg(r.score), 1)::float from review r
-    where r.${sql.raw(column)} = ${sql.raw(owner)}.id and r.status = 'publicada'
+    where r.${sql.raw(column)} = ${sql.raw(owner)}.id and ${sql.raw(COUNTED)}
 )`;
 const reviewCount = (column: string, owner: string) => sql<number>`(
-    select count(*)::int from review r where r.${sql.raw(column)} = ${sql.raw(owner)}.id and r.status = 'publicada'
+    select count(*)::int from review r where r.${sql.raw(column)} = ${sql.raw(owner)}.id and ${sql.raw(COUNTED)}
 )`;
 const countIn = (table: string, column: string, owner: string) => sql<number>`(
     select count(*)::int from ${sql.raw(table)} x where x.${sql.raw(column)} = ${sql.raw(owner)}.id
@@ -36,6 +37,12 @@ const toArtistSummary = (row: { id: string; name: string; pictureUrl: string | n
     name: row.name,
     pictureUrl: toArtistPictureUrl(row.pictureUrl),
 });
+
+/** Las RVWs destacadas que puede ver quien mira la ficha */
+async function getTopRvws(type: MediaType, id: string) {
+    const viewer = await getSessionUser();
+    return getTopReviews(type, id, viewer?.id ?? null, TOP);
+}
 
 /** Si MusicBrainz no contesta, se enseña lo que haya y se volverá a intentar en la próxima visita */
 async function trySync(sync: () => Promise<unknown>): Promise<boolean> {
@@ -97,12 +104,13 @@ export const getArtistDetails = cache(async (id: string): Promise<Artist | null>
     if (!row.albumsSyncedAt) await trySync(() => syncArtistAlbums([row]));
 
     const summary = toArtistSummary(row);
-    const [albums, singles, songs, [picture]] = await Promise.all([
+    const [albums, singles, songs, [picture], topRvws] = await Promise.all([
         getTopAlbums(summary, ['album', 'ep']),
         getTopAlbums(summary, ['single']),
         getTopSongs(summary),
         // Aparte y no arriba: sin foto se enseña una portada, y sus discos pueden acabar de llegar
         db.select({ url: artistPicture }).from(artist).where(eq(artist.id, id)),
+        getTopRvws('artista', id),
     ]);
     return {
         id: row.id,
@@ -114,7 +122,7 @@ export const getArtistDetails = cache(async (id: string): Promise<Artist | null>
         albums,
         singles,
         songs,
-        topRvws: [],
+        topRvws,
     };
 });
 
@@ -178,7 +186,7 @@ export const getAlbumDetails = cache(async (id: string): Promise<Album | null> =
         artist: toArtistSummary(row.artist),
         songs: songs.map((s) => ({ id: s.id, name: s.name, coverUrl, score: s.score, durationMs: s.durationMs, artist: toArtistSummary(s.artist) })),
         songsUnavailable: !hasSongs,
-        topRvws: [],
+        topRvws: await getTopRvws('album', id),
     };
 });
 
@@ -212,6 +220,6 @@ export const getSongDetails = cache(async (id: string): Promise<Song | null> => 
         stats: { minutes: Math.round((row.durationMs ?? 0) / 6_000) / 10, favs: row.favs, rvws: row.rvws },
         artist: summary,
         album: row.album && { ...row.album, coverUrl, score: row.albumScore, artist: summary },
-        topRvws: [],
+        topRvws: await getTopRvws('cancion', id),
     };
 });

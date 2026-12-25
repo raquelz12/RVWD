@@ -12,7 +12,7 @@ import '@/styles/forms.css';
 import '@/styles/top-songs.css';
 import './profile.css';
 import MediaCard from '../../../components/MediaCard/MediaCard';
-import ReviewBigCard from '../../../components/ReviewBigCard/ReviewBigCard';
+import OwnReviewCard from '../../../components/OwnReviewCard/OwnReviewCard';
 import SearchBar from '../../../components/SearchBar/SearchBar';
 import Input from '../../../components/Input/Input';
 import TextArea from '../../../components/TextArea/TextArea';
@@ -22,6 +22,7 @@ import Rvw from '../../../components/Rvw/Rvw';
 import MusicResults from '../../../components/MusicResults/MusicResults';
 import { useMusicSearch } from '@/lib/useMusicSearch';
 import type { MusicPick } from '@/types/music';
+import type { ReviewCardData } from '../lib/reviewCard';
 
 interface ProfileData {
     name: string;
@@ -45,14 +46,8 @@ function LogoutButton() {
     );
 }
 
-// TODO: los contadores y las RVWs vendrán del backend (paso 5)
-const STATS = { followers: 569, following: 124, rvws: 38 };
-
-const MY_REVIEWS = [
-    { id: '123', mediaHref: '/album/123' },
-    { id: '124', mediaHref: '/album/123' },
-];
-
+// TODO: seguidores y seguidos vendrán del backend (paso 5, segunda parte)
+const STATS = { followers: 569, following: 124 };
 
 /* Lo que duran las animaciones de quitar canción y cerrar buscador (top-songs.css) */
 const SLOT_ANIMATION_MS = 400;
@@ -64,7 +59,14 @@ const revokeIfBlob = (url: string) => {
 };
 
 /** Tu perfil. El de otra persona es /user/[username] */
-export default function ProfileView({ user, canChangePhoto }: { user: ProfileData; canChangePhoto: boolean }) {
+export default function ProfileView({ user, canChangePhoto, reviews, reviewCount }: {
+    user: ProfileData;
+    canChangePhoto: boolean;
+    /** Las últimas */
+    reviews: ReviewCardData[];
+    /** Cuántas tiene en total */
+    reviewCount: number;
+}) {
     const ownProfile = true;
 
     const [isEditing, setIsEditing] = useState(false);
@@ -437,6 +439,7 @@ export default function ProfileView({ user, canChangePhoto }: { user: ProfileDat
                         <ProfileStats
                             className="profile-info-stats"
                             {...STATS}
+                            rvws={reviewCount}
                             followersHref={isEditing ? undefined : '/profile/followers'}
                             followingHref={isEditing ? undefined : '/profile/following'}
                         />
@@ -474,31 +477,18 @@ export default function ProfileView({ user, canChangePhoto }: { user: ProfileDat
                 {/*----------------------- Reseñas ---------------------------- */}
                 <section className="profile-reviews" aria-labelledby="profile-reviews-title">
                     <h2 className="section-title profile-subtitle" id="profile-reviews-title">Tus <Rvw>RVWS</Rvw></h2>
-                    <ul className="profile-reviews-list">
-                        {MY_REVIEWS.map((review) => (
-                            <li key={review.id}>
-                                <ReviewBigCard
-                                    href={`/reviews/${review.id}`}
-                                    mediaHref={review.mediaHref}
-                                    reviewId={review.id}
-                                    ownReview
-                                    type="Álbum"
-                                    title="No pasa nada hombre"
-                                    artist="Clarent"
-                                    imageUrl="/placeholderCards.png"
-                                    score={8.5}
-                                    titleReview="Mi opinión sobre este álbum"
-                                    reviewText="Este álbum es increíble. Toda la música es genial y los arreglos son perfectos."
-                                    reviewDate="2023-01-01"
-                                    commentsCount={10}
-                                    favoritesCount={5}
-                                    pageScore={7.8}
-                                    profile={true}
-                                />
-                            </li>
-                        ))}
-                    </ul>
-                    <Link href="/profile/reviews" className="profile-view-all">Ver todas</Link>
+                    {reviews.length > 0 ? (
+                        <ul className="profile-reviews-list">
+                            {reviews.map((review) => (
+                                <li key={review.id}><OwnReviewCard review={review} /></li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p className="profile-reviews-empty">Aún no has escrito ninguna <Rvw>RVW</Rvw>.</p>
+                    )}
+                    {reviewCount > reviews.length && (
+                        <Link href="/profile/reviews" className="profile-view-all">Ver todas</Link>
+                    )}
                 </section>
             </div>
         </div>

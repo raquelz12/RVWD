@@ -332,6 +332,14 @@ a.sheet-comment-author:hover {
         font-size: 1.6rem;
         line-height: 1.6;
         text-align: justify;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+
+    .mobile-review-date {
+        margin: 1.5rem 0 0;
+        font-size: 1.4rem;
+        color: var(--text-secondary);
     }
 
     /* Botón que abre el cajón de comentarios */

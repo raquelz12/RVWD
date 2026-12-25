@@ -100,6 +100,7 @@ const song4 = makeSong('1004', 'Escrito en piedra', 3, 100, 90, 8.6, '2022-03-18
 const review1: Review = {
   id: '5001',
   author: user1Summary,
+  isOwn: false,
   target: {
     type: 'album',
     id: album1.id,
@@ -111,7 +112,7 @@ const review1: Review = {
   score: 10,
   title: 'Obra maestra vanguardista',
   text: 'La producción de este álbum rompe todos los esquemas...',
-  status: 'publicada',
+  day: '2022-03-20',
   createdAt: '2022-03-20T14:30:00Z',
   editedAt: null,
   stats: { comments: 0, favs: 0 },

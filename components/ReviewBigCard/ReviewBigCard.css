@@ -66,10 +66,11 @@
     z-index: 1;
     color: inherit;
     text-decoration: none;
+    transition: color 0.3s ease;
 }
 
 .review-big-card-user-link:hover {
-    text-decoration: underline;
+    color: var(--shadow-light-red);
 }
 
 .review-big-card-user-link:focus-visible {
@@ -142,6 +143,16 @@
     flex-shrink: 0;
 }
 
+.review-big-card-image a {
+    position: relative;
+    z-index: 1;
+    transition: transform 0.3s ease;
+}
+
+.review-big-card-image a:hover {
+    transform: scale(1.02);
+}
+
 .review-big-card-image img {
     display: block;
     width: 23rem;
@@ -196,6 +207,7 @@
 /* Parte de abajo - Review */
 
 .review-big-card-review {
+    overflow-wrap: anywhere;
     font-family: inherit;
     margin-top: 1rem;
     font-size: 1.4rem;
@@ -211,6 +223,10 @@
     display: block;
     overflow: visible;
     -webkit-line-clamp: unset;
+}
+
+.review-big-card-review.is-full .text {
+    white-space: pre-line;
 }
 
 .review-big-card-review .title {

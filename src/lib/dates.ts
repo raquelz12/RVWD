@@ -6,3 +6,6 @@ export const formatDay = (date: Date) =>
         year: 'numeric',
         timeZone: 'Europe/Madrid',
     }).format(date);
+
+/** Date → "2026-12-24", el día que era en España */
+export const toDay = (date: Date) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(date);
