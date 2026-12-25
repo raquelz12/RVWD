@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { canStoreAvatars } from '@/lib/avatars';
 import { requireUser } from '@/lib/session';
 import ProfileView from './ProfileView';
 
@@ -13,5 +14,10 @@ export default function ProfilePage() {
 
 async function Profile() {
     const { username, fullName, bio, image } = await requireUser('/profile');
-    return <ProfileView user={{ username: `@${username}`, name: fullName, bio, avatarUrl: image ?? '/placeholder.png' }} />;
+    return (
+        <ProfileView
+            user={{ username: `@${username}`, name: fullName, bio, avatarUrl: image ?? '/placeholder.png' }}
+            canChangePhoto={canStoreAvatars()}
+        />
+    );
 }

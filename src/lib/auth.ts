@@ -2,6 +2,7 @@
 // Lee BETTER_AUTH_SECRET y BETTER_AUTH_URL de las variables de entorno.
 import 'server-only';
 import { betterAuth } from 'better-auth';
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { nextCookies } from 'better-auth/next-js';
 import { admin, username } from 'better-auth/plugins';
@@ -17,6 +18,7 @@ import {
 } from '@/app/lib/accountRules';
 import { PASSWORD_MIN_LENGTH } from '@/app/lib/passwordReset';
 import { CONTACT_EMAIL } from '@/app/lib/siteSettings';
+import { formatDay } from './dates';
 import { sendEmail } from './email';
 import { generateUsername } from './username';
 
@@ -27,13 +29,7 @@ const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
 function bannedMessage(banExpires: unknown): string {
     const help = `Si crees que es un error, escríbenos a ${CONTACT_EMAIL}.`;
     if (!banExpires) return `Tu cuenta está baneada. ${help}`;
-    const until = new Intl.DateTimeFormat('es-ES', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        timeZone: 'Europe/Madrid',
-    }).format(new Date(banExpires as string | Date));
-    return `Tu cuenta está suspendida hasta el ${until}. ${help}`;
+    return `Tu cuenta está suspendida hasta el ${formatDay(new Date(banExpires as string | Date))}. ${help}`;
 }
 
 export const auth = betterAuth({
@@ -117,8 +113,27 @@ export const auth = betterAuth({
             showFullName: { type: 'boolean', required: false, defaultValue: true, input: false },
             notificationPrefs: { type: 'json', required: false, input: false },
             lastLoginAt: { type: 'date', required: false, input: false },
+            onboardedAt: { type: 'date', required: false, input: false },
             deactivatedAt: { type: 'date', required: false, input: false },
         },
+    },
+
+    // Nombre, usuario y foto se cambian con src/app/settings/actions.ts, que valida los datos y la espera de 30 días.
+    // Esta ruta de Better Auth se lo saltaría
+    disabledPaths: ['/update-user'],
+
+    hooks: {
+        after: createAuthMiddleware(async (ctx) => {
+            // Al pedir un cambio de email se avisa al de siempre, por si no ha sido su dueño
+            if (ctx.path !== '/change-email' || ctx.context.returned instanceof APIError) return;
+            const session = await getSessionFromCtx(ctx);
+            if (!session) return;
+            await sendEmail({
+                to: session.user.email,
+                subject: 'Han pedido cambiar el email de tu cuenta de RVWD',
+                text: `Si has sido tú, abre el enlace que hemos enviado al email nuevo. Hasta entonces sigue valiendo este. Si no has sido tú, cambia tu contraseña cuanto antes y escríbenos a ${CONTACT_EMAIL}.`,
+            });
+        }),
     },
 
     databaseHooks: {

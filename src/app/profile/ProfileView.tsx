@@ -1,8 +1,13 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useTransition } from 'react';
 import Link from 'next/link';
+import { refreshCurrentUser } from '@/lib/auth-client';
+import { resizeAvatar } from '@/lib/resizeAvatar';
+import { tryAction } from '@/lib/tryAction';
 import { useLogout } from '@/lib/useLogout';
+import { BIO_MAX_LENGTH, NAME_MAX_LENGTH } from '../lib/accountRules';
+import { saveProfile } from '../settings/actions';
 import '@/styles/forms.css';
 import '@/styles/top-songs.css';
 import './profile.css';
@@ -64,8 +69,7 @@ const MY_REVIEWS = [
     { id: '124', mediaHref: '/album/123' },
 ];
 
-const MAX_NAME_LENGTH = 50;
-const MAX_BIO_LENGTH = 300;
+
 /* Lo que duran las animaciones de quitar canción y cerrar buscador (top-songs.css) */
 const SLOT_ANIMATION_MS = 400;
 
@@ -76,11 +80,16 @@ const revokeIfBlob = (url: string) => {
 };
 
 /** Tu perfil. El de otra persona es /user/[username] */
-export default function ProfileView({ user }: { user: Omit<ProfileData, 'topSongs'> }) {
+export default function ProfileView({ user, canChangePhoto }: { user: Omit<ProfileData, 'topSongs'>; canChangePhoto: boolean }) {
     const ownProfile = true;
 
     const [isEditing, setIsEditing] = useState(false);
-    const [profileData, setProfileData] = useState<ProfileData>({ ...user, topSongs: TOP_SONGS });
+    // Mientras se edita, lo escrito; si no, lo guardado (`user`), que se actualiza solo al guardar
+    const [draftData, setProfileData] = useState<ProfileData>({ ...user, topSongs: TOP_SONGS });
+    const profileData: ProfileData = isEditing ? draftData : { ...draftData, ...user };
+    const [newPhoto, setNewPhoto] = useState<File | null>(null);
+    const [saveError, setSaveError] = useState('');
+    const [isSaving, startSaving] = useTransition();
     // Lo que había al entrar en edición, para recuperarlo al cancelar
     const [backupData, setBackupData] = useState<ProfileData>(profileData);
 
@@ -131,7 +140,10 @@ export default function ProfileView({ user }: { user: Omit<ProfileData, 'topSong
     };
 
     const startEditing = () => {
+        setProfileData(profileData);
         setBackupData(profileData);
+        setNewPhoto(null);
+        setSaveError('');
         setIsEditing(true);
     };
 
@@ -150,35 +162,51 @@ export default function ProfileView({ user }: { user: Omit<ProfileData, 'topSong
         setIsEditing(false);
     }, [profileData.avatarUrl, backupData]);
 
-    const canSave = profileData.name.trim() !== '';
+    const canSave = profileData.name.trim() !== '' && !isSaving;
 
     const handleSave = () => {
         if (!canSave) return;
         // Las canciones que se estaban quitando se quitan ya, sin esperar a la animación
         const pendingRemovals = removingSlots;
         resetSlots();
-        if (backupData.avatarUrl !== profileData.avatarUrl) revokeIfBlob(backupData.avatarUrl);
         setProfileData((prev) => ({
             ...prev,
-            name: prev.name.trim(),
             topSongs: prev.topSongs.map((s, i) => (pendingRemovals.includes(i) ? null : s)),
         }));
-        setIsEditing(false);
-        // TODO: enviar al backend (incluida la foto nueva, si la hay)
+        setSaveError('');
+
+        // TODO: guardar también las canciones (paso 4)
+        const data = new FormData();
+        data.set('name', profileData.name);
+        data.set('bio', profileData.bio);
+        if (newPhoto) data.set('photo', newPhoto);
+        startSaving(async () => {
+            const { error } = await tryAction(saveProfile(data));
+            // Con error se sigue editando, para no perder lo escrito
+            startSaving(() => {
+                if (error) {
+                    setSaveError(error);
+                    return;
+                }
+                revokeIfBlob(profileData.avatarUrl);
+                setIsEditing(false);
+                refreshCurrentUser();
+            });
+        });
     };
 
     // Escape cancela la edición (si hay un buscador abierto, Escape solo cierra el buscador)
     useEffect(() => {
         if (!isEditing) return;
         const onKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape' || activeSearchSlot !== null) return;
+            if (e.key !== 'Escape' || activeSearchSlot !== null || isSaving) return;
             // Con un menú ⋮ abierto, Escape solo cierra el menú (lo hace MoreMenu)
             if (document.querySelector('.more-menu.is-open')) return;
             handleCancel();
         };
         document.addEventListener('keydown', onKey);
         return () => document.removeEventListener('keydown', onKey);
-    }, [isEditing, activeSearchSlot, handleCancel]);
+    }, [isEditing, activeSearchSlot, isSaving, handleCancel]);
 
     // Un clic fuera del buscador cierra su desplegable
     const hasOpenSearch = songSearchQuery.trim() !== '';
@@ -198,14 +226,23 @@ export default function ProfileView({ user }: { user: Omit<ProfileData, 'topSong
             setProfileData((prev) => ({ ...prev, [field]: value }));
         };
 
-    // La foto elegida se ve al momento; subirla queda para el backend
-    const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // La foto elegida se ve al momento, pero no se sube hasta guardar
+    const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         // Se vacía para que volver a elegir la misma foto también avise
         e.target.value = '';
         if (!file) return;
+        let photo: File;
+        try {
+            photo = await resizeAvatar(file);
+        } catch {
+            setSaveError('No se ha podido abrir esa imagen. Prueba con otra (JPG, PNG o WebP).');
+            return;
+        }
         if (profileData.avatarUrl !== backupData.avatarUrl) revokeIfBlob(profileData.avatarUrl);
-        const url = URL.createObjectURL(file);
+        const url = URL.createObjectURL(photo);
+        setSaveError('');
+        setNewPhoto(photo);
         setProfileData((prev) => ({ ...prev, avatarUrl: url }));
     };
 
@@ -367,7 +404,7 @@ export default function ProfileView({ user }: { user: Omit<ProfileData, 'topSong
                 <section className={`profile-info ${isEditing ? 'is-editing-mode' : ''}`} aria-label="Datos del perfil">
                     <div className="profile-info-pic">
                         <img src={profileData.avatarUrl} alt={`Foto de perfil de ${profileData.name}`} />
-                        {isEditing && (
+                        {isEditing && canChangePhoto && (
                             <label className="profile-pic-overlay profile-edit-anim">
                                 <input type="file" accept="image/*" className="sr-only" onChange={handleAvatarChange} />
                                 <img src="/camera-solid-full.svg" alt="" />
@@ -384,7 +421,7 @@ export default function ProfileView({ user }: { user: Omit<ProfileData, 'topSong
                                         aria-label="Nombre"
                                         value={profileData.name}
                                         onChange={handleTextChange('name')}
-                                        maxLength={MAX_NAME_LENGTH}
+                                        maxLength={NAME_MAX_LENGTH}
                                         required
                                     />
                                     {/* El nombre de usuario se cambia desde Ajustes > Cuenta */}
@@ -401,12 +438,13 @@ export default function ProfileView({ user }: { user: Omit<ProfileData, 'topSong
                             <div className="profile-info-buttons">
                                 {isEditing ? (
                                     <div className="profile-edit-anim profile-edit-actions">
-                                        <button type="button" className="profile-btn" onClick={handleSave} disabled={!canSave} aria-label="Guardar cambios">
+                                        <button type="button" className="profile-btn" onClick={handleSave} disabled={!canSave} aria-label={isSaving ? 'Guardando…' : 'Guardar cambios'}>
                                             <img src="/floppy-disk-regular-full.svg" alt="" />
                                         </button>
-                                        <button type="button" className="profile-btn is-secondary" onClick={handleCancel} aria-label="Cancelar">
+                                        <button type="button" className="profile-btn is-secondary" onClick={handleCancel} disabled={isSaving} aria-label="Cancelar">
                                             <span aria-hidden="true">✕</span>
                                         </button>
+                                        {saveError && <p className="form-error profile-logout-error" role="alert">{saveError}</p>}
                                     </div>
                                 ) : (
                                     <div className="profile-view-anim profile-edit-actions">
@@ -438,7 +476,7 @@ export default function ProfileView({ user }: { user: Omit<ProfileData, 'topSong
                                         value={profileData.bio}
                                         onChange={handleTextChange('bio')}
                                         rows={5}
-                                        maxLength={MAX_BIO_LENGTH}
+                                        maxLength={BIO_MAX_LENGTH}
                                         className="profile-edit-anim"
                                     />
                                 </>

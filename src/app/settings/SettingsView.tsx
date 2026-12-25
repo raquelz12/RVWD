@@ -2,23 +2,29 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
+import type { NotificationPrefs } from '@/db/schema/auth';
+import { refreshCurrentUser } from '@/lib/auth-client';
+import { requestEmailChange } from '@/lib/requestEmailChange';
+import { tryAction, type ActionResult } from '@/lib/tryAction';
 import { useLogout } from '@/lib/useLogout';
 import Toggle from '../../../components/Toggle/Toggle';
 import Select from '../../../components/Select/Select';
 import Input from '../../../components/Input/Input';
 import Button from '../../../components/Button/Button';
 import Modal from '../../../components/Modal/Modal';
+import { USERNAME_COOLDOWN_DAYS, USERNAME_RULES_TEXT, isValidUsername } from '../lib/accountRules';
+import { saveNotification, savePrivacy, saveShowFullName, saveUsername } from './actions';
 import OptionRow from './OptionRow';
 import SettingsShell from './SettingsShell';
 import './settings.css';
 
 
 const PRIVACY_OPTIONS = [
-    { value: 'public', label: 'Pública' },
-    { value: 'private', label: 'Privada' },
+    { value: 'publica', label: 'Pública' },
+    { value: 'privada', label: 'Privada' },
 ];
 
-type NotifKey = 'comments' | 'favs' | 'follows';
+type NotifKey = keyof NotificationPrefs;
 
 const NOTIF_ROWS: { key: NotifKey; label: string }[] = [
     { key: 'comments', label: 'Comentarios en tus RVWs' },
@@ -28,21 +34,28 @@ const NOTIF_ROWS: { key: NotifKey; label: string }[] = [
 
 type ModalId = 'username' | 'email' | 'delete';
 
-// TODO: guardar los cambios de verdad (paso 3.5)
-export default function SettingsView({ user }: { user: { username: string; email: string } }) {
+interface SettingsUser {
+    username: string;
+    email: string;
+    privacy: string;
+    showFullName: boolean;
+    notificationPrefs: NotificationPrefs;
+    /** Desde qué día se puede volver a cambiar el usuario, o null si ya se puede */
+    usernameLockedUntil: string | null;
+}
+
+export default function SettingsView({ user }: { user: SettingsUser }) {
     const router = useRouter();
+    const { username, email, usernameLockedUntil } = user;
 
-    const [username, setUsername] = useState(user.username);
-    const [usernameChanged, setUsernameChanged] = useState(false);
-    const [email, setEmail] = useState(user.email);
-    const [privacy, setPrivacy] = useState('public');
-    const [showFullName, setShowFullName] = useState(true);
-    const [channels, setChannels] = useState<Record<NotifKey, { bell: boolean; email: boolean }>>({
-        comments: { bell: true, email: false },
-        favs: { bell: true, email: false },
-        follows: { bell: true, email: true },
-    });
+    // Se ven al momento y, si no se pueden guardar, vuelven a lo de antes
+    const [privacy, setPrivacy] = useState(user.privacy);
+    const [showFullName, setShowFullName] = useState(user.showFullName);
+    const [channels, setChannels] = useState(user.notificationPrefs);
+    /** Email nuevo que falta por confirmar */
+    const [pendingEmail, setPendingEmail] = useState('');
 
+    const [pending, setPending] = useState(false);
     const [modal, setModal] = useState<ModalId | null>(null);
     const [draft, setDraft] = useState('');
     const [error, setError] = useState('');
@@ -61,30 +74,49 @@ export default function SettingsView({ user }: { user: { username: string; email
     };
     const closeModal = () => setModal(null);
 
-    const saveUsername = () => {
-        const value = draft.trim().replace(/^@/, '');
-        if (!/^[a-z0-9._]{3,30}$/i.test(value)) {
-            return setError('Entre 3 y 30 caracteres: letras, números, punto o guion bajo.');
-        }
-        if (value !== username) {
-            setUsername(value);
-            setUsernameChanged(true);
-            setToast('Nombre de usuario guardado');
+    /** Guarda lo del modal abierto: con error se queda abierto y lo enseña */
+    const submitModal = async (save: () => Promise<ActionResult>, onSaved: () => void) => {
+        if (pending) return;
+        setPending(true);
+        const result = await save();
+        setPending(false);
+        if (result.error) {
+            setError(result.error);
+            return;
         }
         closeModal();
+        onSaved();
     };
 
-    const saveEmail = () => {
-        const value = draft.trim();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return setError('Escribe un email válido.');
-        setEmail(value);
-        closeModal();
-        setToast('Te hemos enviado un correo para confirmar el nuevo email');
+    const submitUsername = () => {
+        const value = draft.trim().replace(/^@/, '').toLowerCase();
+        if (value === username) return closeModal();
+        if (!isValidUsername(value)) return setError(USERNAME_RULES_TEXT);
+        submitModal(() => tryAction(saveUsername(value)), () => {
+            refreshCurrentUser();
+            setToast('Nombre de usuario guardado');
+        });
+    };
+
+    const submitEmail = () => {
+        const value = draft.trim().toLowerCase();
+        submitModal(() => requestEmailChange(value, email), () => {
+            setPendingEmail(value);
+            setToast('Te hemos enviado un enlace al email nuevo');
+        });
+    };
+
+    /** Guarda una preferencia que ya se ve cambiada; si falla, `undo` la deja como estaba */
+    const savePreference = async (save: Promise<ActionResult>, message: string, undo: () => void) => {
+        const { error: failed } = await tryAction(save);
+        if (failed) undo();
+        setToast(failed ? 'No se ha podido guardar' : message);
     };
 
     const setChannel = (key: NotifKey, channel: 'bell' | 'email', on: boolean) => {
-        setChannels((prev) => ({ ...prev, [key]: { ...prev[key], [channel]: on } }));
-        setToast('Guardado');
+        const show = (value: boolean) => setChannels((prev) => ({ ...prev, [key]: { ...prev[key], [channel]: value } }));
+        show(on);
+        savePreference(saveNotification(key, channel, on), 'Guardado', () => show(!on));
     };
 
     const { logout, label: logoutLabel } = useLogout();
@@ -106,24 +138,29 @@ export default function SettingsView({ user }: { user: { username: string; email
                         label="Nombre de usuario"
                         value={`@${username}`}
                         description={
-                            usernameChanged
-                                ? 'Lo has cambiado hoy. Podrás volver a cambiarlo dentro de 30 días.'
-                                : 'Puedes cambiar tu nombre de usuario cada 30 días.'
+                            usernameLockedUntil
+                                ? `Podrás volver a cambiarlo el ${usernameLockedUntil}.`
+                                : `Puedes cambiar tu nombre de usuario cada ${USERNAME_COOLDOWN_DAYS} días.`
                         }
-                        disabled={usernameChanged}
+                        disabled={!!usernameLockedUntil}
                         onClick={() => openModal('username', username)}
                     />
                     <OptionRow
                         label="Email"
                         value={email}
-                        description="Lo usamos para avisos y para recuperar tu cuenta."
+                        description={
+                            pendingEmail && pendingEmail !== email
+                                ? `Abre el enlace que hemos enviado a ${pendingEmail}. Hasta entonces sigue valiendo el de ahora.`
+                                : 'Lo usamos para avisos y para recuperar tu cuenta.'
+                        }
                         onClick={() => openModal('email', email)}
                     />
                     <OptionRow
                         label="Descargar mis datos"
-                        description="Recibe una copia de tu perfil, reseñas y actividad."
+                        description="Un archivo con los datos de tu cuenta, tu perfil y tus preferencias."
                         actionLabel="Descargar"
-                        onClick={() => setToast('Te enviaremos tus datos por email cuando estén listos')}
+                        // No es una página: el navegador lo descarga y se queda aquí
+                        onClick={() => window.location.assign('/api/account/export')}
                     />
                 </>
             ),
@@ -145,8 +182,13 @@ export default function SettingsView({ user }: { user: { username: string; email
                                 options={PRIVACY_OPTIONS}
                                 value={privacy}
                                 onChange={(v) => {
+                                    if (v === privacy) return;
                                     setPrivacy(v);
-                                    setToast(v === 'private' ? 'Tu cuenta ahora es privada' : 'Tu cuenta ahora es pública');
+                                    savePreference(
+                                        savePrivacy(v),
+                                        v === 'privada' ? 'Tu cuenta ahora es privada' : 'Tu cuenta ahora es pública',
+                                        () => setPrivacy(privacy),
+                                    );
                                 }}
                             />
                         }
@@ -159,7 +201,7 @@ export default function SettingsView({ user }: { user: { username: string; email
                                 checked={showFullName}
                                 onChange={(on) => {
                                     setShowFullName(on);
-                                    setToast('Guardado');
+                                    savePreference(saveShowFullName(on), 'Guardado', () => setShowFullName(!on));
                                 }}
                                 label="Mostrar nombre completo"
                             />
@@ -267,10 +309,11 @@ export default function SettingsView({ user }: { user: { username: string; email
             <SettingsModal
                 isOpen={modal === 'username'}
                 title="Cambiar nombre de usuario"
-                text="Después tendrás que esperar 30 días para volver a cambiarlo."
+                text={`Después tendrás que esperar ${USERNAME_COOLDOWN_DAYS} días para volver a cambiarlo.`}
                 error={error}
+                pending={pending}
                 onClose={closeModal}
-                onConfirm={saveUsername}
+                onConfirm={submitUsername}
             >
                 <div className="settings-modal-field">
                     <label className="settings-modal-label" htmlFor="settings-username">Nombre de usuario</label>
@@ -291,10 +334,11 @@ export default function SettingsView({ user }: { user: { username: string; email
             <SettingsModal
                 isOpen={modal === 'email'}
                 title="Cambiar email"
-                text="Te enviaremos un correo al nuevo email para confirmarlo."
+                text="Te enviaremos un enlace al email nuevo. Hasta que lo abras sigue valiendo el de ahora."
                 error={error}
+                pending={pending}
                 onClose={closeModal}
-                onConfirm={saveEmail}
+                onConfirm={submitEmail}
             >
                 <div className="settings-modal-field">
                     <label className="settings-modal-label" htmlFor="settings-email">Nuevo email</label>
@@ -336,6 +380,7 @@ function SettingsModal({
     confirmLabel = 'Guardar',
     danger,
     error,
+    pending = false,
     onClose,
     onConfirm,
 }: {
@@ -346,6 +391,8 @@ function SettingsModal({
     confirmLabel?: string;
     danger?: boolean;
     error?: string;
+    /** Guardando: el botón se bloquea */
+    pending?: boolean;
     onClose: () => void;
     onConfirm: () => void;
 }) {
@@ -373,8 +420,8 @@ function SettingsModal({
                     <Button type="button" variant="text" onClick={onClose}>
                         Cancelar
                     </Button>
-                    <Button type="submit" variant={danger ? 'danger' : 'primary'}>
-                        {confirmLabel}
+                    <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={pending}>
+                        {pending ? 'Guardando…' : confirmLabel}
                     </Button>
                 </div>
             </form>

@@ -29,7 +29,7 @@ interface FeedProps {
 
 export default function FeedPage(props: FeedProps) {
     return (
-        <RequireSession path="/feed">
+        <RequireSession path="/feed" onboarding="done">
             <Feed {...props} />
         </RequireSession>
     );

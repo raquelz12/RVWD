@@ -9,6 +9,9 @@ export type VerifyStatus = 'confirmed' | 'email-changed' | 'expired' | 'invalid'
 /** A dónde manda Better Auth después de comprobar el enlace de una cuenta nueva */
 export const VERIFY_CALLBACK_URL = '/verify-email?status=confirmed';
 
+/** Lo mismo para el email nuevo de Ajustes */
+export const EMAIL_CHANGED_CALLBACK_URL = '/verify-email?status=email-changed';
+
 type Param = string | string[] | undefined;
 
 /**

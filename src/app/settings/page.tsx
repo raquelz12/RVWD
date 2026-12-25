@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { getPreferences } from '@/lib/account';
 import { requireUser } from '@/lib/session';
 import SettingsView from './SettingsView';
 
@@ -12,6 +13,6 @@ export default function SettingsPage() {
 }
 
 async function Settings() {
-    const { username, email } = await requireUser('/settings');
-    return <SettingsView user={{ username, email }} />;
+    const { id, username, email } = await requireUser('/settings');
+    return <SettingsView user={{ username, email, ...(await getPreferences(id)) }} />;
 }

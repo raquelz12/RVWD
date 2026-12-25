@@ -10,6 +10,9 @@ export const authClient = createAuthClient({
     plugins: [usernameClient(), adminClient(), inferAdditionalFields<typeof auth>()],
 });
 
+/** Tras cambiar el nombre o el usuario: que useCurrentUser lo vuelva a pedir */
+export const refreshCurrentUser = () => authClient.$store.notify('$sessionSignal');
+
 /** Sin conexión el cliente lanza una excepción en vez de devolver `error`: así se trata como un error más */
 export async function tryAuth<T extends { error: unknown }>(call: Promise<T>): Promise<T | { data: null; error: AuthError }> {
     try {

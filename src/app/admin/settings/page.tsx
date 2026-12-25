@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import { getPasswordChangedOn } from '@/lib/account';
 import { requireAdmin } from '@/lib/session';
 import AdminSettingsView from './AdminSettingsView';
 
@@ -12,6 +13,6 @@ export default function AdminSettingsPage() {
 }
 
 async function AdminSettings() {
-    const { fullName, email } = await requireAdmin();
-    return <AdminSettingsView user={{ name: fullName, email }} />;
+    const { id, fullName, email } = await requireAdmin();
+    return <AdminSettingsView user={{ name: fullName, email, passwordChangedOn: await getPasswordChangedOn(id) }} />;
 }

@@ -90,6 +90,8 @@
 
 .profile-info-bio-text {
   text-align: justify;
+  /* Respeta los saltos de línea escritos */
+  white-space: pre-line;
 }
 
 .profile-edit-inputs {

@@ -1,7 +1,14 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { authClient, refreshCurrentUser, tryAuth } from '@/lib/auth-client';
+import { requestEmailChange } from '@/lib/requestEmailChange';
+import { tryAction, type ActionResult } from '@/lib/tryAction';
 import { useLogout } from '@/lib/useLogout';
+import { NAME_MAX_LENGTH } from '@/app/lib/accountRules';
+import { authErrorMessage } from '@/app/lib/authErrors';
+import { newPasswordError, PASSWORD_MIN_LENGTH } from '@/app/lib/passwordReset';
 import Button from '../../../../components/Button/Button';
 import Toggle from '../../../../components/Toggle/Toggle';
 import Select from '../../../../components/Select/Select';
@@ -11,6 +18,7 @@ import { REPLY_SIGNATURE, REPLY_TEMPLATES, TYPE_LABEL, type InboxType } from '..
 import { MAX_SANCTIONS } from '@/app/lib/adminModeration';
 import { formatDate, MOCK_TODAY } from '@/app/lib/adminFilters';
 import { DEFAULT_MAINTENANCE } from '@/app/lib/siteSettings';
+import { saveName } from '../../settings/actions';
 import OptionRow from '../../settings/OptionRow';
 import SettingsShell from '../../settings/SettingsShell';
 import AdminDialog from '../AdminDialog';
@@ -38,6 +46,8 @@ type Notify = (message: string) => void;
 interface AdminUser {
     name: string;
     email: string;
+    /** Día del último cambio de contraseña, o null si no tiene */
+    passwordChangedOn: string | null;
 }
 
 export default function AdminSettingsView({ user }: { user: AdminUser }) {
@@ -186,18 +196,20 @@ const PASSWORD_FIELDS = [
     { field: 'repeat', label: 'Repite la nueva contraseña', autoComplete: 'new-password' },
 ] as const;
 
-// TODO: guardar los cambios de verdad, y la fecha de la contraseña y las sesiones reales (paso 3.5)
+// TODO: las sesiones reales y la verificación en dos pasos
 function AccountSection({ user, notify }: { user: AdminUser; notify: Notify }) {
-    const [name, setName] = useState(user.name);
-    const [email, setEmail] = useState(user.email);
-    const [passwordChanged, setPasswordChanged] = useState('Hace 3 meses');
-
+    const router = useRouter();
+    const { name, email, passwordChangedOn } = user;
+    /** Email nuevo que falta por confirmar */
+    const [pendingEmail, setPendingEmail] = useState('');
     const [sessions, setSessions] = useState<Session[]>(MOCK_SESSIONS);
 
     const [modal, setModal] = useState<AccountModal>(null);
     const [draft, setDraft] = useState('');
     const [passwords, setPasswords] = useState({ current: '', next: '', repeat: '' });
     const [error, setError] = useState('');
+    const [passwordField, setPasswordField] = useState<keyof typeof passwords | null>(null);
+    const [pending, setPending] = useState(false);
 
     const open = (m: AccountModal, initial = '') => {
         setModal(m);
@@ -207,36 +219,61 @@ function AccountSection({ user, notify }: { user: AdminUser; notify: Notify }) {
     };
     const close = () => setModal(null);
 
-    const saveName = () => {
-        if (!draft.trim()) return setError('El nombre no puede estar vacío.');
-        setName(draft.trim());
+    /** Guarda lo del modal abierto: con error se queda abierto y lo enseña */
+    const submit = async (save: () => Promise<ActionResult>, onSaved: () => void) => {
+        if (pending) return;
+        setPending(true);
+        const result = await save();
+        setPending(false);
+        if (result.error) {
+            setError(result.error);
+            return;
+        }
         close();
-        notify('Nombre guardado');
+        onSaved();
     };
 
-    const saveEmail = () => {
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.trim())) return setError('Escribe un email válido.');
-        setEmail(draft.trim());
-        close();
-        notify('Te hemos enviado un correo para confirmar el nuevo email');
+    const submitName = () => {
+        const value = draft.trim();
+        if (!value) return setError('El nombre no puede estar vacío.');
+        submit(() => tryAction(saveName(value)), () => {
+            refreshCurrentUser();
+            notify('Nombre guardado');
+        });
     };
 
-    /** El primer campo que falla al cambiar la contraseña y su mensaje, o null si están bien */
-    const passwordProblem = (): { field: keyof typeof passwords; message: string } | null => {
-        if (!passwords.current) return { field: 'current', message: 'Escribe tu contraseña actual.' };
-        if (passwords.next.length < 8) return { field: 'next', message: 'La nueva contraseña debe tener al menos 8 caracteres.' };
-        if (passwords.next !== passwords.repeat) return { field: 'repeat', message: 'Las contraseñas nuevas no coinciden.' };
-        return null;
+    const submitEmail = () => {
+        const value = draft.trim().toLowerCase();
+        submit(() => requestEmailChange(value, email), () => {
+            setPendingEmail(value);
+            notify('Te hemos enviado un enlace al email nuevo');
+        });
     };
 
-    const savePassword = () => {
-        const problem = passwordProblem();
-        if (problem) return setError(problem.message);
-        setPasswordChanged('Hoy');
-        close();
-        notify('Contraseña cambiada');
+    const submitPassword = () => {
+        const fail = (field: keyof typeof passwords, message: string) => {
+            setPasswordField(field);
+            return { error: message };
+        };
+        submit(async () => {
+            if (!passwords.current) return fail('current', 'Escribe tu contraseña actual.');
+            const problem = newPasswordError(passwords.next, passwords.repeat);
+            if (problem) return fail(passwords.next.length < PASSWORD_MIN_LENGTH ? 'next' : 'repeat', problem);
+            const { error: failed } = await tryAuth(authClient.changePassword({
+                currentPassword: passwords.current,
+                newPassword: passwords.next,
+                // Los demás dispositivos tendrán que volver a entrar
+                revokeOtherSessions: true,
+            }));
+            if (!failed) return {};
+            if (failed.code === 'INVALID_PASSWORD') return fail('current', authErrorMessage(failed));
+            setPasswordField(null);
+            return { error: authErrorMessage(failed) };
+        }, () => {
+            router.refresh();
+            notify('Contraseña cambiada');
+        });
     };
-
 
     const closeOtherSessions = () => {
         setSessions((prev) => prev.filter((s) => s.current));
@@ -247,8 +284,22 @@ function AccountSection({ user, notify }: { user: AdminUser; notify: Notify }) {
     return (
         <>
             <OptionRow label="Nombre" value={name} description="Es el que ve el equipo en notas e historiales." onClick={() => open('name', name)} />
-            <OptionRow label="Email" value={email} description="Lo usamos para avisos y para recuperar la cuenta." onClick={() => open('email', email)} />
-            <OptionRow label="Contraseña" value={`Último cambio: ${passwordChanged.toLowerCase()}`} onClick={() => open('password')} />
+            <OptionRow
+                label="Email"
+                value={email}
+                description={
+                    pendingEmail && pendingEmail !== email
+                        ? `Abre el enlace que hemos enviado a ${pendingEmail}. Hasta entonces sigue valiendo el de ahora.`
+                        : 'Lo usamos para avisos y para recuperar la cuenta.'
+                }
+                onClick={() => open('email', email)}
+            />
+            <OptionRow
+                label="Contraseña"
+                value={passwordChangedOn ? `Último cambio: ${passwordChangedOn}` : 'Entras con Google'}
+                disabled={!passwordChangedOn}
+                onClick={() => open('password')}
+            />
             {/* TODO: activar la verificación en dos pasos */}
             <OptionRow
                 label="Verificación en dos pasos"
@@ -284,7 +335,7 @@ function AccountSection({ user, notify }: { user: AdminUser; notify: Notify }) {
                 </ul>
             </div>
 
-            <AdminDialog isOpen={modal === 'name'} title="Cambiar nombre" confirmLabel="Guardar" error={error} onClose={close} onConfirm={saveName}>
+            <AdminDialog isOpen={modal === 'name'} title="Cambiar nombre" confirmLabel="Guardar" error={error} pending={pending} onClose={close} onConfirm={submitName}>
                 <div className="modal-field">
                     <label htmlFor="admin-settings-name" className="admin-dialog-label">Nombre</label>
                     <Input
@@ -292,6 +343,7 @@ function AccountSection({ user, notify }: { user: AdminUser; notify: Notify }) {
                         aria-invalid={error ? true : undefined}
                         type="text"
                         autoComplete="name"
+                        maxLength={NAME_MAX_LENGTH}
                         value={draft}
                         onChange={(e) => { setDraft(e.target.value); setError(''); }}
                     />
@@ -300,11 +352,12 @@ function AccountSection({ user, notify }: { user: AdminUser; notify: Notify }) {
             <AdminDialog
                 isOpen={modal === 'email'}
                 title="Cambiar email"
-                text="Te enviaremos un correo al nuevo email para confirmarlo."
+                text="Te enviaremos un enlace al email nuevo. Hasta que lo abras sigue valiendo el de ahora."
                 confirmLabel="Guardar"
                 error={error}
+                pending={pending}
                 onClose={close}
-                onConfirm={saveEmail}
+                onConfirm={submitEmail}
             >
                 <div className="modal-field">
                     <label htmlFor="admin-settings-email" className="admin-dialog-label">Nuevo email</label>
@@ -318,13 +371,22 @@ function AccountSection({ user, notify }: { user: AdminUser; notify: Notify }) {
                     />
                 </div>
             </AdminDialog>
-            <AdminDialog isOpen={modal === 'password'} title="Cambiar contraseña" confirmLabel="Guardar" error={error} onClose={close} onConfirm={savePassword}>
+            <AdminDialog
+                isOpen={modal === 'password'}
+                title="Cambiar contraseña"
+                text="Se cerrará la sesión en los demás dispositivos."
+                confirmLabel="Guardar"
+                error={error}
+                pending={pending}
+                onClose={close}
+                onConfirm={submitPassword}
+            >
                 {PASSWORD_FIELDS.map(({ field, label, autoComplete }) => (
                     <div className="modal-field" key={field}>
                         <label htmlFor={`admin-settings-password-${field}`} className="admin-dialog-label">{label}</label>
                         <Input
                             id={`admin-settings-password-${field}`}
-                            aria-invalid={error && passwordProblem()?.field === field ? true : undefined}
+                            aria-invalid={error && passwordField === field ? true : undefined}
                             type="password"
                             autoComplete={autoComplete}
                             value={passwords[field]}

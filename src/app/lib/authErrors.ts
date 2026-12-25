@@ -9,6 +9,8 @@ export interface AuthError {
 const MESSAGES: Record<string, string> = {
     USERNAME_IS_ALREADY_TAKEN: 'Ese nombre de usuario ya está cogido. Prueba con otro.',
     PASSWORD_TOO_LONG: 'La contraseña es demasiado larga.',
+    // Al cambiarla en Ajustes (al entrar es BAD_CREDENTIALS)
+    INVALID_PASSWORD: 'La contraseña actual no es correcta.',
     INVALID_EMAIL: 'Escribe un email válido.',
     PROVIDER_NOT_FOUND: 'Entrar con Google no está disponible ahora mismo.',
 };

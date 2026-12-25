@@ -17,6 +17,8 @@ export interface SessionUser {
     bio: string;
     image: string | null;
     isAdmin: boolean;
+    /** Ha terminado el onboarding */
+    onboarded: boolean;
 }
 
 /** cache: aunque la pidan varios componentes, se consulta una vez por petición */
@@ -32,6 +34,7 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
         bio: user.bio ?? '',
         image: user.image ?? null,
         isAdmin: user.role === 'admin',
+        onboarded: !!user.onboardedAt,
     };
 });
 
@@ -39,6 +42,20 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
 export async function requireUser(path: string): Promise<SessionUser> {
     const user = await getSessionUser();
     if (!user) redirect(loginUrl(path));
+    return user;
+}
+
+/** Para el feed: quien no ha terminado el onboarding va primero a hacerlo (los admin no) */
+export async function requireOnboarded(path: string): Promise<SessionUser> {
+    const user = await requireUser(path);
+    if (!user.onboarded && !user.isAdmin) redirect('/onboarding');
+    return user;
+}
+
+/** Para el onboarding: quien ya lo ha terminado va al feed */
+export async function requireNotOnboarded(path: string): Promise<SessionUser> {
+    const user = await requireUser(path);
+    if (user.onboarded) redirect('/feed');
     return user;
 }
 
