@@ -22,7 +22,7 @@ import {
     sanctionHint,
 } from '@/app/lib/adminModeration';
 import { MOCK_USERS, STATUS_CLASS, type AdminUser, type UserRole, type UserSanction } from '../mockUsers';
-import { userHref } from '@/app/lib/publicUsers';
+import { userHref } from '@/app/lib/users';
 import '../../admin-shared.css';
 
 const ROLE_OPTIONS: { value: UserRole; label: string }[] = [

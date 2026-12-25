@@ -1,52 +1,45 @@
 import '../../../profile/reviews/reviews.css';
 import { Suspense } from 'react';
-import { notFound, redirect } from 'next/navigation';
 import Rvw from '../../../../../components/Rvw/Rvw';
+import { getReviewsBy } from '@/lib/reviews';
 import ReviewsList from '../../../profile/reviews/ReviewsList';
-import { reviewsBy, type UserReview } from '../../../lib/mockReviews';
-import { readReviewPage, REVIEWS_PER_PAGE, type ReviewSearchParams, type ReviewSort } from '../../../lib/reviewPages';
-import { canSeeProfile, findPublicUser, isSessionUser, slugFromParam, userHref } from '../../../lib/publicUsers';
+import { toReviewCard } from '../../../lib/reviewCard';
+import { readReviewPage, REVIEWS_PER_PAGE, type ReviewSearchParams } from '../../../lib/reviewPages';
+import { userHref } from '../../../lib/users';
+import { loadVisibleProfile, type UserParams } from '../loadProfile';
 
-type Params = Promise<{ username: string }>;
+interface PageProps {
+    params: UserParams;
+    searchParams: ReviewSearchParams;
+}
 
-// TODO: ordenar y paginar en la base de datos cuando los perfiles sean reales, como en /profile/reviews
-const SORTERS: Record<ReviewSort, (a: UserReview, b: UserReview) => number> = {
-    recientes: (a, b) => b.reviewDate.localeCompare(a.reviewDate),
-    antiguas: (a, b) => a.reviewDate.localeCompare(b.reviewDate),
-    alta_nota: (a, b) => b.score - a.score,
-    baja_nota: (a, b) => a.score - b.score,
-};
-
-export default function UserReviewsPage({ params, searchParams }: { params: Params; searchParams: ReviewSearchParams }) {
+export default function UserReviewsPage(props: PageProps) {
     // Con cacheComponents, los params solo se conocen en runtime, así que van dentro de un Suspense
     return (
         <Suspense fallback={null}>
-            <UserReviewsRoute params={params} searchParams={searchParams} />
+            <UserReviewsRoute {...props} />
         </Suspense>
     );
 }
 
-async function UserReviewsRoute({ params, searchParams }: { params: Params; searchParams: ReviewSearchParams }) {
-    const slug = slugFromParam((await params).username);
-    if (isSessionUser(slug)) redirect('/profile/reviews');
-    const user = findPublicUser(slug);
-    if (!user) notFound();
-    // Privada sin seguirle o desactivada: lo que se puede ver está en su perfil
-    if (!canSeeProfile(user)) redirect(userHref(user.username));
-
-    const profileHref = userHref(user.username);
-    const all = reviewsBy(user.username);
-    const current = await readReviewPage(searchParams, all.length);
-    const start = (current.page - 1) * REVIEWS_PER_PAGE;
+async function UserReviewsRoute({ params, searchParams }: PageProps) {
+    const { profile, viewerId } = await loadVisibleProfile(params, '/profile/reviews');
+    const { username } = profile;
+    const current = await readReviewPage(searchParams, profile.stats.rvws);
+    const reviews = await getReviewsBy(profile.id, viewerId, {
+        sort: current.sort,
+        limit: REVIEWS_PER_PAGE,
+        offset: (current.page - 1) * REVIEWS_PER_PAGE,
+    });
     return (
         <main className="reviews-page-container">
-            <h1 className="page-title reviews-page-title"><Rvw>RVWS</Rvw> de {user.username}</h1>
+            <h1 className="page-title reviews-page-title"><Rvw>RVWS</Rvw> de {username}</h1>
             <ReviewsList
                 {...current}
-                reviews={[...all].sort(SORTERS[current.sort]).slice(start, start + REVIEWS_PER_PAGE)}
-                basePath={`${profileHref}/reviews`}
-                paginationLabel={`Paginación de las RVWs de ${user.username}`}
-                empty={<>{user.username} aún no ha escrito ninguna <Rvw>RVW</Rvw>.</>}
+                reviews={reviews.map(toReviewCard)}
+                basePath={`${userHref(username)}/reviews`}
+                paginationLabel={`Paginación de las RVWs de ${username}`}
+                empty={<>{username} aún no ha escrito ninguna <Rvw>RVW</Rvw>.</>}
             />
         </main>
     );

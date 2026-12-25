@@ -77,7 +77,7 @@ export default function AlbumView({ album }: { album: Album }) {
         <div className="media-name-row">
             <h1 className="page-title media-title">{album.name}</h1>
             <div className="media-title-actions">
-                <FavButton itemLabel={album.name} className="title-fav-btn" />
+                <FavButton target={{ type: 'album', id: album.id }} initialFaved={album.viewer.isFaved} itemLabel={album.name} className="title-fav-btn" />
             </div>
         </div>
     );

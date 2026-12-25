@@ -1,8 +1,7 @@
 // De una RVW a lo que enseñan las tarjetas
 import type { MediaType, Review } from '@/types/music';
 import type { EditableReview } from './reviewRules';
-import { userHref } from './publicUsers';
-import type { UserReview } from './mockReviews';
+import { userHref, type FollowTarget } from './users';
 
 export const DELETED_USER = 'Usuario eliminado';
 
@@ -22,10 +21,28 @@ export const authorName = (author: Review['author']) => (author ? `@${author.use
 export const authorHref = (review: Pick<Review, 'author' | 'isOwn'>) =>
     review.isOwn ? '/profile' : review.author ? userHref(`@${review.author.username}`) : undefined;
 
+/** Para seguir a su autor; null si es tuya o de una cuenta eliminada */
+export const authorTarget = ({ author, isOwn }: Review): FollowTarget | null =>
+    author && !isOwn ? { id: author.id, username: `@${author.username}`, isPrivate: author.isPrivate, follow: author.follow } : null;
+
 /** Lo que enseña una ReviewBigCard */
-export interface ReviewCardData extends Omit<UserReview, 'type' | 'pageScore'> {
-    type: UserReview['type'] | 'Artista';
+export interface ReviewCardData {
+    id: string;
+    /** Con la @ delante, o "Usuario eliminado" */
+    author: string;
+    type: (typeof MEDIA_LABEL)[MediaType];
+    title: string;
+    artist: string;
+    mediaHref: string;
+    score: number;
     pageScore?: number;
+    titleReview: string;
+    reviewText: string;
+    /** AAAA-MM-DD */
+    reviewDate: string;
+    commentsCount: number;
+    favoritesCount: number;
+    isFaved: boolean;
     artistHref?: string;
     imageUrl?: string;
     edited?: boolean;
@@ -52,6 +69,7 @@ export function toReviewCard(review: Review): ReviewCardData {
         edited: review.editedAt !== null,
         commentsCount: review.stats.comments,
         favoritesCount: review.stats.favs,
+        isFaved: review.isFaved,
         editable: review.isOwn ? toEditable(review) : undefined,
     };
 }

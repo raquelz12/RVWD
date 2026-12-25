@@ -4,12 +4,13 @@ import 'server-only';
 import { cache } from 'react';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { album, albumSong, artist, song } from '@/db/schema';
+import { album, albumSong, artist, artistFollow, song } from '@/db/schema';
 import type { Album, AlbumSummary, Artist, ArtistSummary, MediaType, Song, SongSummary } from '@/types/music';
 import { artistPicture, toArtistPictureUrl } from './catalog/artistPicture';
 import { toCoverUrl } from './catalog/coverUrl';
 import { MusicBrainzBusyError } from './catalog/musicbrainz';
 import { syncAlbumSongs, syncArtistAlbums } from './catalog/store';
+import { hasFav } from './favs';
 import { COUNTED, getTopReviews } from './reviews';
 import { getSessionUser } from './session';
 
@@ -42,6 +43,18 @@ const toArtistSummary = (row: { id: string; name: string; pictureUrl: string | n
 async function getTopRvws(type: MediaType, id: string) {
     const viewer = await getSessionUser();
     return getTopReviews(type, id, viewer?.id ?? null, TOP);
+}
+
+const getIsFaved = async (type: MediaType, id: string) => hasFav(type, id, (await getSessionUser())?.id ?? null);
+
+/** Si quien mira sigue a ese artista y si ha pedido avisos */
+async function getArtistFollow(artistId: string) {
+    const viewer = await getSessionUser();
+    const [row] = viewer
+        ? await db.select({ notify: artistFollow.notify }).from(artistFollow)
+            .where(and(eq(artistFollow.userId, viewer.id), eq(artistFollow.artistId, artistId)))
+        : [];
+    return { isFollowed: !!row, notify: row?.notify ?? false };
 }
 
 /** Si MusicBrainz no contesta, se enseña lo que haya y se volverá a intentar en la próxima visita */
@@ -104,13 +117,15 @@ export const getArtistDetails = cache(async (id: string): Promise<Artist | null>
     if (!row.albumsSyncedAt) await trySync(() => syncArtistAlbums([row]));
 
     const summary = toArtistSummary(row);
-    const [albums, singles, songs, [picture], topRvws] = await Promise.all([
+    const [albums, singles, songs, [picture], topRvws, isFaved, follow] = await Promise.all([
         getTopAlbums(summary, ['album', 'ep']),
         getTopAlbums(summary, ['single']),
         getTopSongs(summary),
         // Aparte y no arriba: sin foto se enseña una portada, y sus discos pueden acabar de llegar
         db.select({ url: artistPicture }).from(artist).where(eq(artist.id, id)),
         getTopRvws('artista', id),
+        getIsFaved('artista', id),
+        getArtistFollow(id),
     ]);
     return {
         id: row.id,
@@ -122,6 +137,7 @@ export const getArtistDetails = cache(async (id: string): Promise<Artist | null>
         albums,
         singles,
         songs,
+        viewer: { isFaved, ...follow },
         topRvws,
     };
 });
@@ -186,6 +202,7 @@ export const getAlbumDetails = cache(async (id: string): Promise<Album | null> =
         artist: toArtistSummary(row.artist),
         songs: songs.map((s) => ({ id: s.id, name: s.name, coverUrl, score: s.score, durationMs: s.durationMs, artist: toArtistSummary(s.artist) })),
         songsUnavailable: !hasSongs,
+        viewer: { isFaved: await getIsFaved('album', id) },
         topRvws: await getTopRvws('album', id),
     };
 });
@@ -220,6 +237,7 @@ export const getSongDetails = cache(async (id: string): Promise<Song | null> => 
         stats: { minutes: Math.round((row.durationMs ?? 0) / 6_000) / 10, favs: row.favs, rvws: row.rvws },
         artist: summary,
         album: row.album && { ...row.album, coverUrl, score: row.albumScore, artist: summary },
+        viewer: { isFaved: await getIsFaved('cancion', id) },
         topRvws: await getTopRvws('cancion', id),
     };
 });

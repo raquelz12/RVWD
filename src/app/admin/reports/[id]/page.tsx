@@ -31,7 +31,7 @@ import {
     type ReportStatus,
 } from '../mockReports';
 import { markReportSeen } from '../useSeenReports';
-import { userHref } from '@/app/lib/publicUsers';
+import { userHref } from '@/app/lib/users';
 import '../../admin-shared.css';
 import '../reports.css';
 import './report.css';

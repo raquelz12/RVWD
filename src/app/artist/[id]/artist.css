@@ -159,3 +159,10 @@
         text-align: center;
     }
 }
+
+.artist-follow-error {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 1.4rem;
+    color: var(--danger-red);
+}

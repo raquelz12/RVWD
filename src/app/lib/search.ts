@@ -1,8 +1,6 @@
 // Lo común del buscador de toda la web (header, barra inferior, portada y /search).
-// La música se busca en el servidor: src/lib/catalog/search.ts
+// Se busca en el servidor: la música en src/lib/catalog/search.ts y los usuarios en src/lib/users.ts
 import type { MusicPick } from '@/types/music';
-import { fold } from '@/utils/fold';
-import { listPublicUsers, userHref, usernameSlug } from './publicUsers';
 
 export type SearchType = 'canciones' | 'albumes' | 'artistas' | 'usuarios';
 
@@ -53,21 +51,6 @@ export const MIN_QUERY_LENGTH = 2;
 
 export const isLongEnough = (query: string) => query.trim().length >= MIN_QUERY_LENGTH;
 
-/** Los elementos en los que algún texto contiene lo buscado (sin mayúsculas ni tildes).
- *  Primero los que empiezan por lo buscado; dentro de cada grupo se queda el orden original */
-export function filterByQuery<T>(items: T[], query: string, texts: (item: T) => string[]): T[] {
-    const q = fold(query.trim());
-    if (!q) return [];
-    const matches = items.flatMap((item) => {
-        const folded = texts(item).map(fold);
-        if (!folded.some((t) => t.includes(q))) return [];
-        return [{ item, starts: folded.some((t) => t.startsWith(q)) }];
-    });
-    // sort es estable
-    matches.sort((a, b) => Number(b.starts) - Number(a.starts));
-    return matches.map(({ item }) => item);
-}
-
 /** Resultados como mucho en los desplegables de elegir algo (crear RVW, onboarding, top 4 del perfil):
  *  si hay más, se afina escribiendo más letras */
 export const PICKER_LIMIT = 5;
@@ -80,17 +63,6 @@ export interface MusicSearchResponse {
     items: MusicPick[];
     /** false si MusicBrainz no ha contestado a tiempo */
     isComplete: boolean;
-}
-
-/** Usuarios por nombre y por @usuario, con o sin la @. Los perfiles desactivados no salen.
- *  TODO: usuarios de prueba hasta que los perfiles públicos sean reales (paso 5) */
-export function searchUsers(query: string): SearchHit[] {
-    const q = usernameSlug(query.trim());
-    if (!isLongEnough(q)) return [];
-    const active = listPublicUsers().filter((u) => u.status === 'activa');
-    return filterByQuery(active, q, (u) => [u.name, usernameSlug(u.username)]).map((u) => ({
-        id: u.id, key: `usuario-${u.id}`, type: 'usuarios', title: u.name, sub: u.username, imageUrl: u.avatarUrl, href: userHref(u.username),
-    }));
 }
 
 export const countResults = (results: SearchResultsByType) =>

@@ -28,7 +28,7 @@ export default function SongView({ song }: { song: Song }) {
         <div className="media-name-row">
             <h1 className="page-title media-title">{song.name}</h1>
             <div className="media-title-actions">
-                <FavButton itemLabel={song.name} className="title-fav-btn" />
+                <FavButton target={{ type: 'cancion', id: song.id }} initialFaved={song.viewer.isFaved} itemLabel={song.name} className="title-fav-btn" />
             </div>
         </div>
     );

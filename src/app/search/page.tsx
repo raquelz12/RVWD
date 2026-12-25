@@ -11,12 +11,12 @@ import {
     parseSearchQuery,
     parseSearchType,
     searchHref,
-    searchUsers,
     type SearchHit,
     type SearchResultsByType,
     type SearchType,
 } from '../lib/search';
 import { importFromMusicBrainz, searchMusic } from '@/lib/catalog/search';
+import { searchUsers } from '@/lib/users';
 import './search.css';
 
 type SearchParams = Promise<{ q?: string | string[]; tipo?: string | string[] }>;
@@ -60,7 +60,10 @@ async function SearchContent({ searchParams }: { searchParams: SearchParams }) {
         );
     }
 
-    const [{ hits, isExact }, users] = [await searchMusic(query, MAX_RESULTS + 1), searchUsers(query)];
+    const [{ hits, isExact }, users] = await Promise.all([
+        searchMusic(query, MAX_RESULTS + 1),
+        searchUsers(query, MAX_RESULTS + 1),
+    ]);
     const results = { ...hits, usuarios: users };
     if (isExact) return <Results query={query} type={type} results={results} outside="terminada" />;
     // Primero lo que ya tenemos; cuando contesta MusicBrainz se cambia por la lista completa

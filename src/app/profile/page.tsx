@@ -1,8 +1,9 @@
 import { Suspense } from 'react';
 import { canStoreAvatars } from '@/lib/avatars';
 import { requireUser } from '@/lib/session';
-import { countMyReviews, getMyReviews } from '@/lib/reviews';
+import { countReviewsBy, getReviewsBy } from '@/lib/reviews';
 import { getTopSongs } from '@/lib/topSongs';
+import { getFollowCounts } from '@/lib/users';
 import { toReviewCard } from '../lib/reviewCard';
 import ProfileView from './ProfileView';
 
@@ -20,10 +21,11 @@ export default function ProfilePage() {
 
 async function Profile() {
     const { id, username, fullName, bio, image } = await requireUser('/profile');
-    const [topSongs, reviews, reviewCount] = await Promise.all([
+    const [topSongs, reviews, reviewCount, follows] = await Promise.all([
         getTopSongs(id),
-        getMyReviews(id, { limit: PROFILE_REVIEWS }),
-        countMyReviews(id),
+        getReviewsBy(id, id, { limit: PROFILE_REVIEWS }),
+        countReviewsBy(id),
+        getFollowCounts(id),
     ]);
     return (
         <ProfileView
@@ -31,6 +33,7 @@ async function Profile() {
             canChangePhoto={canStoreAvatars()}
             reviews={reviews.map(toReviewCard)}
             reviewCount={reviewCount}
+            follows={follows}
         />
     );
 }

@@ -46,8 +46,6 @@ function LogoutButton() {
     );
 }
 
-// TODO: seguidores y seguidos vendrán del backend (paso 5, segunda parte)
-const STATS = { followers: 569, following: 124 };
 
 /* Lo que duran las animaciones de quitar canción y cerrar buscador (top-songs.css) */
 const SLOT_ANIMATION_MS = 400;
@@ -59,13 +57,14 @@ const revokeIfBlob = (url: string) => {
 };
 
 /** Tu perfil. El de otra persona es /user/[username] */
-export default function ProfileView({ user, canChangePhoto, reviews, reviewCount }: {
+export default function ProfileView({ user, canChangePhoto, reviews, reviewCount, follows }: {
     user: ProfileData;
     canChangePhoto: boolean;
     /** Las últimas */
     reviews: ReviewCardData[];
     /** Cuántas tiene en total */
     reviewCount: number;
+    follows: { followers: number; following: number };
 }) {
     const ownProfile = true;
 
@@ -438,7 +437,7 @@ export default function ProfileView({ user, canChangePhoto, reviews, reviewCount
                         {/* Editando no se enlazan, como las canciones: salir de la página perdería los cambios */}
                         <ProfileStats
                             className="profile-info-stats"
-                            {...STATS}
+                            {...follows}
                             rvws={reviewCount}
                             followersHref={isEditing ? undefined : '/profile/followers'}
                             followingHref={isEditing ? undefined : '/profile/following'}

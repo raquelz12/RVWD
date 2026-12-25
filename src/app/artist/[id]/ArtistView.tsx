@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useState, ReactNode } from 'react';
+import { Fragment, useOptimistic, useState, useTransition, ReactNode } from 'react';
 import Link from 'next/link';
 import Button from '../../../../components/Button/Button';
 import Score from '../../../../components/Score/Score';
@@ -11,6 +11,8 @@ import Carousel from '../../../../components/Carousel/Carousel';
 import ProfileStats from '../../../../components/ProfileStats/ProfileStats';
 import Breadcrumbs from '../../../../components/Breadcrumbs/Breadcrumbs';
 import { generateBreadcrumbs } from '@/utils/breadcrumbs';
+import { setArtistFollow, setArtistNotify } from '@/app/actions/follows';
+import { tryAction, type ActionResult } from '@/lib/tryAction';
 import type { Artist } from '@/types/music';
 import PictureCredit from '../../../../components/PictureCredit/PictureCredit';
 import FavButton from '../../../../components/FavButton/FavButton';
@@ -31,18 +33,27 @@ const topTitle = (items: { score: number | null }[], top: string, plain: string)
     items.some((item) => item.score !== null) ? top : plain;
 
 export default function ArtistView({ artist }: { artist: Artist }) {
-    const { openAdd } = useModal();
-    // Maqueta hasta que haya backend: solo cambia en local
-    const [isFollowed, setIsFollowed] = useState(false);
-    const [notify, setNotify] = useState(false);
+    const { openAdd, requireLogin } = useModal();
+    // Cambian al momento y, si no se pueden guardar, vuelven a lo de antes
+    const [{ isFollowed, notify }, setFollow] = useOptimistic({ isFollowed: artist.viewer.isFollowed, notify: artist.viewer.notify });
+    const [, startSaving] = useTransition();
+    const [followError, setFollowError] = useState('');
 
     const breadcrumbs = generateBreadcrumbs('artist', artist);
 
-    const toggleFollow = () => {
-        // Sin seguir no hay avisos
-        if (isFollowed) setNotify(false);
-        setIsFollowed(!isFollowed);
-    };
+    const saveFollow = (next: { isFollowed: boolean; notify: boolean }, save: () => Promise<ActionResult>) =>
+        requireLogin(() => startSaving(async () => {
+            setFollowError('');
+            setFollow(next);
+            const { error } = await tryAction(save());
+            if (error) setFollowError(error);
+        }));
+
+    // Sin seguir no hay avisos
+    const toggleFollow = () =>
+        saveFollow({ isFollowed: !isFollowed, notify: false }, () => setArtistFollow(artist.id, !isFollowed));
+    const toggleNotify = () =>
+        saveFollow({ isFollowed, notify: !notify }, () => setArtistNotify(artist.id, !notify));
 
     const sections: CardSection[] = [
         {
@@ -118,7 +129,7 @@ export default function ArtistView({ artist }: { artist: Artist }) {
         <div className="media-name-row">
             <h1 className="page-title media-title">{artist.name}</h1>
             <div className="media-title-actions">
-                <FavButton itemLabel={artist.name} className="title-fav-btn" />
+                <FavButton target={{ type: 'artista', id: artist.id }} initialFaved={artist.viewer.isFaved} itemLabel={artist.name} className="title-fav-btn" />
                 <button
                     type="button"
                     className="bell-button"
@@ -126,7 +137,7 @@ export default function ArtistView({ artist }: { artist: Artist }) {
                     aria-label={notify ? `Dejar de avisarme de novedades de ${artist.name}` : `Avisarme de novedades de ${artist.name}`}
                     title={isFollowed ? undefined : 'Sigue al artista para activar los avisos'}
                     disabled={!isFollowed}
-                    onClick={() => setNotify(!notify)}
+                    onClick={toggleNotify}
                 >
                     <span className="bell-button-icon" aria-hidden="true" />
                 </button>
@@ -157,6 +168,7 @@ export default function ArtistView({ artist }: { artist: Artist }) {
             <Button variant="primary" className="rvw-action-btn" onClick={() => openAdd({ type: 'artista', id: artist.id, title: artist.name, subtitle: 'Artista', imageUrl: artist.pictureUrl })}>
                 <Rvw>RVW</Rvw>
             </Button>
+            {followError && <p className="artist-follow-error" role="alert">{followError}</p>}
         </div>
     );
 

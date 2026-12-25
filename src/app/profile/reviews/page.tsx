@@ -2,7 +2,7 @@ import './reviews.css';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import Rvw from '../../../../components/Rvw/Rvw';
-import { countMyReviews, getMyReviews } from '@/lib/reviews';
+import { countReviewsBy, getReviewsBy } from '@/lib/reviews';
 import { requireUser } from '@/lib/session';
 import { toReviewCard } from '../../lib/reviewCard';
 import { readReviewPage, REVIEWS_PER_PAGE, type ReviewSearchParams } from '../../lib/reviewPages';
@@ -22,8 +22,8 @@ export default function ReviewsPage({ searchParams }: { searchParams: ReviewSear
 
 async function MyReviews({ searchParams }: { searchParams: ReviewSearchParams }) {
     const me = await requireUser('/profile/reviews');
-    const current = await readReviewPage(searchParams, await countMyReviews(me.id));
-    const reviews = await getMyReviews(me.id, {
+    const current = await readReviewPage(searchParams, await countReviewsBy(me.id));
+    const reviews = await getReviewsBy(me.id, me.id, {
         sort: current.sort,
         limit: REVIEWS_PER_PAGE,
         offset: (current.page - 1) * REVIEWS_PER_PAGE,

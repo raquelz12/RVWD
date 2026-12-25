@@ -8,6 +8,7 @@ import { copyCovers } from './catalog/coverCopies';
 import { toCoverUrl } from './catalog/coverUrl';
 
 export const TOP_SIZE = 4;
+export const EMPTY_TOP: null[] = Array(TOP_SIZE).fill(null);
 
 /** Siempre 4 huecos; null = vacío */
 export async function getTopSongs(userId: string): Promise<(MusicPick | null)[]> {

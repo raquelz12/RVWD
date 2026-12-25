@@ -4,10 +4,13 @@
 // - Fechas en ISO (AAAA-MM-DD o AAAA-MM-DDTHH:mm:ssZ).
 // - Cuando un elemento aparece dentro de otro se usa su versión "Summary", para no anidar sin fin.
 
+import type { FollowState } from '@/app/lib/users';
 import type { PictureCredit } from '@/db/schema/catalog';
 
 /** Lo que se puede reseñar */
 export type MediaType = 'artista' | 'album' | 'cancion';
+/** Lo que se puede marcar como favorito */
+export type FavType = MediaType | 'rvw';
 
 // ---------- Resúmenes ----------
 
@@ -75,6 +78,8 @@ export interface Artist {
     albums: AlbumSummary[];
     singles: AlbumSummary[];
     songs: SongSummary[];
+    /** De quien lo está viendo */
+    viewer: { isFaved: boolean; isFollowed: boolean; notify: boolean };
     /** Las RVWs destacadas, no todas */
     topRvws: ReviewSummary[];
 }
@@ -94,6 +99,7 @@ export interface Album {
     songs: AlbumTrack[];
     /** No se han podido traer las canciones: se volverá a intentar en la próxima visita */
     songsUnavailable: boolean;
+    viewer: { isFaved: boolean };
     topRvws: ReviewSummary[];
 }
 
@@ -110,6 +116,7 @@ export interface Song {
     };
     artist: ArtistSummary;
     album: AlbumSummary | null;
+    viewer: { isFaved: boolean };
     topRvws: ReviewSummary[];
 }
 
@@ -127,10 +134,18 @@ export interface ReviewTarget {
     score: number | null;
 }
 
+export interface ReviewAuthor extends UserSummary {
+    isPrivate: boolean;
+    /** Si le sigue quien está viendo la RVW */
+    follow: FollowState;
+}
+
 export interface Review {
     id: string;
     /** null = usuario eliminado */
-    author: UserSummary | null;
+    author: ReviewAuthor | null;
+    /** Está entre los favoritos de quien la está viendo */
+    isFaved: boolean;
     /** Es de quien la está viendo */
     isOwn: boolean;
     target: ReviewTarget;

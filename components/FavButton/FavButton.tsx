@@ -1,10 +1,15 @@
 'use client';
 
 import { useState } from 'react';
+import { setFav } from '@/app/actions/favs';
+import { tryAction } from '@/lib/tryAction';
+import type { FavType } from '@/types/music';
 import { useModal } from '@/context/ModalContext';
 import './FavButton.css';
 
 interface FavButtonProps {
+    /** Qué se guarda. TODO: sin él solo cambia en pantalla (comentarios y feed, hasta que sean reales) */
+    target?: { type: FavType; id: string };
     /** Número de favoritos; si no se pasa, solo se ve la estrella */
     count?: number;
     /** Si ya está en favoritos al cargar */
@@ -12,12 +17,13 @@ interface FavButtonProps {
     /** Qué se marca, para lectores de pantalla (p. ej. "esta RVW", "el álbum") */
     itemLabel?: string;
     className?: string;
-    onChange?: (faved: boolean) => void;
 }
 
-export default function FavButton({ count, initialFaved = false, itemLabel, className = '', onChange }: FavButtonProps) {
+export default function FavButton({ target, count, initialFaved = false, itemLabel, className = '' }: FavButtonProps) {
     const { requireLogin } = useModal();
-    const [faved, setFaved] = useState(initialFaved);
+    // Lo que ha pulsado; hasta entonces, lo guardado
+    const [clicked, setClicked] = useState<boolean | null>(null);
+    const faved = clicked ?? initialFaved;
 
     // El contador refleja el clic propio sin esperar al servidor
     const shownCount = count === undefined ? undefined : count + (faved === initialFaved ? 0 : faved ? 1 : -1);
@@ -29,8 +35,12 @@ export default function FavButton({ count, initialFaved = false, itemLabel, clas
         e.stopPropagation();
         requireLogin(() => {
             const next = !faved;
-            setFaved(next);
-            onChange?.(next);
+            setClicked(next);
+            if (!target) return;
+            // Si no se puede guardar, la estrella vuelve a como estaba
+            tryAction(setFav(target.type, target.id, next)).then(({ error }) => {
+                if (error) setClicked(!next);
+            });
         });
     };
 

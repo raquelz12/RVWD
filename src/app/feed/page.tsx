@@ -11,7 +11,7 @@ import Link from 'next/link';
 import { mockAlbums } from '../lib/mockData';
 import Rvw from '../../../components/Rvw/Rvw';
 import RequireSession from '../../../components/RequireSession/RequireSession';
-import { userHref } from '../lib/publicUsers';
+import { userHref } from '../lib/users';
 
 // TODO: vendrán del backend
 const SIMILAR_USERS = [

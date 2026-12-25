@@ -9,6 +9,7 @@ import type { MediaType, Review, ReviewSummary } from '@/types/music';
 import { artistPicture, toArtistPictureUrl } from './catalog/artistPicture';
 import { toCoverUrl } from './catalog/coverUrl';
 import { toDay } from './dates';
+import { followStateOf } from './followState';
 
 const EXCERPT_LENGTH = 300;
 
@@ -54,6 +55,8 @@ async function findReviews(
             authorId: review.authorId,
             username: user.username,
             userImage: user.image,
+            privacy: user.privacy,
+            follow: followStateOf(viewerId),
             deactivatedAt: user.deactivatedAt,
             artistReviewed: review.artistId,
             artistId: artist.id,
@@ -77,6 +80,7 @@ async function findReviews(
             editedAt: review.editedAt,
             comments: sql<number>`(select count(*)::int from comment c where c.review_id = "review"."id" and c.status = 'publicada')`,
             favs,
+            isFaved: sql<boolean>`exists (select 1 from fav_review f where f.review_id = "review"."id" and f.user_id = ${viewerId}::text)`,
         })
         .from(review)
         .leftJoin(user, eq(user.id, review.authorId))
@@ -97,8 +101,9 @@ async function findReviews(
         return {
             id: row.id,
             author: hasAuthor
-                ? { id: row.authorId!, username: row.username ?? '', pictureUrl: row.userImage ?? '/default-avatar.svg' }
+                ? { id: row.authorId!, username: row.username ?? '', pictureUrl: row.userImage ?? '/default-avatar.svg', isPrivate: row.privacy === 'privada', follow: row.follow }
                 : null,
+            isFaved: row.isFaved,
             isOwn: viewerId !== null && row.authorId === viewerId,
             target: row.albumId !== null
                 ? { ...base, type: 'album', id: row.albumId, name: row.albumName ?? '', imageUrl: toCoverUrl(row.albumCover) }
@@ -148,8 +153,10 @@ const SORTS: Record<ReviewSort, SQL[]> = {
     baja_nota: [asc(review.score), desc(review.createdAt)],
 };
 
-export const countMyReviews = (userId: string) =>
-    db.$count(review, and(eq(review.authorId, userId), eq(review.status, 'publicada')));
+/** Las publicadas por esa persona, pueda verlas o no quien mira */
+export const countReviewsBy = (authorId: string) =>
+    db.$count(review, and(eq(review.authorId, authorId), eq(review.status, 'publicada')));
 
-export const getMyReviews = (userId: string, { sort = 'recientes', limit, offset }: { sort?: ReviewSort; limit: number; offset?: number }) =>
-    findReviews(userId, eq(review.authorId, userId), { orderBy: SORTS[sort], limit, offset });
+/** Las de esa persona que puede ver quien mira */
+export const getReviewsBy = (authorId: string, viewerId: string | null, { sort = 'recientes', limit, offset }: { sort?: ReviewSort; limit: number; offset?: number }) =>
+    findReviews(viewerId, eq(review.authorId, authorId), { orderBy: SORTS[sort], limit, offset });

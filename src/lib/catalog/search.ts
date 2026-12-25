@@ -9,6 +9,7 @@ import { db } from '@/db';
 import { album, artist, song } from '@/db/schema';
 import type { SearchHit } from '@/app/lib/search';
 import { fold, toWords } from '@/utils/fold';
+import { foldedText } from '../foldedText';
 import { artistPicture, toArtistPictureUrl } from './artistPicture';
 import { toCoverUrl } from './coverUrl';
 import { sleep } from './http';
@@ -27,13 +28,6 @@ export interface MusicResults {
 const NOTHING: FoundIds = { canciones: [], albumes: [], artistas: [] };
 
 const MAX_WORDS = 8;
-
-// Lo mismo que fold(), pero en Postgres
-const ACCENTS = Array.from({ length: 0x180 - 0xdf }, (_, i) => String.fromCharCode(0xdf + i))
-    .filter((char) => char === char.toLowerCase() && fold(char).length === 1 && fold(char) !== char);
-const FROM = `’${ACCENTS.join('')}`;
-const TO = `'${ACCENTS.map(fold).join('')}`;
-const folded = (column: AnyPgColumn) => sql`translate(lower(${column}), ${FROM}, ${TO})`;
 
 const hasWords = (text: SQL, words: string[]) => and(...words.map((word) => sql`strpos(${text}, ${word}) > 0`));
 
@@ -60,9 +54,9 @@ export async function searchMusic(rawQuery: string, limit: number, found: FoundI
     const words = toWords(query).slice(0, MAX_WORDS);
     if (words.length === 0) return { hits: { canciones: [], albumes: [], artistas: [] }, isExact: false };
 
-    const artistName = folded(artist.name);
-    const albumName = folded(album.name);
-    const songName = folded(song.name);
+    const artistName = foldedText(artist.name);
+    const albumName = foldedText(album.name);
+    const songName = foldedText(song.name);
     const artistRank = rankOf(artistName, query);
     const albumRank = rankOf(albumName, query);
     const songRank = rankOf(songName, query);

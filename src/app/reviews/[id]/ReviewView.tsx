@@ -16,8 +16,9 @@ import { useModal } from '@/context/ModalContext';
 import { formatDate, formatRelativeDate } from '@/app/lib/adminFilters';
 import { useCurrentUser } from '@/lib/useCurrentUser';
 import { useNowMinute } from '@/app/lib/useNowMinute';
-import { userHref } from '@/app/lib/publicUsers';
-import { authorHref, mediaHref, toReviewCard } from '@/app/lib/reviewCard';
+import { userHref } from '@/app/lib/users';
+import { followMenuLabel, useFollow } from '../../../../components/FollowButton/useFollow';
+import { authorHref, authorTarget, mediaHref, toReviewCard } from '@/app/lib/reviewCard';
 import type { Review } from '@/types/music';
 import '@/styles/media-detail.css';
 import './review.css';
@@ -66,10 +67,10 @@ export default function ReviewView({ review }: { review: Review }) {
     const [replyText, setReplyText] = useState('');
     const [activeReplyId, setActiveReplyId] = useState<number | null>(null);
     const [isCommentsOpen, setIsCommentsOpen] = useState(false);
-    // TODO: seguir de verdad cuando haya backend (en escritorio lo lleva la propia ReviewBigCard)
-    const [isFollowed, setIsFollowed] = useState(false);
+    // Para el menú de móvil; en escritorio lo lleva la propia ReviewBigCard
+    const follow = useFollow(authorTarget(review));
 
-    const closeComments = useCallback(() => setIsCommentsOpen(false), []);
+    const closeComments = useCallback(() => setIsCommentsOpen(false), [setIsCommentsOpen]);
 
     // Si se llega sin historial (enlace copiado, pestaña nueva), "Volver" lleva al feed
     const goBack = () => {
@@ -147,8 +148,8 @@ export default function ReviewView({ review }: { review: Review }) {
               ]
             : [
                   ...(review.author ? [{
-                      label: isFollowed ? `Dejar de seguir a ${author}` : `Seguir a ${author}`,
-                      onClick: () => requireLogin(() => setIsFollowed((f) => !f)),
+                      label: followMenuLabel(follow.state, author),
+                      onClick: follow.toggle,
                   }] : []),
                   'divider' as const,
                   {
@@ -195,7 +196,8 @@ export default function ReviewView({ review }: { review: Review }) {
                         userHref={profileHref}
                         userImageUrl={authorImage}
                         authorDeleted={!review.author}
-                        followed={false}
+                        authorTarget={authorTarget(review)}
+                        canFav
                         ownReview={ownReview}
                         reviewId={reviewId}
                         onEdit={editable && (() => openEdit(editable))}
@@ -323,10 +325,12 @@ export default function ReviewView({ review }: { review: Review }) {
                     <div className="mobile-review-body-head">
                         <h2 className="section-title">{card.titleReview}</h2>
                         <div className="mobile-review-actions">
-                            <FavButton count={card.favoritesCount} itemLabel="esta RVW" className="single-review-like-button" />
+                            <FavButton target={{ type: 'rvw', id: reviewId }} initialFaved={review.isFaved} count={card.favoritesCount} itemLabel="esta RVW" className="single-review-like-button" />
                             <MoreMenu items={reviewMenuItems} label="Opciones de la RVW" />
                         </div>
                     </div>
+                    {follow.error && <p className="follow-button-error" role="alert">{follow.error}</p>}
+                    {follow.confirmation}
                     <p className="mobile-review-text">{card.reviewText}</p>
                     <p className="mobile-review-date">{formatDate(card.reviewDate)}{card.edited && ' · editada'}</p>
                 </div>
