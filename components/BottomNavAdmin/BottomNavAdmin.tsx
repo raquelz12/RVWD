@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useAdminBadges } from '@/lib/useAdminBadges';
 import { useLogout } from '@/lib/useLogout';
 import {
     ADMIN_BOTTOM_LINKS,
@@ -18,6 +19,7 @@ interface Props {
 
 export default function BottomNavAdmin({ pathname }: Props) {
     const { logout, label: logoutLabel } = useLogout();
+    const badges = useAdminBadges();
     // Se guarda la ruta en la que se abrió el menú "Más": al cambiar de página deja de coincidir y queda cerrado
     const [moreOpenOn, setMoreOpenOn] = useState<string | null>(null);
     const isMoreOpen = moreOpenOn !== null && moreOpenOn === pathname;
@@ -50,7 +52,7 @@ export default function BottomNavAdmin({ pathname }: Props) {
     return (
         <nav className="bottom-nav bottom-nav-admin" aria-label="Navegación de admin" ref={navRef}>
             {ADMIN_BOTTOM_LINKS.map((link) => {
-                const badge = getBadge(link.href);
+                const badge = getBadge(link.href, badges);
                 return (
                     <Link
                         key={link.href}

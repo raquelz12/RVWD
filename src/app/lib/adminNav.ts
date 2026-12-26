@@ -1,7 +1,4 @@
 // Navegación del panel de admin: una sola fuente para el header y la barra inferior.
-import { UNREAD_INBOX_COUNT } from '@/app/admin/inbox/mockInbox';
-import { PENDING_REPORTS_COUNT } from '@/app/admin/reports/mockReports';
-
 export { isAdminPath } from './adminPath';
 
 export const isActivePath = (pathname: string | null, href: string) =>
@@ -39,17 +36,17 @@ export const ADMIN_MORE_LINKS: AdminNavLink[] = [
     ADMIN_SETTINGS_LINK,
 ];
 
-// TODO: con backend, vendrán de la API y se actualizarán al leer / resolver
-export const ADMIN_BADGES = {
-    pendingReports: PENDING_REPORTS_COUNT,
-    unreadInbox: UNREAD_INBOX_COUNT,
-};
+/** Los da useAdminBadges */
+export interface AdminBadges {
+    pendingReports: number;
+    unreadInbox: number;
+}
 
-export const getBadge = (href: string): { count?: number; dot?: boolean } | null => {
-    if (href === '/admin/reports' && ADMIN_BADGES.pendingReports > 0) {
-        return { count: ADMIN_BADGES.pendingReports };
+export const getBadge = (href: string, badges: AdminBadges): { count?: number; dot?: boolean } | null => {
+    if (href === '/admin/reports' && badges.pendingReports > 0) {
+        return { count: badges.pendingReports };
     }
-    if (href === '/admin/inbox' && ADMIN_BADGES.unreadInbox > 0) {
+    if (href === '/admin/inbox' && badges.unreadInbox > 0) {
         return { dot: true };
     }
     return null;

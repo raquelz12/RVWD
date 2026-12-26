@@ -1,11 +1,11 @@
 // Lo que se enseña de cada aviso. Los datos salen de src/lib/notifications.ts
 export type NotificationKind =
-    | 'comentario' | 'respuesta' | 'fav_review' | 'fav_comentario' | 'solicitud' | 'nuevo_seguidor' | 'nuevo_disco';
+    | 'comentario' | 'respuesta' | 'fav_review' | 'fav_comentario' | 'solicitud' | 'nuevo_seguidor' | 'nuevo_disco' | 'moderacion';
 
 export interface NotificationItem {
     id: string;
     kind: NotificationKind;
-    /** El @usuario o, si es un disco nuevo, el artista */
+    /** El @usuario; si es un disco nuevo, el artista; si es de moderación, RVWD */
     from: string;
     avatarUrl: string;
     /** Portada o foto de lo reseñado, o del disco nuevo; null si va de seguidores */
@@ -14,6 +14,8 @@ export interface NotificationItem {
     title: string;
     /** Solo en los discos nuevos */
     albumType: 'album' | 'ep' | 'single' | null;
+    /** El texto entero, solo en los de moderación */
+    message: string | null;
     href: string;
     /** Fecha y hora ISO */
     date: string;

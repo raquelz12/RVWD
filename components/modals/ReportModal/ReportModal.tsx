@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useTransition } from 'react';
 import Modal from '../../Modal/Modal';
 import Button from '../../Button/Button';
 import Select from '../../Select/Select';
 import TextArea from '../../TextArea/TextArea';
 import { REPORT_REASONS, REPORT_DETAILS_MAX, type ReportReason, type ReportTarget } from '@/app/lib/reports';
+import { sendReport } from '@/app/actions/reports';
+import { tryAction } from '@/lib/tryAction';
 import './ReportModal.css';
 import Rvw from '../../Rvw/Rvw';
 
@@ -16,36 +18,41 @@ export interface ReportModalProps {
 }
 
 const TITLE: Record<ReportTarget['type'], React.ReactNode> = {
-  RVW: <>Denunciar <Rvw>RVW</Rvw></>,
-  Comentario: 'Denunciar comentario',
-  Perfil: 'Denunciar perfil',
+  rvw: <>Denunciar <Rvw>RVW</Rvw></>,
+  comentario: 'Denunciar comentario',
+  perfil: 'Denunciar perfil',
 };
 
 const CONTEXT: Record<ReportTarget['type'], React.ReactNode> = {
-  RVW: <><Rvw>RVW</Rvw> de</>,
-  Comentario: 'Comentario de',
-  Perfil: 'Perfil de',
+  rvw: <><Rvw>RVW</Rvw> de</>,
+  comentario: 'Comentario de',
+  perfil: 'Perfil de',
 };
 
 export default function ReportModal({ isOpen, onClose, target }: ReportModalProps) {
   const [reason, setReason] = useState<ReportReason | ''>('');
   const [details, setDetails] = useState('');
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState('');
+  const [pending, startSending] = useTransition();
 
   // Al cerrar se vacía, para que la próxima denuncia empiece de cero
   const handleClose = () => {
     setReason('');
     setDetails('');
     setSent(false);
+    setError('');
     onClose();
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!reason || !target) return;
-    // TODO: enviar { type, id, reason, details } cuando haya backend
-    // (comprobar sesión iniciada y que no la haya denunciado ya)
-    setSent(true);
+    startSending(async () => {
+      const result = await tryAction(sendReport(target.type, target.id, reason, details));
+      setError(result.error ?? '');
+      if (!result.error) setSent(true);
+    });
   };
 
   if (!target) return null;
@@ -92,9 +99,11 @@ export default function ReportModal({ isOpen, onClose, target }: ReportModalProp
 
           <p className="report-modal-note">La persona denunciada no sabrá quién la ha denunciado.</p>
 
+          {error && <p className="report-modal-error" role="alert">{error}</p>}
+
           <div className="report-modal-actions">
             <Button type="button" variant="text" onClick={handleClose}>Cancelar</Button>
-            <Button type="submit" variant="danger" disabled={!reason}>Enviar denuncia</Button>
+            <Button type="submit" variant="danger" disabled={!reason || pending}>{pending ? 'Enviando…' : 'Enviar denuncia'}</Button>
           </div>
         </form>
       )}

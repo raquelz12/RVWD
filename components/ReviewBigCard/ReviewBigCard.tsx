@@ -127,7 +127,7 @@ export default function ReviewBigCard({
                   'divider' as const,
                   {
                       label: 'Denunciar',
-                      onClick: () => openReport({ type: 'RVW', id: reviewId, author: username ?? '' }),
+                      onClick: () => openReport({ type: 'rvw', id: reviewId, author: username ?? '' }),
                       danger: true,
                   },
               ]),

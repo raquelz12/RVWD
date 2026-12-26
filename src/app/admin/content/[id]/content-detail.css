@@ -164,11 +164,6 @@ a.content-context:hover {
     color: var(--text-secondary);
 }
 
-.content-pending-text {
-    color: var(--danger-red);
-    font-weight: 600;
-}
-
 .content-pending-counter {
     display: inline-flex;
     align-items: center;
@@ -246,11 +241,6 @@ a.content-context:hover {
 .content-see-all {
     margin-top: 1.4rem;
     font-size: 1.5rem;
-}
-
-/* historial: mismo aspecto que las sanciones (.sanctions-list), algo más junto */
-.content-history-list {
-    gap: 2.2rem;
 }
 
 @media (max-width: 1100px) {

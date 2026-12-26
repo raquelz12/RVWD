@@ -1,7 +1,7 @@
 // Denuncias, sanciones, historial de moderación y buzón (contacto y sugerencias).
 // Si se elimina una cuenta, sus denuncias y sanciones se quedan (sin el usuario) para moderación.
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, check, index, pgEnum, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 import { user } from './auth';
 import { createdAt, id } from './common';
 import { comment, review } from './social';
@@ -22,6 +22,8 @@ export const report = pgTable('report', {
     reportedUserId: text().references(() => user.id, { onDelete: 'set null' }),
     reason: reportReason().notNull(),
     details: text(),
+    /** Copia de lo denunciado al enviarla, por si luego se edita. Se vacía 90 días después de resolverla */
+    snapshot: text(),
     status: reportStatus().notNull().default('en_revision'),
     resolvedBy: text().references(() => user.id, { onDelete: 'set null' }),
     resolvedAt: timestamp({ withTimezone: true }),
@@ -30,6 +32,10 @@ export const report = pgTable('report', {
     createdAt: createdAt(),
 }, (t) => [
     check('report_details_length', sql`char_length(${t.details}) <= 500`),
+    // Lo mismo no se denuncia dos veces mientras se revisa
+    uniqueIndex('report_once_review').on(t.reporterId, t.reviewId).where(sql`${t.status} = 'en_revision' and ${t.targetType} = 'rvw'`),
+    uniqueIndex('report_once_comment').on(t.reporterId, t.commentId).where(sql`${t.status} = 'en_revision' and ${t.targetType} = 'comentario'`),
+    uniqueIndex('report_once_user').on(t.reporterId, t.reportedUserId).where(sql`${t.status} = 'en_revision' and ${t.targetType} = 'perfil'`),
     index().on(t.status, t.createdAt),
     index().on(t.reportedUserId),
     index().on(t.reporterId),

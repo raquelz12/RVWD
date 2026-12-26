@@ -70,7 +70,7 @@
 }
 
 .review-big-card-user-link:hover {
-    color: var(--shadow-light-red);
+    color: var(--primary-red);
 }
 
 .review-big-card-user-link:focus-visible {

@@ -7,7 +7,7 @@
     grid-template-columns: 1.5fr 1fr 1.2fr 1.1fr 1fr 1.1fr 3.6rem;
 }
 
-/* color del estado de la denuncia (REPORT_STATUS_CLASS de mockReports.ts); en revisión, el color normal */
+/* color del estado de la denuncia (REPORT_STATUS de adminModeration.ts); en revisión, el color normal */
 .report-status.status-aplicada {
     color: var(--success);
 }

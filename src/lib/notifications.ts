@@ -1,4 +1,4 @@
-// Los avisos de la campana: crearlos, leerlos y borrarlos. Solo para el servidor.
+// Los avisos de la campana: crearlos (los de moderación, en src/lib/admin/moderate.ts), leerlos y borrarlos. Solo para el servidor.
 import 'server-only';
 import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '@/db';
@@ -16,7 +16,7 @@ const DELETE_AFTER_DAYS = 30;
 /** Discos que han salido hace menos de estos días. No más que DELETE_AFTER_DAYS: un aviso ya leído y borrado se repetiría */
 const NEW_ALBUM_DAYS = 30;
 
-type PersonKind = Exclude<NotificationKind, 'nuevo_disco'>;
+type PersonKind = Exclude<NotificationKind, 'nuevo_disco' | 'moderacion'>;
 
 /** Qué casilla de Ajustes manda en cada aviso */
 const PREFERENCE: Record<PersonKind, keyof NotificationPrefs> = {
@@ -113,7 +113,7 @@ export async function getNotifications(userId: string, limit: number, { withRequ
         id: string; type: NotificationKind; date: string; read: boolean;
         review_id: string | null; comment_id: string | null; username: string | null; image: string | null;
         title: string | null; cover: string | null; is_artist: boolean; picture: string | null;
-        new_id: string | null; new_name: string | null; new_type: 'album' | 'ep' | 'single' | null; new_cover: string | null; artist_name: string | null;
+        new_id: string | null; new_name: string | null; new_type: 'album' | 'ep' | 'single' | null; new_cover: string | null; artist_name: string | null; message: string | null;
     }>(sql`
         with shown as (
             select n.*, "user".username, "user".image, review.artist_id, review.album_id as reviewed_album_id, review.song_id
@@ -121,7 +121,7 @@ export async function getNotifications(userId: string, limit: number, { withRequ
             order by n.created_at desc, n.id
             limit ${limit}
         )
-        select shown.id, shown.type, shown.read, shown.review_id, shown.comment_id, shown.username, shown.image,
+        select shown.id, shown.type, shown.read, shown.message, shown.review_id, shown.comment_id, shown.username, shown.image,
             to_char(shown.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as date,
             coalesce(reviewed.name, song.name, artist.name) as title,
             coalesce(reviewed.cover_url, song_album.cover_url) as cover,
@@ -138,7 +138,10 @@ export async function getNotifications(userId: string, limit: number, { withRequ
         order by shown.created_at desc, shown.id
     `);
     return rows.map((row) => {
-        const base = { id: row.id, kind: row.type, date: row.date, read: row.read, albumType: row.new_type };
+        const base = { id: row.id, kind: row.type, date: row.date, read: row.read, albumType: row.new_type, message: row.message };
+        if (row.type === 'moderacion') {
+            return { ...base, from: 'RVWD', avatarUrl: '/logo.svg', title: '', coverUrl: null, href: '/rules' };
+        }
         if (row.type === 'nuevo_disco') {
             return {
                 ...base, from: row.artist_name ?? '', avatarUrl: toArtistPictureUrl(row.picture),

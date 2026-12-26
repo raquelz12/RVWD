@@ -33,13 +33,15 @@ export const user = pgTable('user', {
     /** Último cambio desde Ajustes (hay que esperar 30 días para el siguiente) */
     usernameChangedAt: timestamp({ withTimezone: true }),
 
-    // Plugin admin. Un baneo con banExpires es una suspensión temporal
+    // Plugin admin. Un baneo no deja entrar; para las suspensiones, que sí dejan, está suspendedUntil
     role: userRole().notNull().default('usuario'),
     banned: boolean().notNull().default(false),
     banReason: text(),
     banExpires: timestamp({ withTimezone: true }),
 
     // RVWD
+    /** Hasta entonces puede entrar y leer, pero no publicar ni comentar */
+    suspendedUntil: timestamp({ withTimezone: true }),
     lastName: text(),
     bio: text().notNull().default(''),
     privacy: profilePrivacy().notNull().default('publica'),

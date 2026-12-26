@@ -11,6 +11,7 @@ import { findComment } from '@/lib/comments';
 import { notify } from '@/lib/notifications';
 import { getReview } from '@/lib/reviews';
 import { requireUser } from '@/lib/session';
+import { suspensionError } from '@/lib/suspension';
 import { ACTION_FAILED, type ActionResult } from '@/lib/tryAction';
 
 const GONE = 'Este comentario ya no está disponible. Vuelve a cargar la página.';
@@ -18,6 +19,8 @@ const GONE = 'Este comentario ya no está disponible. Vuelve a cargar la página
 /** replyToId: el comentario al que se responde. Si ya es una respuesta, la nueva va al mismo hilo */
 export async function addComment(reviewId: string, value: string, replyToId: string | null): Promise<ActionResult> {
     const me = await requireUser('/feed');
+    const suspended = suspensionError(me);
+    if (suspended) return { error: suspended };
     const text = parseComment(value);
     if (!text || typeof reviewId !== 'string' || (replyToId !== null && typeof replyToId !== 'string')) return { error: ACTION_FAILED };
     // Solo quien puede ver la RVW
@@ -46,6 +49,8 @@ const isMine = (commentId: string, userId: string) =>
 
 export async function updateComment(commentId: string, value: string): Promise<ActionResult> {
     const me = await requireUser('/feed');
+    const suspended = suspensionError(me);
+    if (suspended) return { error: suspended };
     const text = parseComment(value);
     if (!text || typeof commentId !== 'string') return { error: ACTION_FAILED };
     const updated = await db
@@ -64,7 +69,7 @@ export async function deleteComment(commentId: string): Promise<ActionResult> {
     if (typeof commentId !== 'string') return { error: ACTION_FAILED };
     const deleted = await db
         .update(comment)
-        .set({ status: 'eliminada' })
+        .set({ status: 'eliminada', deletedAt: new Date(), deletedByAuthor: true })
         .where(isMine(commentId, me.id))
         .returning({ id: comment.id });
     if (deleted.length === 0) return { error: GONE };

@@ -63,11 +63,11 @@ export default function AdminDialog({
     );
 }
 
-// TODO: con backend, el aviso por correo se enviará con la acción
+/** Los avisos van a la campana. TODO (paso 7): también por correo */
 export function NotifyCheckbox({
     checked,
     onChange,
-    label = 'Avisar al usuario por correo.',
+    label = 'Avisar al usuario.',
 }: {
     checked: boolean;
     onChange: (value: boolean) => void;

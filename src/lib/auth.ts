@@ -18,19 +18,15 @@ import {
 } from '@/app/lib/accountRules';
 import { PASSWORD_MIN_LENGTH } from '@/app/lib/passwordReset';
 import { CONTACT_EMAIL } from '@/app/lib/siteSettings';
-import { formatDay } from './dates';
 import { sendEmail } from './email';
 import { generateUsername } from './username';
 
 // Sin las claves de Google (ver .env.example) todo lo demás funciona igual
 const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
 
-/** Lo que ve al entrar una cuenta baneada (sin fecha de fin) o suspendida (con ella) */
-function bannedMessage(banExpires: unknown): string {
-    const help = `Si crees que es un error, escríbenos a ${CONTACT_EMAIL}.`;
-    if (!banExpires) return `Tu cuenta está baneada. ${help}`;
-    return `Tu cuenta está suspendida hasta el ${formatDay(new Date(banExpires as string | Date))}. ${help}`;
-}
+/** Lo que ve al intentar entrar una cuenta baneada. Las suspendidas sí entran, pero no publican (src/lib/suspension.ts) */
+const bannedMessage = (reason: unknown) =>
+    `Tu cuenta está baneada.${typeof reason === 'string' && reason ? ` Motivo: ${reason}.` : ''} Si crees que es un error, escríbenos a ${CONTACT_EMAIL}.`;
 
 export const auth = betterAuth({
     database: drizzleAdapter(db, {
@@ -114,6 +110,7 @@ export const auth = betterAuth({
             lastLoginAt: { type: 'date', required: false, input: false },
             onboardedAt: { type: 'date', required: false, input: false },
             deactivatedAt: { type: 'date', required: false, input: false },
+            suspendedUntil: { type: 'date', required: false, input: false },
         },
     },
 
@@ -156,7 +153,7 @@ export const auth = betterAuth({
             // Los mismos valores que el enum user_role de la base de datos
             defaultRole: 'usuario',
             adminRoles: ['admin'],
-            bannedUserMessage: (user) => bannedMessage(user.banExpires),
+            bannedUserMessage: (user) => bannedMessage(user.banReason),
         }),
         // Siempre el último: deja que las Server Actions pongan las cookies de sesión
         nextCookies(),
