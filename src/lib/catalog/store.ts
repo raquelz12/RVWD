@@ -7,7 +7,7 @@ import { album, albumSong, artist, song } from '@/db/schema';
 import { fold } from '@/utils/fold';
 import { chunk } from './http';
 import { fetchArtistPictures, fetchCommonsPictures, fetchCoverUrls, type ArtistPicture } from './images';
-import { fetchAlbums, fetchAlbumSongs, fetchArtists, type MbAlbum, type MbArtist, type MbFoundSong } from './musicbrainz';
+import { fetchAlbums, fetchAlbumSongs, fetchArtists, MusicBrainzBusyError, type MbAlbum, type MbArtist, type MbFoundSong } from './musicbrainz';
 
 const ROWS_PER_INSERT = 200;
 
@@ -87,7 +87,10 @@ export async function syncArtistAlbums(artists: { id: string; mbid: string }[]):
             set: {
                 name: sql`excluded.name`,
                 type: sql`excluded.type`,
-                releaseDate: sql`excluded.release_date`,
+                // Con las canciones ya traídas puede ser la de la edición de verdad: la de MusicBrainz sería la de una provisional
+                releaseDate: sql`case
+                    when ${album.songsSyncedAt} is not null and ${album.releaseDate} > excluded.release_date then ${album.releaseDate}
+                    else excluded.release_date end`,
                 // La que ya tiene puede ser nuestra copia (src/lib/catalog/coverCopies.ts)
                 coverUrl: sql`coalesce(${album.coverUrl}, excluded.cover_url)`,
                 updatedAt: new Date(),
@@ -129,11 +132,33 @@ async function adoptFoundSongs(albumId: string, songs: { mbid: string; name: str
     }
 }
 
+/**
+ * Borra las canciones que estaban en la lista de un disco y ya no están (eran provisionales o se han corregido).
+ * Se quedan las que están en otro disco y las que alguien ha reseñado o tiene en favs o en su top
+ */
+async function deleteDroppedSongs(previous: string[], current: string[]): Promise<void> {
+    const dropped = previous.filter((songId) => !current.includes(songId));
+    if (dropped.length === 0) return;
+    await db.delete(song).where(and(
+        inArray(song.id, dropped),
+        ...['album_song', 'review', 'fav_song', 'top_song'].map(
+            (table) => sql`not exists (select 1 from ${sql.raw(table)} x where x.song_id = ${song.id})`,
+        ),
+    ));
+}
+
 /** Trae las canciones de un disco. Devuelve cuántas */
 export async function syncAlbumSongs(target: { id: string; mbid: string; releaseDate: string | null }): Promise<number> {
-    const songs = await fetchAlbumSongs(target.mbid);
-    const markSynced = db.update(album).set({ songsSyncedAt: new Date() }).where(eq(album.id, target.id));
+    const { songs, isProvisional, releaseDate: realDate } = await fetchAlbumSongs(target.mbid);
+    const releaseDate = realDate ?? target.releaseDate;
+    const markSynced = db.update(album).set({ songsSyncedAt: new Date(), releaseDate }).where(eq(album.id, target.id));
+    const previous = (await db.select({ id: albumSong.songId }).from(albumSong).where(eq(albumSong.albumId, target.id))).map((row) => row.id);
     if (songs.length === 0) {
+        // Si no hay ninguna edición se deja la lista que hubiera; si solo las hay provisionales, no vale
+        if (isProvisional) {
+            await db.delete(albumSong).where(eq(albumSong.albumId, target.id));
+            await deleteDroppedSongs(previous, []);
+        }
         await markSynced;
         return 0;
     }
@@ -147,7 +172,7 @@ export async function syncAlbumSongs(target: { id: string; mbid: string; release
             durationMs: s.durationMs,
             artistId: artistIds.get(s.artist.mbid)!,
             albumId: target.id,
-            releaseDate: target.releaseDate,
+            releaseDate,
         })))
         .onConflictDoUpdate({
             target: song.mbid,
@@ -156,6 +181,8 @@ export async function syncAlbumSongs(target: { id: string; mbid: string; release
                 durationMs: sql`coalesce(excluded.duration_ms, ${song.durationMs})`,
                 // Si ya se enseñaba con otro disco, se queda con ese
                 albumId: sql`coalesce(${song.albumId}, excluded.album_id)`,
+                releaseDate: sql`case when ${song.albumId} is distinct from excluded.album_id and ${song.albumId} is not null
+                    then ${song.releaseDate} else excluded.release_date end`,
                 updatedAt: new Date(),
             },
         })
@@ -170,7 +197,34 @@ export async function syncAlbumSongs(target: { id: string; mbid: string; release
             .onConflictDoNothing(),
         markSynced,
     ]);
+    await deleteDroppedSongs(previous, [...songIds.values()]);
     return songs.length;
+}
+
+/** Los discos salidos hace menos de esto (o que aún no han salido) pueden cambiar de canciones */
+const RECENT_DAYS = 90;
+
+/** Vuelve a mirar las canciones de un disco reciente o sin lista, como mucho una vez al día. Para después de contestar */
+export async function recheckAlbumSongs(albumId: string): Promise<void> {
+    // Se marca antes de pedirlas: si lo abren varios a la vez, solo se piden una
+    const [target] = await db
+        .update(album)
+        .set({ songsSyncedAt: new Date() })
+        .where(and(
+            eq(album.id, albumId),
+            sql`${album.songsSyncedAt} < now() - interval '1 day'`,
+            or(
+                sql`${album.releaseDate} > current_date - ${RECENT_DAYS}::int`,
+                sql`not exists (select 1 from album_song x where x.album_id = ${album.id})`,
+            ),
+        ))
+        .returning({ id: album.id, mbid: album.mbid, releaseDate: album.releaseDate });
+    if (!target) return;
+    try {
+        await syncAlbumSongs(target);
+    } catch (error) {
+        if (!(error instanceof MusicBrainzBusyError)) console.error('No se han podido revisar las canciones de un disco', error);
+    }
 }
 
 // ---------- Lo que encuentra el buscador ----------

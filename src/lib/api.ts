@@ -10,6 +10,7 @@ import { artistPicture, toArtistPictureUrl } from './catalog/artistPicture';
 import { toCoverUrl } from './catalog/coverUrl';
 import { MusicBrainzBusyError } from './catalog/musicbrainz';
 import { syncAlbumSongs, syncArtistAlbums } from './catalog/store';
+import { isUniqueAlbum } from './catalog/uniqueAlbum';
 import { hasFav } from './favs';
 import { COUNTED, getTopReviews } from './reviews';
 import { getSessionUser } from './session';
@@ -79,7 +80,7 @@ async function getTopAlbums(owner: ArtistSummary, types: ('album' | 'ep' | 'sing
             score: albumScore,
         })
         .from(album)
-        .where(and(eq(album.artistId, owner.id), inArray(album.type, types)))
+        .where(and(eq(album.artistId, owner.id), inArray(album.type, types), isUniqueAlbum))
         .orderBy(sql`${albumScore} desc nulls last`, sql`${album.releaseDate} desc nulls last`)
         .limit(TOP);
     return rows.map((row) => ({ ...row, coverUrl: toCoverUrl(row.coverUrl), artist: owner }));
