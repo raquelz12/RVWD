@@ -6,6 +6,7 @@ import Button from '../../../components/Button/Button';
 import Input from '../../../components/Input/Input';
 import TextArea from '../../../components/TextArea/TextArea';
 import Select from '../../../components/Select/Select';
+import { CONTACT_EMAIL } from '../lib/siteSettings';
 import '@/styles/text-page.css';
 import '@/styles/forms.css';
 import './contact.css';
@@ -119,7 +120,7 @@ export default function ContactPage() {
                 <section className="form-page-column" aria-labelledby="contact-email-title">
                     <h2 id="contact-email-title" className="block-title">¿Prefieres el email?</h2>
                     <p className="contact-text">Si lo prefieres, puedes contactarnos mandando un email a:</p>
-                    <a href="mailto:rvwd@gmail.com" className="contact-email inline-link">rvwd@gmail.com</a>
+                    <a href={`mailto:${CONTACT_EMAIL}`} className="contact-email inline-link">{CONTACT_EMAIL}</a>
                     <p className="contact-text">Si quieres denunciar contenido o a otro usuario, usa la opción de “Denunciar” de la publicación o el perfil. Así lo revisamos antes.</p>
                     <p className="contact-text">Y si tienes cualquier sugerencia que pueda ser útil te animamos a hacerlo desde el <Link href="/suggestions" className="inline-link">buzón de sugerencias</Link>.</p>
                 </section>

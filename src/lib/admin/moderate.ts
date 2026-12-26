@@ -1,11 +1,13 @@
 // Piezas de las acciones de moderación: cada una va al historial y, si toca, avisa en la campana. Solo para el servidor.
 import 'server-only';
 import { randomUUID } from 'node:crypto';
+import { after } from 'next/server';
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { db } from '@/db';
 import { moderationLog, notification, report, session, user } from '@/db/schema';
 import type { ContentType } from '@/app/lib/adminModeration';
+import { sendEmail } from '../email';
 
 export type Statement = BatchItem<'pg'>;
 
@@ -23,6 +25,25 @@ export function logAction(entry: LogEntry): { logId: string; statement: Statemen
 /** Un aviso en la campana. Sin las casillas de Ajustes: los de moderación llegan siempre */
 export const notice = (userId: string | null | undefined, logId: string, message: string): Statement[] =>
     userId ? [db.insert(notification).values({ userId, type: 'moderacion', logId, message }).onConflictDoNothing()] : [];
+
+/** Lo mismo por correo, para las sanciones. Ya con la respuesta enviada: si falla, lo demás ya está hecho */
+export function emailAccountNotice(userId: string | null | undefined, message: string): void {
+    if (!userId) return;
+    after(async () => {
+        try {
+            const [owner] = await db.select({ email: user.email }).from(user).where(and(eq(user.id, userId), eq(user.emailVerified, true)));
+            if (!owner) return;
+            await sendEmail({
+                to: owner.email,
+                subject: 'Aviso sobre tu cuenta de RVWD',
+                text: message,
+                action: { label: 'Ir a Contacto', url: `${process.env.BETTER_AUTH_URL}/contact` },
+            });
+        } catch (error) {
+            console.error('No se ha podido mandar por correo un aviso de moderación', error);
+        }
+    });
+}
 
 export const REPORT_APPLIED = 'Hemos revisado tu denuncia y hemos tomado medidas. Gracias por avisarnos.';
 export const REPORT_DISMISSED = 'Hemos revisado tu denuncia y lo que nos contaste no incumple las normas. Gracias por avisarnos.';

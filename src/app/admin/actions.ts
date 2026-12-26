@@ -11,7 +11,7 @@ import {
 } from '@/app/lib/adminModeration';
 import { deleteAccountNow } from '@/lib/accountDeletion';
 import {
-    REPORT_APPLIED, REPORT_DISMISSED, applyPendingReports, banStatements, countPending, isDuplicate, logAction, notice, runAll,
+    REPORT_APPLIED, REPORT_DISMISSED, applyPendingReports, banStatements, countPending, emailAccountNotice, isDuplicate, logAction, notice, runAll,
     type Statement,
 } from '@/lib/admin/moderate';
 import { formatDay } from '@/lib/dates';
@@ -20,6 +20,7 @@ import { ACTION_FAILED, type ActionResult } from '@/lib/tryAction';
 
 const GONE = 'Ha cambiado mientras tanto. Vuelve a cargar la página.';
 const RULES = 'Puedes leer las normas y reclamar desde Contacto.';
+const bannedText = (reason: string) => `Hemos baneado tu cuenta y ya no puedes entrar. Motivo: ${reason}. Si crees que es un error, escríbenos desde Contacto.`;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const inDays = (days: number) => new Date(Date.now() + days * DAY_MS);
@@ -118,14 +119,16 @@ export async function addSanction(input: SanctionInput): Promise<ActionResult> {
     const about = `por ${reasonLabel.toLowerCase()}${content ? ` en ${content.name}` : ''}`;
     let message = `Has recibido un aviso ${about}. Con ${MAX_SANCTIONS} sanciones se cierra la cuenta. ${RULES}`;
     if (type === 'baneo') {
-        statements.push(...banStatements(target.id, `${MAX_SANCTIONS} sanciones, la última por ${reasonLabel.toLowerCase()}`));
+        const banReason = `${MAX_SANCTIONS} sanciones, la última por ${reasonLabel.toLowerCase()}`;
+        statements.push(...banStatements(target.id, banReason));
+        message = bannedText(banReason);
     } else if (type === 'suspension') {
         // Si ya estaba suspendida más días, se quedan
         const until = new Date(Math.max(inDays(AUTO_SUSPEND_DAYS).getTime(), target.suspendedUntil?.getTime() ?? 0));
         statements.push(db.update(user).set({ suspendedUntil: until }).where(eq(user.id, target.id)));
         message = `Has recibido una sanción ${about}. No puedes publicar ni comentar hasta el ${formatDay(until)}. ${RULES}`;
     }
-    // A una cuenta baneada se le dice al intentar entrar
+    // Una cuenta baneada no puede ver la campana: se le dice por correo y al intentar entrar
     if (input.notify === true && type !== 'baneo') statements.push(...notice(target.id, log.logId, message));
 
     if (fromReport?.isPending) {
@@ -138,6 +141,7 @@ export async function addSanction(input: SanctionInput): Promise<ActionResult> {
         statements.push(...applyPendingReports(content.type, content.id, admin.id, await countPending(content.type, content.id)));
     }
     await runAll(statements);
+    if (input.notify === true) emailAccountNotice(target.id, message);
     refresh();
     return {};
 }
@@ -149,12 +153,14 @@ export async function removeSanction(sanctionId: string, notify: boolean): Promi
     const [found] = await db.select().from(sanction).where(and(eq(sanction.id, sanctionId), gt(sanction.expiresAt, new Date())));
     if (!found) return { error: GONE };
     const reason = sanctionReasonLabel(found.reason).toLowerCase();
+    const message = `Hemos quitado tu sanción por ${reason}.`;
     const log = logAction({ adminId: admin.id, userId: found.userId, action: `Sanción por ${reason} quitada` });
     await runAll([
         log.statement,
         db.update(sanction).set({ expiresAt: new Date() }).where(eq(sanction.id, sanctionId)),
-        ...(notify === true ? notice(found.userId, log.logId, `Hemos quitado tu sanción por ${reason}.`) : []),
+        ...(notify === true ? notice(found.userId, log.logId, message) : []),
     ]);
+    if (notify === true) emailAccountNotice(found.userId, message);
     refresh();
     return {};
 }
@@ -166,14 +172,14 @@ export async function suspendUser(userId: string, days: string, notify: boolean)
     if (!SUSPEND_DURATIONS.some((option) => option.value === days)) return { error: ACTION_FAILED };
     if (target.banned) return { error: GONE };
     const until = inDays(Number(days));
+    const message = `Hemos suspendido tu cuenta: no puedes publicar ni comentar hasta el ${formatDay(until)}. ${RULES}`;
     const log = logAction({ adminId: admin.id, userId, action: `Cuenta suspendida ${days} días` });
     await runAll([
         log.statement,
         db.update(user).set({ suspendedUntil: until }).where(eq(user.id, userId)),
-        ...(notify === true
-            ? notice(userId, log.logId, `Hemos suspendido tu cuenta: no puedes publicar ni comentar hasta el ${formatDay(until)}. ${RULES}`)
-            : []),
+        ...(notify === true ? notice(userId, log.logId, message) : []),
     ]);
+    if (notify === true) emailAccountNotice(userId, message);
     refresh();
     return {};
 }
@@ -188,6 +194,7 @@ export async function banUser(userId: string, reason: string): Promise<ActionRes
         logAction({ adminId: admin.id, userId, action: 'Cuenta baneada', note: label }).statement,
         ...banStatements(userId, label),
     ]);
+    emailAccountNotice(userId, bannedText(label));
     refresh();
     return {};
 }
@@ -197,12 +204,14 @@ export async function reactivateUser(userId: string, notify: boolean): Promise<A
     const admin = await requireAdmin();
     const { target, error } = await findTarget(userId, admin.id);
     if (!target) return { error };
+    const message = 'Tu cuenta vuelve a estar activa: ya puedes publicar y comentar.';
     const log = logAction({ adminId: admin.id, userId, action: target.banned ? 'Baneo quitado' : 'Suspensión levantada' });
     await runAll([
         log.statement,
         db.update(user).set({ banned: false, banReason: null, banExpires: null, suspendedUntil: null }).where(eq(user.id, userId)),
-        ...(notify === true ? notice(userId, log.logId, 'Tu cuenta vuelve a estar activa: ya puedes publicar y comentar.') : []),
+        ...(notify === true ? notice(userId, log.logId, message) : []),
     ]);
+    if (notify === true) emailAccountNotice(userId, message);
     refresh();
     return {};
 }

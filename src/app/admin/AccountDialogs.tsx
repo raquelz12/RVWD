@@ -178,7 +178,7 @@ function OtherDialog({ user, dialog, onClose }: { user: AdminPerson; dialog: Exc
             <AdminDialog
                 {...common}
                 title={`¿Banear a ${firstName}?`}
-                text="Se cerrarán sus sesiones y no podrá entrar hasta que se le quite el baneo. Al intentarlo verá el motivo."
+                text="Se cerrarán sus sesiones y no podrá entrar hasta que se le quite el baneo. Verá el motivo al intentarlo y en un correo."
                 confirmLabel="Confirmar baneo"
                 danger
                 onConfirm={() => {

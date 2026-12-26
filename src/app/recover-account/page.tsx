@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { deletionDate } from '@/lib/accountDeletion';
+import { canSendEmail } from '@/lib/email';
 import { formatDay } from '@/lib/dates';
 import { requireSession } from '@/lib/session';
 import RecoverAccount from './RecoverAccount';
@@ -21,7 +22,7 @@ export default function RecoverAccountPage() {
 }
 
 async function Recover() {
-    const { username, deactivatedAt } = await requireSession('/recover-account');
+    const { username, email, deactivatedAt } = await requireSession('/recover-account');
     if (!deactivatedAt) redirect('/feed');
-    return <RecoverAccount username={username} deletedOn={formatDay(deletionDate(deactivatedAt))} />;
+    return <RecoverAccount username={username} email={canSendEmail ? email : null} deletedOn={formatDay(deletionDate(deactivatedAt))} />;
 }

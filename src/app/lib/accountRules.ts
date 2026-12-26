@@ -25,3 +25,4 @@ export const AVATAR_MAX_BYTES = 800 * 1024;
 /** Lo que duran los enlaces de los correos, en segundos (los textos de las pantallas dicen lo mismo) */
 export const VERIFY_LINK_SECONDS = 24 * 60 * 60;
 export const RESET_LINK_SECONDS = 60 * 60;
+export const RECOVERY_LINK_SECONDS = 60 * 60;
