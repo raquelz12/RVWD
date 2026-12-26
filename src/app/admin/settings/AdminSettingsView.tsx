@@ -14,7 +14,7 @@ import Toggle from '../../../../components/Toggle/Toggle';
 import Select from '../../../../components/Select/Select';
 import Input from '../../../../components/Input/Input';
 import TextArea from '../../../../components/TextArea/TextArea';
-import { REPLY_SIGNATURE, REPLY_TEMPLATES, TYPE_LABEL, type InboxType } from '../inbox/mockInbox';
+import { REPLY_SIGNATURE, REPLY_TEMPLATES, TYPE_LABEL, type InboxType } from '@/app/lib/inbox';
 import { MAX_SANCTIONS } from '@/app/lib/adminModeration';
 import { formatDate, MOCK_TODAY } from '@/app/lib/adminFilters';
 import { DEFAULT_MAINTENANCE } from '@/app/lib/siteSettings';
@@ -697,7 +697,7 @@ function InboxSection({ notify }: { notify: Notify }) {
     const [signatureError, setSignatureError] = useState('');
 
     const startNew = () => {
-        setEditing({ id: '', type: 'contact', label: '', text: '' });
+        setEditing({ id: '', type: 'contacto', label: '', text: '' });
         setTemplateError('');
     };
 

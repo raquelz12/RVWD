@@ -11,18 +11,6 @@ export const DATE_OPTIONS = [
 export const MOCK_TODAY = new Date('2026-11-21T12:00:00');
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const daysAgo = (iso: string) => (MOCK_TODAY.getTime() - new Date(`${iso}T12:00:00`).getTime()) / DAY_MS;
-
-// iso: YYYY-MM-DD
-export const matchesDate = (iso: string, filter: string) => {
-    if (!filter) return true;
-    const days = daysAgo(iso);
-    if (filter === 'today') return days < 1;
-    if (filter === 'week') return days < 7;
-    if (filter === 'month') return days < 30;
-    return true;
-};
-
 export const formatDate = (iso: string) => {
     const [y, m, d] = iso.split('-');
     return `${d}/${m}/${y}`;

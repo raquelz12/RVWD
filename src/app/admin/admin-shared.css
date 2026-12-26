@@ -1207,7 +1207,7 @@
     }
 }
 
-/* color del estado de un mensaje o sugerencia (statusClass() de inbox/mockInbox.ts):
+/* color del estado de un mensaje o sugerencia (statusClass() de src/app/lib/inbox.ts):
    lo usan Bandeja, su detalle y el dashboard */
 .inbox-status.is-new {
     color: var(--primary-white);

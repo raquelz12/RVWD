@@ -6,43 +6,53 @@ import Button from '../../../components/Button/Button';
 import Input from '../../../components/Input/Input';
 import TextArea from '../../../components/TextArea/TextArea';
 import Select from '../../../components/Select/Select';
+import { sendInboxMessage } from '../actions/inbox';
+import { CATEGORIES, INBOX_EMAIL_MAX, INBOX_MESSAGE_MAX, INBOX_NAME_MAX } from '../lib/inbox';
 import { CONTACT_EMAIL } from '../lib/siteSettings';
+import { tryAction } from '@/lib/tryAction';
+import { useCurrentUser } from '@/lib/useCurrentUser';
 import '@/styles/text-page.css';
 import '@/styles/forms.css';
 import './contact.css';
 
-const MOTIVOS = [
-    { value: 'duda', label: 'Duda' },
-    { value: 'problema', label: 'Problema con mi cuenta' },
-    { value: 'colaboracion', label: 'Colaboración' },
-    { value: 'queja', label: 'Queja' },
-    { value: 'otra', label: 'Otra' },
-];
-
 export default function ContactPage() {
     const [mensaje, setMensaje] = useState('');
-    const [email, setEmail] = useState('');
-    const [name, setName] = useState('');
+    // Con sesión salen los de la cuenta, y se pueden cambiar (null: sin tocar)
+    const { user } = useCurrentUser();
+    const [typedEmail, setEmail] = useState<string | null>(null);
+    const [typedName, setName] = useState<string | null>(null);
+    const email = typedEmail ?? user?.email ?? '';
+    const name = typedName ?? user?.name ?? '';
+    const [website, setWebsite] = useState('');
     const [motivo, setMotivo] = useState('');
     // El aviso de enviado se queda hasta que se vuelve a escribir
     const [sent, setSent] = useState(false);
+    const [error, setError] = useState('');
+    const [pending, setPending] = useState(false);
 
-    const canSubmit = Boolean(name.trim() && email.trim() && motivo && mensaje.trim());
+    const canSubmit = !pending && Boolean(name.trim() && email.trim() && motivo && mensaje.trim());
 
     // Cualquier cambio en un campo quita el aviso de enviado
     const edit = <T,>(setter: (value: T) => void) => (value: T) => {
         setter(value);
         setSent(false);
+        setError('');
     };
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!canSubmit) return;
-        // TODO: enviar el mensaje cuando haya backend
-
+        setPending(true);
+        setError('');
+        const result = await tryAction(sendInboxMessage({ type: 'contacto', name, email, category: motivo, message: mensaje, website }));
+        setPending(false);
+        if (result.error) {
+            setError(result.error);
+            return;
+        }
         setMensaje('');
-        setEmail('');
-        setName('');
+        setEmail(null);
+        setName(null);
         setMotivo('');
         setSent(true);
     };
@@ -67,6 +77,7 @@ export default function ContactPage() {
                                 aria-required="true"
                                 placeholder="María García"
                                 value={name}
+                                maxLength={INBOX_NAME_MAX}
                                 onChange={(e) => edit(setName)(e.target.value)}
                             />
                         </div>
@@ -79,6 +90,7 @@ export default function ContactPage() {
                                 aria-required="true"
                                 placeholder="email@email.com"
                                 value={email}
+                                maxLength={INBOX_EMAIL_MAX}
                                 onChange={(e) => edit(setEmail)(e.target.value)}
                             />
                         </div>
@@ -86,7 +98,7 @@ export default function ContactPage() {
                             <span id="contact-reason-label" className="form-label">Motivo*</span>
                             <Select
                                 labelledBy="contact-reason-label"
-                                options={MOTIVOS}
+                                options={CATEGORIES.contacto}
                                 value={motivo}
                                 onChange={edit(setMotivo)}
                                 placeholder="Selecciona un motivo"
@@ -99,14 +111,21 @@ export default function ContactPage() {
                                 aria-required="true"
                                 placeholder="Cuéntanos de qué trata tu mensaje de forma breve..."
                                 value={mensaje}
+                                maxLength={INBOX_MESSAGE_MAX}
                                 onChange={(e) => edit(setMensaje)(e.target.value)}
                             />
+                        </div>
+                        {/* Trampa para robots: las personas no lo ven. */}
+                        <div className="form-trap" aria-hidden="true">
+                            <label htmlFor="contact-website">Página web</label>
+                            <input id="contact-website" name="website" type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
                         </div>
                         <p className="terms-conditions">
                             Al enviar este mensaje, aceptas las <a href="/legal" target="_blank" rel="noopener noreferrer" className="inline-link">condiciones de uso</a> y la <a href="/privacy" target="_blank" rel="noopener noreferrer" className="inline-link">política de privacidad</a>.
                         </p>
                         <p className="required-fields-note">* Campos obligatorios</p>
-                        <Button type="submit" className="form-page-submit" disabled={!canSubmit}>Enviar mensaje</Button>
+                        <Button type="submit" className="form-page-submit" disabled={!canSubmit}>{pending ? 'Enviando…' : 'Enviar mensaje'}</Button>
+                        {error && <p className="form-error" role="alert">{error}</p>}
                         {/* Siempre en el DOM: los lectores de pantalla solo anuncian cambios en una región que ya existía */}
                         <div role="status">
                             {sent && (

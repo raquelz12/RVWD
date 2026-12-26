@@ -15,6 +15,8 @@ export interface ListFilter {
     label: string;
     options: Option[];
     value: string;
+    /** La opción que vale cuando no se ha elegido nada, si no es "todos" */
+    defaultValue?: string;
 }
 
 interface ListToolbarProps {
@@ -80,13 +82,13 @@ export default function ListToolbar({ placeholder, query, filters, sortOptions, 
                 resultCount={resultCount}
             >
                 <div className="admin-filters-group">
-                    {filters.map(({ name, label, options, value }) => (
+                    {filters.map(({ name, label, options, value, defaultValue }) => (
                         <div key={name} className="admin-filter-field">
                             <span className="admin-filter-label">{label}</span>
                             <Select
                                 options={options}
-                                value={value}
-                                onChange={(selected) => setParams({ [name]: selected === ALL ? '' : selected })}
+                                value={value || defaultValue || ''}
+                                onChange={(selected) => setParams({ [name]: selected === ALL || selected === defaultValue ? '' : selected })}
                                 placeholder={label}
                             />
                         </div>

@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { requireAdmin } from '@/lib/session';
 import { BarChart, StatCard } from '../stats/charts';
 import { PERIODS, getStats } from '../stats/mockStats';
-import { MOCK_INBOX, isOpen, statusClass } from '../inbox/mockInbox';
+import { countInbox, getOpenSuggestions } from '@/lib/admin/inbox';
 import { countReports, getPendingReports } from '@/lib/admin/reports';
 import { REASON_LABEL, TARGET_LABEL } from '@/app/lib/adminModeration';
+import { statusClass, statusLabel } from '@/app/lib/inbox';
 import { DELETED_USER } from '@/app/lib/reviewCard';
 import { formatDate } from '@/app/lib/adminFilters';
 import '../admin-shared.css';
@@ -13,8 +14,6 @@ import '../stats/stats.css';
 import './dashboard.css';
 
 const MAX_ROWS = 5;
-
-const byNewest =(a: { createdAt: string }, b: { createdAt: string }) => b.createdAt.localeCompare(a.createdAt);
 
 export default function AdminDashboard() {
     return (
@@ -24,14 +23,13 @@ export default function AdminDashboard() {
     );
 }
 
-// Resumen del panel. TODO: las denuncias son reales; Bandeja y Estadísticas siguen con datos de prueba
+// Resumen del panel. TODO: los usuarios nuevos (Estadísticas) siguen siendo datos de prueba
 async function Dashboard() {
     // Además del layout: sin esto, el contenido llegaría en el HTML aunque se viera el 404
     const admin = await requireAdmin();
-    const [{ pending }, pendingReports] = await Promise.all([countReports(), getPendingReports(MAX_ROWS)]);
-    const openSuggestions = MOCK_INBOX.filter((m) => m.type === 'suggestion' && isOpen(m.status)).sort(byNewest);
-    const unreadContact = MOCK_INBOX.filter((m) => m.type === 'contact' && !m.read).length;
-    const unreadSuggestions = MOCK_INBOX.filter((m) => m.type === 'suggestion' && !m.read).length;
+    const [{ pending }, pendingReports, { unread }, openSuggestions] = await Promise.all([
+        countReports(), getPendingReports(MAX_ROWS), countInbox(), getOpenSuggestions(MAX_ROWS),
+    ]);
 
     const week = getStats('7d');
     const newUsers = week.community.newUsers;
@@ -46,8 +44,8 @@ async function Dashboard() {
 
             <div className="stats-cards">
                 <StatCard label="Denuncias pendientes" value={pending} href="/admin/reports" />
-                <StatCard label="Mensajes sin leer" value={unreadContact} href="/admin/inbox?tab=contact" />
-                <StatCard label="Sugerencias sin leer" value={unreadSuggestions} href="/admin/inbox?tab=suggestion" />
+                <StatCard label="Mensajes sin leer" value={unread.contacto} href="/admin/inbox?tab=contacto" />
+                <StatCard label="Sugerencias sin leer" value={unread.sugerencia} href="/admin/inbox?tab=sugerencia" />
                 <StatCard
                     label="Usuarios nuevos (7 días)"
                     value={newUsers.total}
@@ -95,7 +93,7 @@ async function Dashboard() {
                     </header>
                     {openSuggestions.length > 0 ? (
                         <ul className="dash-list">
-                            {openSuggestions.slice(0, MAX_ROWS).map((m) => (
+                            {openSuggestions.map((m) => (
                                 <li key={m.id}>
                                     <Link href={`/admin/inbox/${m.id}`} className="dash-row">
                                         <span className="dash-row-info">
@@ -104,7 +102,7 @@ async function Dashboard() {
                                                 {m.user?.username ?? m.email} · {formatDate(m.createdAt)}
                                             </span>
                                         </span>
-                                        <span className={`dash-row-status inbox-status ${statusClass(m.status)}`}>{m.status}</span>
+                                        <span className={`dash-row-status inbox-status ${statusClass(m.status)}`}>{statusLabel(m.type, m.status)}</span>
                                     </Link>
                                 </li>
                             ))}
@@ -113,7 +111,7 @@ async function Dashboard() {
                         <p className="admin-empty-message">No hay sugerencias abiertas.</p>
                     )}
                     <div className="dash-panel-foot">
-                        <Link href="/admin/inbox?tab=suggestion" className="admin-next-link">Ver todas las sugerencias</Link>
+                        <Link href="/admin/inbox?tab=sugerencia" className="admin-next-link">Ver todas las sugerencias</Link>
                     </div>
                 </section>
 

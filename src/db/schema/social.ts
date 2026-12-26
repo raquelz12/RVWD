@@ -9,7 +9,7 @@ import {
 import { user } from './auth';
 import { album, artist, song } from './catalog';
 import { createdAt, id } from './common';
-import { moderationLog } from './moderation';
+import { inboxMessage, moderationLog } from './moderation';
 
 export const contentStatus = pgEnum('content_status', ['publicada', 'oculta', 'eliminada']);
 
@@ -149,22 +149,25 @@ export const topSong = pgTable('top_song', {
 // ---------- Notificaciones ----------
 
 export const notificationType = pgEnum('notification_type', [
-    'comentario', 'respuesta', 'fav_review', 'fav_comentario', 'solicitud', 'nuevo_seguidor', 'nuevo_disco', 'moderacion',
+    'comentario', 'respuesta', 'fav_review', 'fav_comentario', 'solicitud', 'nuevo_seguidor', 'nuevo_disco', 'moderacion', 'sugerencia',
 ]);
 
 export const notification = pgTable('notification', {
     id: id(),
     /** Quien la recibe */
     userId: text().notNull().references(() => user.id, { onDelete: 'cascade' }),
-    /** Quien la provoca; null en los discos nuevos de un artista y en los avisos de moderación */
+    /** Quien la provoca; null en los discos nuevos de un artista y en lo que manda RVWD (moderación y sugerencias) */
     actorId: text().references(() => user.id, { onDelete: 'cascade' }),
     type: notificationType().notNull(),
     reviewId: text().references(() => review.id, { onDelete: 'cascade' }),
     commentId: text().references(() => comment.id, { onDelete: 'cascade' }),
     /** El disco nuevo de un artista con avisos activados */
     albumId: text().references(() => album.id, { onDelete: 'cascade' }),
-    /** Solo en los de moderación: la acción que lo provoca y el texto que se enseña */
+    /** Solo en los de moderación: la acción que lo provoca */
     logId: text().references((): AnyPgColumn => moderationLog.id, { onDelete: 'cascade' }),
+    /** La sugerencia que ha cambiado de estado */
+    inboxId: text().references((): AnyPgColumn => inboxMessage.id, { onDelete: 'cascade' }),
+    /** El texto que se enseña en los de moderación y sugerencias */
     message: text(),
     read: boolean().notNull().default(false),
     /** A los 30 días se borra */
@@ -173,5 +176,5 @@ export const notification = pgTable('notification', {
 }, (t) => [
     index().on(t.userId, t.createdAt),
     // El mismo aviso no se repite aunque se quite y se vuelva a poner un fav
-    unique('notification_once').on(t.userId, t.actorId, t.type, t.reviewId, t.commentId, t.albumId, t.logId).nullsNotDistinct(),
+    unique('notification_once').on(t.userId, t.actorId, t.type, t.reviewId, t.commentId, t.albumId, t.logId, t.inboxId).nullsNotDistinct(),
 ]);

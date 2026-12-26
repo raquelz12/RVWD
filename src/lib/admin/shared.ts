@@ -18,7 +18,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const dayOf = (column: SQL) => sql`to_char(${column} at time zone 'Europe/Madrid', 'YYYY-MM-DD')`;
 
 /** Días de calendario desde hoy: negativo si ya ha pasado */
-const daysUntil = (day: string) => Math.round((Date.parse(day) - Date.parse(toDay(new Date()))) / DAY_MS);
+export const daysUntil = (day: string) => Math.round((Date.parse(day) - Date.parse(toDay(new Date()))) / DAY_MS);
 
 export const direction = (dir: SortDir) => (dir === 'asc' ? sql`asc` : sql`desc`);
 
