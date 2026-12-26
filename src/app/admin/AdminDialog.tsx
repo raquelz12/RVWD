@@ -63,7 +63,7 @@ export default function AdminDialog({
     );
 }
 
-/** Los avisos van a la campana. TODO (paso 7): también por correo */
+/** Los avisos van a la campana. Los de sanciones, suspensiones y baneos, también por correo */
 export function NotifyCheckbox({
     checked,
     onChange,

@@ -2,6 +2,7 @@
 // Lee BETTER_AUTH_SECRET y BETTER_AUTH_URL de las variables de entorno.
 import 'server-only';
 import { betterAuth } from 'better-auth';
+import { after } from 'next/server';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { nextCookies } from 'better-auth/next-js';
@@ -48,8 +49,8 @@ export const auth = betterAuth({
             await sendEmail({
                 to: user.email,
                 subject: 'Cambia tu contraseña de RVWD',
-                text: 'Has pedido cambiar tu contraseña. El enlace caduca en 1 hora. Si no has sido tú, ignora este correo.',
-                url,
+                text: 'Has pedido cambiar tu contraseña. El enlace caduca en 1 hora.\n\nSi no has sido tú, ignora este correo.',
+                action: { label: 'Cambiar mi contraseña', url },
             });
         },
     },
@@ -64,8 +65,8 @@ export const auth = betterAuth({
             await sendEmail({
                 to: user.email,
                 subject: 'Confirma tu email en RVWD',
-                text: 'Confirma tu email con el enlace. Caduca en 24 horas.',
-                url,
+                text: 'Confirma que este email es tuyo. El enlace caduca en 24 horas.\n\nSi no has sido tú, ignora este correo.',
+                action: { label: 'Confirmar mi email', url },
             });
         },
     },
@@ -93,6 +94,9 @@ export const auth = betterAuth({
                   },
               }
             : {},
+
+    // Los correos se mandan ya con la respuesta enviada: lo que tarda no dice si un email tiene cuenta
+    advanced: { backgroundTasks: { handler: (task) => after(() => task) } },
 
     // Errores al volver de Google que no traen su propia página
     onAPIError: { errorURL: '/auth-error' },
@@ -127,8 +131,8 @@ export const auth = betterAuth({
             await sendEmail({
                 to: session.user.email,
                 subject: 'Han pedido cambiar el email de tu cuenta de RVWD',
-                text: `Si has sido tú, abre el enlace que hemos enviado al email nuevo. Hasta entonces sigue valiendo este. Si no has sido tú, cambia tu contraseña cuanto antes y escríbenos a ${CONTACT_EMAIL}.`,
-            });
+                text: `Si has sido tú, abre el enlace que hemos enviado al email nuevo. Hasta entonces sigue valiendo este.\n\nSi no has sido tú, cambia tu contraseña cuanto antes y escríbenos a ${CONTACT_EMAIL}.`,
+            }).catch((error) => console.error('No se ha podido avisar del cambio de email', error));
         }),
     },
 
