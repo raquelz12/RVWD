@@ -9,6 +9,7 @@ import {
 import { user } from './auth';
 import { album, artist, song } from './catalog';
 import { createdAt, id } from './common';
+import { moderationLog } from './moderation';
 
 export const contentStatus = pgEnum('content_status', ['publicada', 'oculta', 'eliminada']);
 
@@ -25,6 +26,10 @@ export const review = pgTable('review', {
     title: text().notNull(),
     text: text().notNull(),
     status: contentStatus().notNull().default('publicada'),
+    /** Cuándo se eliminó: a los 90 días se borra del todo (src/lib/contentRetention.ts) */
+    deletedAt: timestamp({ withTimezone: true }),
+    /** La eliminó quien la escribió, no un admin: no se puede restaurar */
+    deletedByAuthor: boolean().notNull().default(false),
     /** La escribió una cuenta privada ya eliminada: no la ve nadie, pero cuenta en la media */
     authorWasPrivate: boolean().notNull().default(false),
     createdAt: createdAt(),
@@ -52,6 +57,10 @@ export const comment = pgTable('comment', {
     parentId: text().references((): AnyPgColumn => comment.id, { onDelete: 'cascade' }),
     text: text().notNull(),
     status: contentStatus().notNull().default('publicada'),
+    /** Cuándo se eliminó: a los 90 días se borra del todo (src/lib/contentRetention.ts) */
+    deletedAt: timestamp({ withTimezone: true }),
+    /** La eliminó quien la escribió, no un admin: no se puede restaurar */
+    deletedByAuthor: boolean().notNull().default(false),
     createdAt: createdAt(),
     editedAt: timestamp({ withTimezone: true }),
 }, (t) => [
@@ -140,20 +149,23 @@ export const topSong = pgTable('top_song', {
 // ---------- Notificaciones ----------
 
 export const notificationType = pgEnum('notification_type', [
-    'comentario', 'respuesta', 'fav_review', 'fav_comentario', 'solicitud', 'nuevo_seguidor', 'nuevo_disco',
+    'comentario', 'respuesta', 'fav_review', 'fav_comentario', 'solicitud', 'nuevo_seguidor', 'nuevo_disco', 'moderacion',
 ]);
 
 export const notification = pgTable('notification', {
     id: id(),
     /** Quien la recibe */
     userId: text().notNull().references(() => user.id, { onDelete: 'cascade' }),
-    /** Quien la provoca; null en los discos nuevos de un artista */
+    /** Quien la provoca; null en los discos nuevos de un artista y en los avisos de moderación */
     actorId: text().references(() => user.id, { onDelete: 'cascade' }),
     type: notificationType().notNull(),
     reviewId: text().references(() => review.id, { onDelete: 'cascade' }),
     commentId: text().references(() => comment.id, { onDelete: 'cascade' }),
     /** El disco nuevo de un artista con avisos activados */
     albumId: text().references(() => album.id, { onDelete: 'cascade' }),
+    /** Solo en los de moderación: la acción que lo provoca y el texto que se enseña */
+    logId: text().references((): AnyPgColumn => moderationLog.id, { onDelete: 'cascade' }),
+    message: text(),
     read: boolean().notNull().default(false),
     /** A los 30 días se borra */
     readAt: timestamp({ withTimezone: true }),
@@ -161,5 +173,5 @@ export const notification = pgTable('notification', {
 }, (t) => [
     index().on(t.userId, t.createdAt),
     // El mismo aviso no se repite aunque se quite y se vuelva a poner un fav
-    unique('notification_once').on(t.userId, t.actorId, t.type, t.reviewId, t.commentId, t.albumId).nullsNotDistinct(),
+    unique('notification_once').on(t.userId, t.actorId, t.type, t.reviewId, t.commentId, t.albumId, t.logId).nullsNotDistinct(),
 ]);

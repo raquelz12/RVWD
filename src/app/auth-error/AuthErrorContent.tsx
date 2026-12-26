@@ -2,6 +2,7 @@
 
 import Button from '../../../components/Button/Button';
 import { useModal } from '@/context/ModalContext';
+import { CONTACT_EMAIL } from '../lib/siteSettings';
 
 interface ErrorText {
     title: string;
@@ -30,6 +31,12 @@ const ERRORS: Record<string, ErrorText> = {
         text: 'Ya hay una cuenta con ese correo, pero está sin confirmar. Abre el enlace que te enviamos al registrarte y después podrás entrar con Google.',
         modal: 'login',
         action: 'Iniciar sesión',
+    },
+    banned: {
+        title: 'Tu cuenta está baneada',
+        text: `No puedes entrar con ella. Si crees que es un error, escríbenos a ${CONTACT_EMAIL}.`,
+        modal: 'login',
+        action: 'Entrar con otra cuenta',
     },
     access_denied: {
         title: 'Has cancelado la entrada con Google',

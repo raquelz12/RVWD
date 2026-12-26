@@ -517,6 +517,7 @@
 }
 
 .admin-pagination .page-btn {
+    text-decoration: none;
     background: none;
     border: none;
     color: rgba(255, 255, 255, 0.65);
@@ -786,6 +787,11 @@
     color: var(--warning);
 }
 
+.admin-detail-status.status-cerrado,
+.admin-detail-user-status.status-cerrado {
+    color: var(--text-secondary);
+}
+
 .admin-detail-status.status-baneado,
 .admin-detail-user-status.status-baneado {
     color: var(--danger-red);
@@ -1033,6 +1039,17 @@
 
 .sanction-link:hover {
     color: var(--primary-red);
+}
+
+/* aviso dentro de un texto: pendientes, ha cambiado... */
+.content-pending-text {
+    color: var(--danger-red);
+    font-weight: 600;
+}
+
+/* historial de moderación: mismo aspecto que las sanciones, algo más junto */
+.admin-history-list {
+    gap: 2.2rem;
 }
 
 .sanctions-footnote {

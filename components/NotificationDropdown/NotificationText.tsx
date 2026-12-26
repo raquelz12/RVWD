@@ -13,7 +13,8 @@ const NEW_ALBUM = { album: 'un disco nuevo', ep: 'un EP nuevo', single: 'un sing
 
 // Texto de una notificación: lo comparten la página /notifications y el desplegable de la campana
 export default function NotificationText({ notif, className }: { notif: NotificationItem; className?: string }) {
-    const { kind, title, albumType } = notif;
+    const { kind, title, albumType, message } = notif;
+    if (kind === 'moderacion') return <p className={className}>{message}</p>;
     if (kind === 'solicitud') return <p className={className}>Ha solicitado seguirte</p>;
     if (kind === 'nuevo_seguidor') return <p className={className}>Ha empezado a seguirte</p>;
     if (kind === 'nuevo_disco') return <p className={className}>Ha sacado {NEW_ALBUM[albumType ?? 'album']}: <strong>{title}</strong></p>;

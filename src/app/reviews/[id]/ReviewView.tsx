@@ -99,7 +99,7 @@ export default function ReviewView({ review, comments, moreCommentsHref }: Revie
                   {
                       label: 'Denunciar',
                       danger: true,
-                      onClick: () => openReport({ type: 'RVW', id: reviewId, author }),
+                      onClick: () => openReport({ type: 'rvw', id: reviewId, author }),
                   },
               ]),
     ];

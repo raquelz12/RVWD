@@ -4,16 +4,15 @@ import { requireAdmin } from '@/lib/session';
 import { BarChart, StatCard } from '../stats/charts';
 import { PERIODS, getStats } from '../stats/mockStats';
 import { MOCK_INBOX, isOpen, statusClass } from '../inbox/mockInbox';
-import { MOCK_REPORTS } from '../reports/mockReports';
-import { MOCK_USERS } from '../users/mockUsers';
+import { countReports, getPendingReports } from '@/lib/admin/reports';
+import { REASON_LABEL, TARGET_LABEL } from '@/app/lib/adminModeration';
+import { DELETED_USER } from '@/app/lib/reviewCard';
 import { formatDate } from '@/app/lib/adminFilters';
 import '../admin-shared.css';
 import '../stats/stats.css';
 import './dashboard.css';
 
 const MAX_ROWS = 5;
-
-const usernameOf = (userId: string) => MOCK_USERS.find((u) => u.id === userId)?.username ?? '';
 
 const byNewest =(a: { createdAt: string }, b: { createdAt: string }) => b.createdAt.localeCompare(a.createdAt);
 
@@ -25,11 +24,11 @@ export default function AdminDashboard() {
     );
 }
 
-// Resumen del panel: todo sale de los mismos datos de prueba que Denuncias, Bandeja y Estadísticas
+// Resumen del panel. TODO: las denuncias son reales; Bandeja y Estadísticas siguen con datos de prueba
 async function Dashboard() {
     // Además del layout: sin esto, el contenido llegaría en el HTML aunque se viera el 404
     const admin = await requireAdmin();
-    const pendingReports = MOCK_REPORTS.filter((r) => r.status === 'En revisión').sort(byNewest);
+    const [{ pending }, pendingReports] = await Promise.all([countReports(), getPendingReports(MAX_ROWS)]);
     const openSuggestions = MOCK_INBOX.filter((m) => m.type === 'suggestion' && isOpen(m.status)).sort(byNewest);
     const unreadContact = MOCK_INBOX.filter((m) => m.type === 'contact' && !m.read).length;
     const unreadSuggestions = MOCK_INBOX.filter((m) => m.type === 'suggestion' && !m.read).length;
@@ -46,7 +45,7 @@ async function Dashboard() {
             </header>
 
             <div className="stats-cards">
-                <StatCard label="Denuncias pendientes" value={pendingReports.length} href="/admin/reports" />
+                <StatCard label="Denuncias pendientes" value={pending} href="/admin/reports" />
                 <StatCard label="Mensajes sin leer" value={unreadContact} href="/admin/inbox?tab=contact" />
                 <StatCard label="Sugerencias sin leer" value={unreadSuggestions} href="/admin/inbox?tab=suggestion" />
                 <StatCard
@@ -67,13 +66,13 @@ async function Dashboard() {
                     </header>
                     {pendingReports.length > 0 ? (
                         <ul className="dash-list">
-                            {pendingReports.slice(0, MAX_ROWS).map((r) => (
+                            {pendingReports.map((r) => (
                                 <li key={r.id}>
                                     <Link href={`/admin/reports/${r.id}`} className="dash-row">
                                         <span className="dash-row-info">
-                                            <span className="dash-row-title">{r.reason}</span>
+                                            <span className="dash-row-title">{REASON_LABEL[r.reason]}</span>
                                             <span className="dash-row-meta">
-                                                {r.contentType} de {usernameOf(r.userId)} · {formatDate(r.createdAt)}
+                                                {TARGET_LABEL[r.type]} de {r.user?.username ?? DELETED_USER} · {formatDate(r.createdAt)}
                                             </span>
                                         </span>
                                         <span className="admin-chevron" aria-hidden="true">›</span>

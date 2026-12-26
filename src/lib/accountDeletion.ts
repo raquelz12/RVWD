@@ -40,6 +40,16 @@ export async function deleteExpiredAccounts(): Promise<{ deleted: number; failed
     return result;
 }
 
+/** La que elimina un admin: al momento, con sus RVWs y comentarios */
+export async function deleteAccountNow(userId: string): Promise<void> {
+    const now = new Date();
+    await db.batch([
+        db.update(user).set({ deactivatedAt: now, deleteContent: true }).where(eq(user.id, userId)),
+        db.delete(session).where(eq(session.userId, userId)),
+    ]);
+    if (!(await deleteForever(userId, now))) throw new Error('No se ha podido borrar la cuenta');
+}
+
 /** false si la han recuperado mientras tanto */
 async function deleteForever(userId: string, limit: Date): Promise<boolean> {
     // Cada paso vuelve a mirar que siga cerrada, y el primero bloquea la fila: no se puede recuperar a mitad
@@ -64,7 +74,7 @@ async function deleteForever(userId: string, limit: Date): Promise<boolean> {
         db.delete(review).where(inArray(review.authorId, contentOwner())),
         db.delete(comment).where(and(inArray(comment.authorId, contentOwner()), sql`${comment.id} not in ${withOthersReplies}`)),
         // Los que quedan se vacían ("Comentario eliminado") para no llevarse las respuestas de los demás
-        db.update(comment).set({ text: '', status: 'eliminada' }).where(inArray(comment.authorId, contentOwner())),
+        db.update(comment).set({ text: '', status: 'eliminada', deletedAt: new Date(), deletedByAuthor: true }).where(inArray(comment.authorId, contentOwner())),
         // Las RVWs de una cuenta privada siguen sin verse cuando ya no se sepa de quién eran
         db.update(review).set({ authorWasPrivate: true }).where(inArray(
             review.authorId,

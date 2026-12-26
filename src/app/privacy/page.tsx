@@ -72,7 +72,7 @@ export default function PrivacyPage() {
                     </div>
                     <div className="text-block">
                         <h3 className="block-title">Cuánto tiempo guardamos tus datos</h3>
-                        <p>Mientras tengas cuenta. Si decides eliminarla, la cerramos y guardamos tus datos 30 días por si quieres recuperarla. Después los borramos, salvo los que debamos conservar por obligación legal. Tus RVWs y comentarios se quedan sin tu nombre, como «usuario eliminado», a menos que pidas borrarlos también. Las denuncias y sanciones se conservan sin tu usuario. Los mensajes de contacto y las sugerencias se conservan 12 meses.</p>
+                        <p>Mientras tengas cuenta. Si decides eliminarla, la cerramos y guardamos tus datos 30 días por si quieres recuperarla. Después los borramos, salvo los que debamos conservar por obligación legal. Tus RVWs y comentarios se quedan sin tu nombre, como «usuario eliminado», a menos que pidas borrarlos también. Lo que eliminas deja de verse al momento y lo borramos del todo a los 90 días, o cuando se resuelva la denuncia si tiene una abierta. Las denuncias y sanciones se conservan sin tu usuario; la copia del texto denunciado se borra 90 días después de resolverla. Los mensajes de contacto y las sugerencias se conservan 12 meses.</p>
                     </div>
                     <div className="text-block">
                         <h3 className="block-title">Con quién compartimos tus datos</h3>

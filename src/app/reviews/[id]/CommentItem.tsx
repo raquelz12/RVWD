@@ -43,7 +43,7 @@ export default function CommentItem({ comment, reviewId, variant, nowMinute, isR
               ]
             : [
                   'divider' as const,
-                  { label: 'Denunciar', danger: true, onClick: () => openReport({ type: 'Comentario', id, author: name }) },
+                  { label: 'Denunciar', danger: true, onClick: () => openReport({ type: 'comentario', id, author: name }) },
               ]),
     ];
 

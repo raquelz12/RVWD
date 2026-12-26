@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { useAdminBadges } from '@/lib/useAdminBadges';
 import { useLogout } from '@/lib/useLogout';
 import { ADMIN_LINKS, ADMIN_SETTINGS_LINK, getBadge, isActivePath } from '@/app/lib/adminNav';
 import './Header.css';
@@ -12,6 +13,7 @@ interface Props {
 
 export default function AdminHeader({ pathname }: Props) {
     const { logout, label: logoutLabel } = useLogout();
+    const badges = useAdminBadges();
     const [isAccountOpen, setIsAccountOpen] = useState(false);
     const accountRef = useRef<HTMLDivElement>(null);
 
@@ -36,7 +38,7 @@ export default function AdminHeader({ pathname }: Props) {
             </div>
             <nav className="admin-nav-links" aria-label="Secciones de admin">
                 {ADMIN_LINKS.map((link) => {
-                    const badge = getBadge(link.href);
+                    const badge = getBadge(link.href, badges);
                     return (
                         <Link
                             key={link.href}

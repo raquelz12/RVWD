@@ -57,6 +57,13 @@
       "when": 1798230357282,
       "tag": "0007_comentarios_y_avisos",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798298551204,
+      "tag": "0008_moderacion",
+      "breakpoints": true
     }
   ]
 }

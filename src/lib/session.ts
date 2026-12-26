@@ -21,6 +21,8 @@ export interface SessionUser {
     onboarded: boolean;
     /** Cuándo pidió eliminar la cuenta, o null */
     deactivatedAt: Date | null;
+    /** Hasta cuándo está suspendida (no puede publicar ni comentar), o null */
+    suspendedUntil: Date | null;
 }
 
 /** cache: aunque la pidan varios componentes, se consulta una vez por petición */
@@ -38,6 +40,7 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
         isAdmin: user.role === 'admin',
         onboarded: !!user.onboardedAt,
         deactivatedAt: user.deactivatedAt ?? null,
+        suspendedUntil: user.suspendedUntil && user.suspendedUntil > new Date() ? user.suspendedUntil : null,
     };
 });
 

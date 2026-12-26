@@ -11,6 +11,7 @@ import { parseReview, type EditableReview, type ReviewInput } from '@/app/lib/re
 import { copyCovers } from '@/lib/catalog/coverCopies';
 import { getMyReviewOf } from '@/lib/reviews';
 import { requireUser } from '@/lib/session';
+import { suspensionError } from '@/lib/suspension';
 import { ACTION_FAILED, type ActionResult } from '@/lib/tryAction';
 import type { MediaType } from '@/types/music';
 
@@ -29,6 +30,8 @@ export async function findMyReview(type: MediaType, targetId: string): Promise<E
 
 export async function publishReview(type: MediaType, targetId: string, input: ReviewInput): Promise<ActionResult & { id?: string }> {
     const me = await requireUser('/feed');
+    const suspended = suspensionError(me);
+    if (suspended) return { error: suspended };
     const content = parseReview(input);
     if (!content || !isTarget(type, targetId)) return { error: ACTION_FAILED };
 
@@ -57,7 +60,15 @@ export async function publishReview(type: MediaType, targetId: string, input: Re
         // Una por persona y elemento: lo asegura la base de datos aunque se pulse dos veces
         .onConflictDoNothing()
         .returning({ id: review.id });
-    if (!created) return { error: 'Ya tienes una RVW de esto. Puedes editarla desde tu perfil.' };
+    if (!created) {
+        // Una oculta por un admin también cuenta, y desde el perfil no se ve
+        const isVisible = await getMyReviewOf(type, targetId, me.id);
+        return {
+            error: isVisible
+                ? 'Ya tienes una RVW de esto. Puedes editarla desde tu perfil.'
+                : 'Ya tienes una RVW de esto, pero la hemos ocultado por incumplir las normas. Puedes reclamar desde Contacto.',
+        };
+    }
 
     if (coverAlbumId) {
         const id = coverAlbumId;
@@ -73,6 +84,8 @@ const isMine = (reviewId: string, userId: string) =>
 
 export async function updateReview(reviewId: string, input: ReviewInput): Promise<ActionResult> {
     const me = await requireUser('/profile/reviews');
+    const suspended = suspensionError(me);
+    if (suspended) return { error: suspended };
     const content = parseReview(input);
     if (!content || typeof reviewId !== 'string') return { error: ACTION_FAILED };
     const updated = await db
@@ -91,7 +104,7 @@ export async function deleteReview(reviewId: string): Promise<ActionResult> {
     if (typeof reviewId !== 'string') return { error: ACTION_FAILED };
     const deleted = await db
         .update(review)
-        .set({ status: 'eliminada' })
+        .set({ status: 'eliminada', deletedAt: new Date(), deletedByAuthor: true })
         .where(isMine(reviewId, me.id))
         .returning({ id: review.id });
     // Sin refresh: si se elimina desde su propia página, antes hay que salir de ella (DeleteReviewModal)

@@ -43,7 +43,7 @@ export default function UserProfile({ user, reviews }: { user: ProfileUser; revi
         {
             label: 'Denunciar perfil',
             danger: true,
-            onClick: () => openReport({ type: 'Perfil', id: user.id, author: user.username }),
+            onClick: () => openReport({ type: 'perfil', id: user.id, author: user.username }),
         },
     ];
 

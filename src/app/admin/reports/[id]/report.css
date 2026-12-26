@@ -28,9 +28,8 @@
     line-height: 1.5;
     color: rgba(255, 255, 255, 0.9);
     overflow-wrap: anywhere;
-    display: -webkit-box;
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    white-space: pre-line;
+    /* entero, porque para decidir hay que leerlo; si es largo, con scroll */
+    max-height: 32rem;
+    overflow-y: auto;
 }

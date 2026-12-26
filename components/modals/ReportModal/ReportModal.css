@@ -75,3 +75,9 @@
         align-items: stretch;
     }
 }
+
+.report-modal-error {
+    margin: 0;
+    font-size: 1.4rem;
+    color: var(--danger-red);
+}
