@@ -15,6 +15,7 @@ import { toCoverUrl } from './coverUrl';
 import { sleep } from './http';
 import { MusicBrainzBusyError, searchAlbums, searchArtists, searchSongs } from './musicbrainz';
 import { saveFoundAlbums, saveFoundArtists, saveFoundSongs } from './store';
+import { isUniqueAlbum } from './uniqueAlbum';
 
 export type MusicType = 'canciones' | 'albumes' | 'artistas';
 type FoundIds = Record<MusicType, string[]>;
@@ -74,7 +75,7 @@ export async function searchMusic(rawQuery: string, limit: number, found: FoundI
             .select({ id: album.id, name: album.name, type: album.type, artist: artist.name, imageUrl: album.coverUrl, rank: albumRank })
             .from(album)
             .innerJoin(artist, eq(artist.id, album.artistId))
-            .where(or(hasWords(sql`(${albumName} || ' ' || ${artistName})`, words), isFound(album.id, found.albumes)))
+            .where(and(or(hasWords(sql`(${albumName} || ' ' || ${artistName})`, words), isFound(album.id, found.albumes)), isUniqueAlbum))
             // Los singles, detrás de los discos
             .orderBy(albumRank, ...foundFirst(album.id, found.albumes), sql`${album.type} = 'single'`, sql`${album.releaseDate} desc nulls last`, album.id)
             .limit(limit),

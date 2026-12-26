@@ -10,6 +10,7 @@ import { mediaHref } from '@/app/lib/reviewCard';
 import { userHref } from '@/app/lib/users';
 import { artistPicture, toArtistPictureUrl } from './catalog/artistPicture';
 import { toCoverUrl } from './catalog/coverUrl';
+import { isUniqueAlbum } from './catalog/uniqueAlbum';
 import { isActive } from './users';
 
 const DELETE_AFTER_DAYS = 30;
@@ -81,6 +82,7 @@ export async function notifyNewAlbums(): Promise<number> {
         where af.notify
             and album.release_date between current_date - ${NEW_ALBUM_DAYS}::int + 1 and current_date
             and album.release_date >= af.created_at::date
+            and ${isUniqueAlbum}
         on conflict do nothing
         returning id
     `);

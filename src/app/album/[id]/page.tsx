@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { after } from 'next/server';
 import { getAlbumDetails } from '@/lib/api';
 import { copyCovers } from '@/lib/catalog/coverCopies';
+import { recheckAlbumSongs } from '@/lib/catalog/store';
 import '@/styles/media-detail.css';
 import AlbumView from './AlbumView';
 
@@ -33,7 +34,7 @@ async function AlbumRoute({ params }: { params: Promise<{ id: string }> }) {
         );
     }
     // Ya con la página enviada
-    after(() => copyCovers([id]));
+    after(() => Promise.all([copyCovers([id]), recheckAlbumSongs(id)]));
     // key: al pasar de una ficha a otra el estado empieza de cero
     return <AlbumView key={id} album={album} />;
 }

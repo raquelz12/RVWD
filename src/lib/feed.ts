@@ -8,6 +8,7 @@ import type { FollowListUser } from '@/app/lib/users';
 import type { AlbumSummary, ArtistSummary, MediaType, ReviewSummary } from '@/types/music';
 import { artistPicture, toArtistPictureUrl } from './catalog/artistPicture';
 import { toCoverUrl } from './catalog/coverUrl';
+import { isUniqueAlbum } from './catalog/uniqueAlbum';
 import { COUNTED, favs, findReviews, toSummary } from './reviews';
 import { isActive, listColumns, toListUser } from './users';
 
@@ -140,7 +141,7 @@ export async function getNewReleases(userId: string): Promise<AlbumSummary[]> {
         .from(album)
         .innerJoin(artist, eq(artist.id, album.artistId))
         // Los anunciados que aún no han salido no cuentan
-        .where(sql`${album.releaseDate} between current_date - ${RELEASE_DAYS}::int and current_date`)
+        .where(and(sql`${album.releaseDate} between current_date - ${RELEASE_DAYS}::int and current_date`, isUniqueAlbum))
         .orderBy(desc(isFollowed), desc(album.releaseDate), album.id)
         .limit(RELEASES);
     return rows.map(({ artistId, artistName, artistPicture: picture, ...row }) => ({

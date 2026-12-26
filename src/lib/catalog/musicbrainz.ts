@@ -172,8 +172,29 @@ const VIDEO_FORMATS = /dvd|blu-ray|vhs|video/i;
 /** Entre ediciones del mismo día: la mundial, la europea o la española */
 const PREFERRED_COUNTRIES = ['XW', 'XE', 'ES'];
 
+export interface MbTrackList {
+    songs: MbSong[];
+    /** Solo hay ediciones provisionales: todavía no se conoce la lista */
+    isProvisional: boolean;
+    /** La de la edición elegida, si las anteriores eran provisionales: la del disco sería la de esas. Si no, null */
+    releaseDate: string | null;
+}
+
+/** "XX XXXX", "???", "TBA"... Lo que se escribe cuando aún no se sabe el título */
+const PLACEHOLDER_TITLE = /^(?:[\sx?._*-]*[x?*][\sx?._*-]*|tb[ac]|tbd|\[?unknown\]?)$/i;
+const PLACEHOLDER_MAX_MS = 10_000;
+
+/** Una edición creada antes de saberse las canciones: más de la mitad no tienen título de verdad */
+function isProvisional(release: ApiRelease): boolean {
+    const tracks = release.media.flatMap((medium) => medium.tracks ?? []);
+    const placeholders = tracks.filter(({ recording }) => PLACEHOLDER_TITLE.test(recording.title.trim()));
+    // Un single sí se puede llamar "XXX": con una sola canción tiene que ser además cortísima
+    if (tracks.length === 1) return placeholders.length === 1 && (tracks[0].recording.length ?? Infinity) < PLACEHOLDER_MAX_MS;
+    return placeholders.length > tracks.length / 2;
+}
+
 /** Las canciones de un disco, en orden. De todas sus ediciones se coge la primera que salió, sin los extras de las de lujo */
-export async function fetchAlbumSongs(albumMbid: string): Promise<MbSong[]> {
+export async function fetchAlbumSongs(albumMbid: string): Promise<MbTrackList> {
     assertMbids([albumMbid]);
     const { releases } = await get<{ releases: ApiRelease[] }>('release', {
         'release-group': albumMbid,
@@ -190,8 +211,9 @@ export async function fetchAlbumSongs(albumMbid: string): Promise<MbSong[]> {
     const sortDate = (r: ApiRelease) => (r.date || '9999').padEnd(10, '~');
     audio.sort((a, b) => (sortDate(a) < sortDate(b) ? -1 : sortDate(a) > sortDate(b) ? 1 : rank(a) - rank(b)));
 
+    const chosen = audio.find((r) => !isProvisional(r));
     const songs = new Map<string, MbSong>();
-    for (const medium of audio[0]?.media ?? []) {
+    for (const medium of chosen?.media ?? []) {
         if (VIDEO_FORMATS.test(medium.format ?? '')) continue;
         for (const { recording } of medium.tracks ?? []) {
             const main = recording['artist-credit'][0]?.artist;
@@ -199,7 +221,11 @@ export async function fetchAlbumSongs(albumMbid: string): Promise<MbSong[]> {
             songs.set(recording.id, { mbid: recording.id, name: recording.title, durationMs: recording.length, artist: toArtist(main) });
         }
     }
-    return [...songs.values()];
+    return {
+        songs: [...songs.values()],
+        isProvisional: audio.length > 0 && !chosen,
+        releaseDate: chosen && chosen !== audio[0] ? toDay(chosen.date) : null,
+    };
 }
 
 // ---------- Búsqueda ----------

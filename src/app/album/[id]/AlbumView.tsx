@@ -54,7 +54,9 @@ export default function AlbumView({ album }: { album: Album }) {
         {
             key: 'songs',
             title: topTitle(album.songs, 'Top canciones', 'Canciones'),
-            empty: album.songsUnavailable ? 'Ahora mismo no podemos traer las canciones. Vuelve a cargar la página en un momento.' : undefined,
+            empty: album.songsUnavailable
+                ? 'Ahora mismo no podemos traer las canciones. Vuelve a cargar la página en un momento.'
+                : 'Todavía no tenemos la lista de canciones de este disco.',
             cards: topSongs.map((song) => ({
                 key: song.id,
                 node: (
