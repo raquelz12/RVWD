@@ -38,6 +38,12 @@ const ERRORS: Record<string, ErrorText> = {
         modal: 'login',
         action: 'Entrar con otra cuenta',
     },
+    registration_closed: {
+        title: 'El registro está cerrado',
+        text: 'Ahora mismo no se pueden crear cuentas nuevas. Vuelve a probar dentro de unos días.',
+        modal: 'login',
+        action: 'Ya tengo cuenta',
+    },
     access_denied: {
         title: 'Has cancelado la entrada con Google',
         text: 'No pasa nada: puedes volver a intentarlo o entrar con tu correo y contraseña.',

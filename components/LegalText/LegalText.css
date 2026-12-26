@@ -1,0 +1,113 @@
+/* Los párrafos y listas usan .text-block (src/styles/text-page.css). Aquí, las tablas */
+
+.table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    margin: 1.5rem 0;
+    border-radius: 0.8rem;
+}
+
+.legal-table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: color-mix(in srgb, var(--primary-white) 5%, transparent);
+    text-align: left;
+}
+
+.legal-table th,
+.legal-table td {
+    padding: 1.2rem 2rem;
+    font-size: 1.4rem;
+    line-height: 1.5;
+}
+
+.legal-table thead th {
+    background-color: color-mix(in srgb, var(--primary-white) 8%, transparent);
+    color: var(--primary-white);
+    font-weight: 500;
+    border-bottom: 1px solid color-mix(in srgb, var(--primary-white) 10%, transparent);
+}
+
+/* Primera celda de cada fila en las tablas que la marcan como cabecera de fila */
+.legal-table tbody th,
+.legal-table td {
+    color: color-mix(in srgb, var(--primary-white) 70%, transparent);
+    font-weight: 400;
+    border-bottom: 1px solid color-mix(in srgb, var(--primary-white) 3%, transparent);
+}
+
+.legal-table tbody tr:last-child > * {
+    border-bottom: none;
+}
+
+/* Más específico que .text-block p, así no hace falta !important */
+.text-block .table-note {
+    font-size: 1.3rem;
+    color: color-mix(in srgb, var(--primary-white) 50%, transparent);
+    margin-top: -1rem;
+    font-style: italic;
+}
+
+/* responsive */
+@media (max-width: 768px) {
+    .legal-table th,
+    .legal-table td {
+        padding: 1rem 1.2rem;
+    }
+
+    /* Tabla apilada: cada fila es un bloque y cada dato lleva su etiqueta delante */
+    .legal-table-stack thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+
+    .legal-table-stack,
+    .legal-table-stack tbody,
+    .legal-table-stack tr,
+    .legal-table-stack tbody th,
+    .legal-table-stack td {
+        display: block;
+    }
+
+    .legal-table-stack tr {
+        padding: 1.2rem 1.6rem;
+        border-bottom: 1px solid color-mix(in srgb, var(--primary-white) 10%, transparent);
+    }
+
+    .legal-table-stack tr:last-child {
+        border-bottom: none;
+    }
+
+    .legal-table-stack tbody th,
+    .legal-table-stack td {
+        padding: 0.3rem 0;
+        border-bottom: none;
+    }
+
+    .legal-table-stack tbody th {
+        color: var(--primary-white);
+        font-weight: 500;
+        padding-bottom: 0.6rem;
+    }
+
+    .legal-table-stack td {
+        display: flex;
+        gap: 1rem;
+    }
+
+    .legal-table-stack td::before {
+        content: attr(data-label);
+        flex: 0 0 12rem;
+        color: var(--primary-white);
+    }
+}
+
+/* Una lista y un párrafo seguidos */
+.text-block ul + p,
+.text-block p + ul {
+    margin-top: 1.2rem;
+}

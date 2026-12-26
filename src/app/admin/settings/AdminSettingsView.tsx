@@ -16,19 +16,21 @@ import Input from '../../../../components/Input/Input';
 import TextArea from '../../../../components/TextArea/TextArea';
 import { REPLY_SIGNATURE, REPLY_TEMPLATES, TYPE_LABEL, type InboxType } from '@/app/lib/inbox';
 import { MAX_SANCTIONS } from '@/app/lib/adminModeration';
-import { formatDate, MOCK_TODAY } from '@/app/lib/adminFilters';
-import { DEFAULT_MAINTENANCE } from '@/app/lib/siteSettings';
+import type { LegalDoc } from '@/app/lib/legalDocs';
+import type { NewsItem } from '@/app/lib/news';
+import type { SiteSettings } from '@/app/lib/siteSettings';
 import { saveName } from '../../settings/actions';
 import OptionRow from '../../settings/OptionRow';
 import SettingsShell from '../../settings/SettingsShell';
 import AdminDialog from '../AdminDialog';
-import LegalEditor from './LegalEditor';
-import { LEGAL_DOCS, type LegalDoc } from './mockLegal';
+import LegalSettings from './LegalSettings';
+import NewsSection from './NewsSection';
+import SiteSection from './SiteSection';
 import '../../settings/settings.css';
 import '../admin-shared.css';
 import './admin-settings.css';
 
-type SectionId = 'account' | 'notifications' | 'moderation' | 'inbox' | 'site' | 'legal' | 'session';
+type SectionId = 'account' | 'notifications' | 'moderation' | 'inbox' | 'site' | 'news' | 'legal' | 'session';
 
 const SECTIONS: { id: SectionId; title: string; desc: string; icon: string }[] = [
     { id: 'account', title: 'Cuenta', desc: 'Nombre · Email · Seguridad', icon: '/user-regular-full.svg' },
@@ -36,6 +38,7 @@ const SECTIONS: { id: SectionId; title: string; desc: string; icon: string }[] =
     { id: 'moderation', title: 'Moderación', desc: 'Sanciones · Suspensiones · Palabras', icon: '/flag-regular-full.svg' },
     { id: 'inbox', title: 'Bandeja', desc: 'Plantillas · Firma', icon: '/inbox-regular-full.svg' },
     { id: 'site', title: 'Web', desc: 'Mantenimiento · Registro · Aviso', icon: '/house-regular-full.svg' },
+    { id: 'news', title: 'Novedades', desc: 'Lo nuevo de la web', icon: '/fire-solid-full.svg' },
     { id: 'legal', title: 'Textos legales', desc: 'Aviso legal · Privacidad · Normas', icon: '/newspaper-solid-full.svg' },
     { id: 'session', title: 'Sesión', desc: 'Cerrar sesión', icon: '/arrow-right-from-bracket-solid-full.svg' },
 ];
@@ -50,7 +53,14 @@ interface AdminUser {
     passwordChangedOn: string | null;
 }
 
-export default function AdminSettingsView({ user }: { user: AdminUser }) {
+interface AdminSettingsProps {
+    user: AdminUser;
+    site: SiteSettings;
+    news: NewsItem[];
+    legalDocs: (LegalDoc & { updatedOn: string })[];
+}
+
+export default function AdminSettingsView({ user, site, news, legalDocs }: AdminSettingsProps) {
     const [toast, setToast] = useState('');
 
     useEffect(() => {
@@ -64,8 +74,9 @@ export default function AdminSettingsView({ user }: { user: AdminUser }) {
         notifications: <NotificationsSection notify={setToast} />,
         moderation: <ModerationSection notify={setToast} />,
         inbox: <InboxSection notify={setToast} />,
-        site: <SiteSection notify={setToast} />,
-        legal: <LegalSectionSettings notify={setToast} />,
+        site: <SiteSection settings={site} notify={setToast} />,
+        news: <NewsSection news={news} notify={setToast} />,
+        legal: <LegalSettings docs={legalDocs} notify={setToast} />,
         session: <SessionSection />,
     };
 
@@ -862,256 +873,6 @@ function InboxSection({ notify }: { notify: Notify }) {
                     </div>
                 </AdminDialog>
             )}
-        </>
-    );
-}
-
-/* =========================================
-   WEB
-   ========================================= */
-
-const NOTICE_TONES = [
-    { value: 'info', label: 'Informativo' },
-    { value: 'warning', label: 'Importante' },
-];
-
-type SiteModal = 'maintenance-on' | 'maintenance-edit' | 'registration-off' | 'notice' | null;
-
-function SiteSection({ notify }: { notify: Notify }) {
-    const [maintenance, setMaintenance] = useState(false);
-    const [maintenanceInfo, setMaintenanceInfo] = useState(DEFAULT_MAINTENANCE);
-    const [maintenanceDraft, setMaintenanceDraft] = useState(DEFAULT_MAINTENANCE);
-    const [registration, setRegistration] = useState(true);
-    const [notice, setNotice] = useState<{ text: string; tone: string } | null>(null);
-    const [noticeDraft, setNoticeDraft] = useState({ text: '', tone: 'info' });
-    const [modal, setModal] = useState<SiteModal>(null);
-    const [error, setError] = useState('');
-    const close = () => setModal(null);
-
-    return (
-        <>
-            <OptionRow
-                label="Modo mantenimiento"
-                value={
-                    maintenance ? (
-                        <span className="admin-value-alert">
-                            Activado: la web está cerrada
-                            {maintenanceInfo.returnTime && ` · vuelta prevista a las ${maintenanceInfo.returnTime}`}
-                        </span>
-                    ) : (
-                        'Desactivado'
-                    )
-                }
-                description="Manda a todo el mundo a la página de mantenimiento, menos a admin."
-                control={
-                    <>
-                        {maintenance ? (
-                            <button
-                                type="button"
-                                className="admin-text-btn"
-                                onClick={() => {
-                                    setMaintenanceDraft(maintenanceInfo);
-                                    setError('');
-                                    setModal('maintenance-edit');
-                                }}
-                            >
-                                Editar mensaje
-                            </button>
-                        ) : (
-                            <a href="/maintenance" target="_blank" rel="noopener noreferrer" className="admin-text-btn">
-                                Ver página ↗
-                            </a>
-                        )}
-                        <Toggle
-                            checked={maintenance}
-                            onChange={(on) => {
-                                if (on) {
-                                    setMaintenanceDraft(maintenanceInfo);
-                                    setError('');
-                                    setModal('maintenance-on');
-                                }
-                                else {
-                                    setMaintenance(false);
-                                    notify('La web vuelve a estar abierta');
-                                }
-                            }}
-                            label="Modo mantenimiento"
-                        />
-                    </>
-                }
-            />
-            <OptionRow
-                label="Registro de usuarios"
-                value={registration ? 'Abierto' : <span className="admin-value-alert">Cerrado</span>}
-                description="Ciérralo si hay una ola de cuentas de spam. Quien ya tiene cuenta puede seguir entrando."
-                control={
-                    <Toggle
-                        checked={registration}
-                        onChange={(on) => {
-                            if (!on) setModal('registration-off');
-                            else {
-                                setRegistration(true);
-                                notify('Registro abierto');
-                            }
-                        }}
-                        label="Registro de usuarios abierto"
-                    />
-                }
-            />
-            <OptionRow
-                label="Aviso general"
-                value={notice ? `«${notice.text}»` : 'Sin aviso'}
-                description="Un mensaje que sale arriba en toda la web."
-                actionLabel={notice ? 'Cambiar' : 'Añadir'}
-                onClick={() => {
-                    setNoticeDraft(notice ?? { text: '', tone: 'info' });
-                    setError('');
-                    setModal('notice');
-                }}
-            />
-
-            <AdminDialog
-                isOpen={modal === 'maintenance-on' || modal === 'maintenance-edit'}
-                title={modal === 'maintenance-on' ? '¿Activar el modo mantenimiento?' : 'Mensaje de mantenimiento'}
-                text={
-                    modal === 'maintenance-on'
-                        ? 'Nadie salvo admin podrá usar la web hasta que lo desactives. Esto es lo que verán:'
-                        : 'Lo que ven los usuarios en la página de mantenimiento.'
-                }
-                confirmLabel={modal === 'maintenance-on' ? 'Activar' : 'Guardar'}
-                danger={modal === 'maintenance-on'}
-                error={error}
-                onClose={close}
-                onConfirm={() => {
-                    if (!maintenanceDraft.message.trim()) return setError('Escribe el mensaje que verán los usuarios.');
-                    setMaintenanceInfo({ message: maintenanceDraft.message.trim(), returnTime: maintenanceDraft.returnTime.trim() });
-                    const activating = modal === 'maintenance-on';
-                    setMaintenance(true);
-                    close();
-                    notify(activating ? 'Modo mantenimiento activado' : 'Mensaje guardado');
-                }}
-            >
-                <div className="modal-field">
-                    <label htmlFor="admin-settings-maintenance-message" className="admin-dialog-label">Mensaje</label>
-                    <TextArea
-                        id="admin-settings-maintenance-message"
-                        aria-invalid={error ? true : undefined}
-                        value={maintenanceDraft.message}
-                        onChange={(e) => {
-                            setMaintenanceDraft({ ...maintenanceDraft, message: e.target.value });
-                            setError('');
-                        }}
-                        rows={3}
-                    />
-                </div>
-                <div className="modal-field">
-                    <label htmlFor="admin-settings-maintenance-time" className="admin-dialog-label">Vuelta prevista (opcional)</label>
-                    <Input
-                        id="admin-settings-maintenance-time"
-                        type="time"
-                        value={maintenanceDraft.returnTime}
-                        onChange={(e) => setMaintenanceDraft({ ...maintenanceDraft, returnTime: e.target.value })}
-                    />
-                </div>
-            </AdminDialog>
-            <AdminDialog
-                isOpen={modal === 'registration-off'}
-                title="¿Cerrar el registro?"
-                text="No se podrán crear cuentas nuevas hasta que lo vuelvas a abrir."
-                confirmLabel="Cerrar registro"
-                danger
-                onClose={close}
-                onConfirm={() => {
-                    setRegistration(false);
-                    close();
-                    notify('Registro cerrado');
-                }}
-            />
-            <AdminDialog
-                isOpen={modal === 'notice'}
-                title={notice ? 'Cambiar aviso general' : 'Añadir aviso general'}
-                confirmLabel="Publicar aviso"
-                error={error}
-                onClose={close}
-                onConfirm={() => {
-                    if (!noticeDraft.text.trim()) return setError('Escribe el texto del aviso.');
-                    setNotice({ ...noticeDraft, text: noticeDraft.text.trim() });
-                    close();
-                    notify('Aviso publicado');
-                }}
-            >
-                <div className="modal-field">
-                    <label htmlFor="admin-settings-notice-text" className="admin-dialog-label">Texto</label>
-                    <TextArea
-                        id="admin-settings-notice-text"
-                        aria-invalid={error ? true : undefined}
-                        value={noticeDraft.text}
-                        onChange={(e) => { setNoticeDraft({ ...noticeDraft, text: e.target.value }); setError(''); }}
-                        rows={3}
-                        placeholder="p. ej. Mañana de 2 a 4 h habrá mantenimiento."
-                    />
-                </div>
-                <div className="modal-field">
-                    <span id="admin-settings-notice-tone-label" className="admin-dialog-label">Tipo</span>
-                    <Select
-                        labelledBy="admin-settings-notice-tone-label"
-                        options={NOTICE_TONES}
-                        value={noticeDraft.tone}
-                        onChange={(v) => setNoticeDraft({ ...noticeDraft, tone: v })}
-                    />
-                </div>
-                {notice && (
-                    <button
-                        type="button"
-                        className="admin-text-btn danger admin-remove-notice"
-                        onClick={() => {
-                            setNotice(null);
-                            close();
-                            notify('Aviso quitado');
-                        }}
-                    >
-                        Quitar el aviso
-                    </button>
-                )}
-            </AdminDialog>
-        </>
-    );
-}
-
-/* =========================================
-   TEXTOS LEGALES
-   ========================================= */
-
-// Fecha de "hoy" en YYYY-MM-DD (con datos de ejemplo, la fecha de referencia)
-const todayIso = () => {
-    const d = MOCK_TODAY;
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
-
-function LegalSectionSettings({ notify }: { notify: Notify }) {
-    const [docs, setDocs] = useState<LegalDoc[]>(LEGAL_DOCS);
-    const [editing, setEditing] = useState<LegalDoc | null>(null);
-
-    // TODO: con backend, guardar el documento y (si se marca) avisar a los usuarios
-    const handlePublish = (doc: LegalDoc, notifyUsers: boolean) => {
-        setDocs((prev) => prev.map((d) => (d.id === doc.id ? { ...doc, updatedAt: todayIso() } : d)));
-        setEditing(null);
-        notify(notifyUsers ? 'Cambios publicados. Avisaremos a los usuarios' : 'Cambios publicados');
-    };
-
-    return (
-        <>
-            {docs.map((doc) => (
-                <OptionRow
-                    key={doc.id}
-                    label={doc.title}
-                    value={`Actualizado el ${formatDate(doc.updatedAt)} · ${doc.sections.length} apartados`}
-                    description={`Se muestra en ${doc.href}.`}
-                    actionLabel="Editar"
-                    onClick={() => setEditing(doc)}
-                />
-            ))}
-            {editing && <LegalEditor doc={editing} onClose={() => setEditing(null)} onPublish={handlePublish} />}
         </>
     );
 }

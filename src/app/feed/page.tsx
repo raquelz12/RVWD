@@ -17,8 +17,10 @@ import {
     getFavoriteReviews, getFeedReviews, getNewReleases, getSimilarUsers, getSuggestedArtists, getSuggestedReviews,
     getWeekFavoriteReviews, getWeekTop,
 } from '@/lib/feed';
+import { getLatestNews } from '@/lib/news';
 import { requireOnboarded } from '@/lib/session';
 import type { Review, ReviewSummary } from '@/types/music';
+import { formatDate } from '../lib/adminFilters';
 import {
     FEED_FILTERS, REVIEWS_PER_BATCH, filterHref, parseBatches, parseFilter, type FeedFilter, type FeedSearchParams,
 } from '../lib/feedPages';
@@ -116,11 +118,12 @@ async function ForYou({ userId, batches }: { userId: string; batches: number }) 
 }
 
 async function Discover({ userId, filter }: { userId: string; filter: FeedFilter }) {
-    const [top, favorites, users, reviews] = await Promise.all([
+    const [top, favorites, users, reviews, news] = await Promise.all([
         getWeekTop(filter),
         getWeekFavoriteReviews(userId),
         getSimilarUsers(userId),
         getSuggestedReviews(userId),
+        getLatestNews(),
     ]);
     // Con un filtro sin resultados el bloque se queda: si no, no se podría quitar el filtro
     const showTop = top.length > 0 || filter !== 'todo';
@@ -195,15 +198,19 @@ async function Discover({ userId, filter }: { userId: string; filter: FeedFilter
                     </section>
                 )}
             </div>
-            {/* TODO: las novedades, cuando se escriban desde el panel de admin */}
-            <SideDrawer title="Novedades" icon="/newspaper-solid-full.svg">
-                <div className="discovery-card">
-                    <p>Gracias a vuestras sugerencias, ya se pueden guardar reseñas.</p>
-                    <Link href="/suggestions" className="discovery-link">
-                        Ver sugerencias hechas
-                    </Link>
-                </div>
-            </SideDrawer>
+            {/* Se escriben en Admin > Ajustes */}
+            {news.length > 0 && (
+                <SideDrawer title="Novedades" icon="/newspaper-solid-full.svg">
+                    {news.map((item) => (
+                        <article key={item.id} className="discovery-card">
+                            <h3 className="block-title">{item.title}</h3>
+                            <p>{item.body}</p>
+                            <time dateTime={item.date} className="discovery-date">{formatDate(item.date)}</time>
+                            {item.fromSuggestion && <Link href="/suggestions" className="discovery-link">Ver sugerencias hechas</Link>}
+                        </article>
+                    ))}
+                </SideDrawer>
+            )}
         </div>
     );
 }

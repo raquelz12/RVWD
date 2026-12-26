@@ -149,14 +149,14 @@ export const topSong = pgTable('top_song', {
 // ---------- Notificaciones ----------
 
 export const notificationType = pgEnum('notification_type', [
-    'comentario', 'respuesta', 'fav_review', 'fav_comentario', 'solicitud', 'nuevo_seguidor', 'nuevo_disco', 'moderacion', 'sugerencia',
+    'comentario', 'respuesta', 'fav_review', 'fav_comentario', 'solicitud', 'nuevo_seguidor', 'nuevo_disco', 'moderacion', 'sugerencia', 'legal', 'admin',
 ]);
 
 export const notification = pgTable('notification', {
     id: id(),
     /** Quien la recibe */
     userId: text().notNull().references(() => user.id, { onDelete: 'cascade' }),
-    /** Quien la provoca; null en los discos nuevos de un artista y en lo que manda RVWD (moderación y sugerencias) */
+    /** Quien la provoca; null en los discos nuevos de un artista y en lo que manda RVWD (moderación, sugerencias, textos legales y avisos del panel) */
     actorId: text().references(() => user.id, { onDelete: 'cascade' }),
     type: notificationType().notNull(),
     reviewId: text().references(() => review.id, { onDelete: 'cascade' }),
@@ -167,7 +167,11 @@ export const notification = pgTable('notification', {
     logId: text().references((): AnyPgColumn => moderationLog.id, { onDelete: 'cascade' }),
     /** La sugerencia que ha cambiado de estado */
     inboxId: text().references((): AnyPgColumn => inboxMessage.id, { onDelete: 'cascade' }),
-    /** El texto que se enseña en los de moderación y sugerencias */
+    /** Lo que distingue un aviso de otro cuando no hay fila a la que apuntar: "rules 2026-12-26T10:00:00Z" */
+    eventKey: text(),
+    /** A dónde lleva, en los de textos legales y los del panel */
+    link: text(),
+    /** El texto que se enseña en los que manda RVWD */
     message: text(),
     read: boolean().notNull().default(false),
     /** A los 30 días se borra */
@@ -176,5 +180,5 @@ export const notification = pgTable('notification', {
 }, (t) => [
     index().on(t.userId, t.createdAt),
     // El mismo aviso no se repite aunque se quite y se vuelva a poner un fav
-    unique('notification_once').on(t.userId, t.actorId, t.type, t.reviewId, t.commentId, t.albumId, t.logId, t.inboxId).nullsNotDistinct(),
+    unique('notification_once').on(t.userId, t.actorId, t.type, t.reviewId, t.commentId, t.albumId, t.logId, t.inboxId, t.eventKey).nullsNotDistinct(),
 ]);

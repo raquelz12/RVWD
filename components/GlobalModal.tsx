@@ -8,7 +8,7 @@ import AddModal from './modals/AddModal/AddModal';
 import DeleteReviewModal from './modals/DeleteReviewModal/DeleteReviewModal';
 import ReportModal from './modals/ReportModal/ReportModal';
 
-export default function GlobalModals({ googleEnabled }: { googleEnabled: boolean }) {
+export default function GlobalModals({ googleEnabled, registrationOpen }: { googleEnabled: boolean; registrationOpen: boolean }) {
   const { activeModal, closeModal, reportTarget, addTarget, reviewTarget } = useModal();
 
   return (
@@ -16,6 +16,7 @@ export default function GlobalModals({ googleEnabled }: { googleEnabled: boolean
       <RegisterModal
         isOpen={activeModal === 'register'}
         onClose={closeModal}
+        registrationOpen={registrationOpen}
         googleEnabled={googleEnabled}
       />
 

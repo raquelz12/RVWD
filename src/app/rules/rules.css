@@ -82,9 +82,19 @@
     overflow: hidden;
 }
 
-.accordion-content p {
-    margin: 0;
-    padding: 0 2rem 2rem 2rem;
+/* El último hueco va dentro del texto: con overflow hidden, así no asoma nada estando cerrada */
+.accordion-content > * {
+    margin: 0 2rem;
+    padding-bottom: 1rem;
+}
+
+.accordion-content > :last-child {
+    padding-bottom: 2rem;
+}
+
+.accordion-content.text-block p,
+.accordion-content.text-block ul {
+    margin: 0 2rem;
     font-size: 1.6rem;
     line-height: 1.5;
     color: color-mix(in srgb, var(--primary-white) 70%, transparent);

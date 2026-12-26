@@ -1,0 +1,14 @@
+.site-notice {
+    margin: 0;
+    padding: 1rem 2rem;
+    background-color: var(--green);
+    color: var(--white);
+    font-size: 1.4rem;
+    line-height: 1.5;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.site-notice.warning {
+    background-color: var(--primary-red);
+}

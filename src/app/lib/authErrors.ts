@@ -12,6 +12,7 @@ const MESSAGES: Record<string, string> = {
     // Al cambiarla en Ajustes (al entrar es BAD_CREDENTIALS)
     INVALID_PASSWORD: 'La contraseña actual no es correcta.',
     INVALID_EMAIL: 'Escribe un email válido.',
+    REGISTRATION_CLOSED: 'El registro está cerrado: ahora mismo no se pueden crear cuentas nuevas.',
     PROVIDER_NOT_FOUND: 'Entrar con Google no está disponible ahora mismo.',
 };
 

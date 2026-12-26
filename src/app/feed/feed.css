@@ -303,6 +303,7 @@
 
 /* Columna lateral: tarjeta de novedades */
 .discovery-card {
+    width: 100%;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -313,6 +314,16 @@
     border-radius: 2.4rem;
     background-color: color-mix(in srgb, var(--primary-white) 15%, transparent);
     max-width: 30rem;
+}
+
+.discovery-card p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.discovery-date {
+    font-size: 1.3rem;
+    color: var(--text-secondary);
 }
 
 .discovery-card a {
