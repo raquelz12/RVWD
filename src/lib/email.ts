@@ -2,7 +2,8 @@
 // (ver .env.example). Sin ellas, en desarrollo el correo se escribe en la terminal de `npm run dev`. Solo para el servidor.
 import 'server-only';
 import { createTransport, type Transporter } from 'nodemailer';
-import { renderEmail, type EmailContent } from './emailTemplate';
+import { LOGO_PNG } from './emailLogo';
+import { LOGO_CID, renderEmail, type EmailContent } from './emailTemplate';
 
 const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, EMAIL_FROM } = process.env;
 const isConfigured = !!(SMTP_USER && SMTP_PASSWORD);
@@ -37,7 +38,7 @@ export type Email = EmailContent & { to: string };
 
 /** Lanza un error si no se ha podido mandar */
 export async function sendEmail({ to, ...content }: Email): Promise<void> {
-    const { text, html } = renderEmail(content);
+    const { text, html } = renderEmail(content, process.env.BETTER_AUTH_URL ?? '');
     if (isConfigured) {
         await getTransporter().sendMail({
             from: { name: 'RVWD', address: EMAIL_FROM || SMTP_USER! },
@@ -46,6 +47,7 @@ export async function sendEmail({ to, ...content }: Email): Promise<void> {
             subject: content.subject,
             text,
             html,
+            attachments: [{ filename: 'rvwd.png', content: LOGO_PNG, encoding: 'base64', cid: LOGO_CID, contentDisposition: 'inline' }],
         });
         return;
     }

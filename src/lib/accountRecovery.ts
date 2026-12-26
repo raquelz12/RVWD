@@ -30,7 +30,9 @@ export async function sendRecoveryLink(owner: { id: string; email: string; usern
         await sendEmail({
             to: owner.email,
             subject: 'Recupera tu cuenta de RVWD',
-            text: `Has pedido recuperar tu cuenta @${owner.username}. El enlace caduca en 1 hora.\n\nSi no has sido tú, cambia tu contraseña: alguien ha entrado con ella.`,
+            title: 'Recupera tu cuenta',
+            text: `Has pedido recuperar tu cuenta @${owner.username}. Todo volverá a estar como antes de eliminarla.\n\nEl enlace caduca en 1 hora.`,
+            reason: 'Te escribimos porque han pedido recuperar tu cuenta.\nSi no has sido tú, cambia tu contraseña: alguien ha entrado con ella.',
             action: { label: 'Recuperar mi cuenta', url: `${process.env.BETTER_AUTH_URL}/recover-link?token=${token}` },
         });
     } catch (error) {

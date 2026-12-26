@@ -101,7 +101,10 @@ export async function replyToInbox(id: string, rawText: string, status: InboxSta
         await sendEmail({
             to: message.email,
             subject: message.type === 'contacto' ? 'Respuesta a tu mensaje a RVWD' : 'Respuesta a tu sugerencia para RVWD',
-            text: `${text}\n\n———\nLo que nos escribiste el ${formatDate(toDay(message.createdAt))}:\n${message.message}`,
+            title: message.type === 'contacto' ? 'Hemos respondido a tu mensaje' : 'Hemos respondido a tu sugerencia',
+            text,
+            quote: { label: `Lo que nos escribiste el ${formatDate(toDay(message.createdAt))}`, text: message.message },
+            reason: 'Te escribimos porque nos mandaste un mensaje desde RVWD.',
         });
     } catch (error) {
         console.error('No se ha podido mandar una respuesta de la Bandeja', error);
