@@ -20,6 +20,7 @@ import {
 import { PASSWORD_MIN_LENGTH } from '@/app/lib/passwordReset';
 import { CONTACT_EMAIL } from '@/app/lib/siteSettings';
 import { sendEmail } from './email';
+import { hello } from './emailTemplate';
 import { generateUsername } from './username';
 
 // Sin las claves de Google (ver .env.example) todo lo demás funciona igual
@@ -49,7 +50,9 @@ export const auth = betterAuth({
             await sendEmail({
                 to: user.email,
                 subject: 'Cambia tu contraseña de RVWD',
-                text: 'Has pedido cambiar tu contraseña. El enlace caduca en 1 hora.\n\nSi no has sido tú, ignora este correo.',
+                title: 'Cambia tu contraseña',
+                text: `${hello(user.name)} Has pedido cambiar tu contraseña. Elige una nueva con este botón.\n\nEl enlace caduca en 1 hora.`,
+                reason: 'Te escribimos porque han pedido cambiar la contraseña de tu cuenta.\nSi no has sido tú, ignora este correo: seguirá siendo la misma.',
                 action: { label: 'Cambiar mi contraseña', url },
             });
         },
@@ -65,7 +68,9 @@ export const auth = betterAuth({
             await sendEmail({
                 to: user.email,
                 subject: 'Confirma tu email en RVWD',
-                text: 'Confirma que este email es tuyo. El enlace caduca en 24 horas.\n\nSi no has sido tú, ignora este correo.',
+                title: 'Confirma tu email',
+                text: `${hello(user.name)} Ya casi está: solo falta confirmar que este email es tuyo.\n\nEl enlace caduca en 24 horas.`,
+                reason: 'Te escribimos porque alguien ha usado este email en RVWD.\nSi no has sido tú, ignora este correo.',
                 action: { label: 'Confirmar mi email', url },
             });
         },
@@ -131,7 +136,9 @@ export const auth = betterAuth({
             await sendEmail({
                 to: session.user.email,
                 subject: 'Han pedido cambiar el email de tu cuenta de RVWD',
-                text: `Si has sido tú, abre el enlace que hemos enviado al email nuevo. Hasta entonces sigue valiendo este.\n\nSi no has sido tú, cambia tu contraseña cuanto antes y escríbenos a ${CONTACT_EMAIL}.`,
+                title: '¿Quieres cambiar tu email?',
+                text: `${hello(session.user.name)} Han pedido cambiar el email de tu cuenta. Si has sido tú, abre el enlace que hemos enviado al email nuevo. Hasta entonces sigue valiendo este.\n\nSi no has sido tú, cambia tu contraseña cuanto antes y escríbenos a ${CONTACT_EMAIL}.`,
+                reason: 'Te escribimos porque este es el email de tu cuenta de RVWD.',
             }).catch((error) => console.error('No se ha podido avisar del cambio de email', error));
         }),
     },

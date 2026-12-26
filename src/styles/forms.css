@@ -106,3 +106,9 @@
         animation: none;
     }
 }
+
+/* Trampa para robots: fuera de la pantalla y no display: none, que algunos lo detectan */
+.form-trap {
+    position: absolute;
+    left: -9999px;
+}

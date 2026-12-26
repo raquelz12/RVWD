@@ -17,7 +17,7 @@ const DELETE_AFTER_DAYS = 30;
 /** Discos que han salido hace menos de estos días. No más que DELETE_AFTER_DAYS: un aviso ya leído y borrado se repetiría */
 const NEW_ALBUM_DAYS = 30;
 
-type PersonKind = Exclude<NotificationKind, 'nuevo_disco' | 'moderacion'>;
+type PersonKind = Exclude<NotificationKind, 'nuevo_disco' | 'moderacion' | 'sugerencia'>;
 
 /** Qué casilla de Ajustes manda en cada aviso */
 const PREFERENCE: Record<PersonKind, keyof NotificationPrefs> = {
@@ -141,8 +141,8 @@ export async function getNotifications(userId: string, limit: number, { withRequ
     `);
     return rows.map((row) => {
         const base = { id: row.id, kind: row.type, date: row.date, read: row.read, albumType: row.new_type, message: row.message };
-        if (row.type === 'moderacion') {
-            return { ...base, from: 'RVWD', avatarUrl: '/logo.svg', title: '', coverUrl: null, href: '/rules' };
+        if (row.type === 'moderacion' || row.type === 'sugerencia') {
+            return { ...base, from: 'RVWD', avatarUrl: '/logo.svg', title: '', coverUrl: null, href: row.type === 'moderacion' ? '/rules' : '/suggestions' };
         }
         if (row.type === 'nuevo_disco') {
             return {

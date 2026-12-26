@@ -36,7 +36,9 @@ export function emailAccountNotice(userId: string | null | undefined, message: s
             await sendEmail({
                 to: owner.email,
                 subject: 'Aviso sobre tu cuenta de RVWD',
+                title: 'Aviso sobre tu cuenta',
                 text: message,
+                reason: 'Te escribimos porque tienes una cuenta en RVWD.',
                 action: { label: 'Ir a Contacto', url: `${process.env.BETTER_AUTH_URL}/contact` },
             });
         } catch (error) {

@@ -111,7 +111,10 @@ export const inboxMessage = pgTable('inbox_message', {
         (${t.type} = 'contacto' and ${t.status} in ('recibido', 'en_curso', 'resuelto', 'descartado'))
         or (${t.type} = 'sugerencia' and ${t.status} in ('recibido', 'en_estudio', 'en_desarrollo', 'implementado', 'descartado'))
     `),
+    check('inbox_message_length', sql`char_length(${t.message}) between 1 and 2000`),
     index().on(t.type, t.status, t.createdAt),
+    index().on(t.email, t.createdAt),
+    index().on(t.userId, t.createdAt),
 ]);
 
 export const inboxActivityKind = pgEnum('inbox_activity_kind', ['respuesta', 'nota', 'evento']);

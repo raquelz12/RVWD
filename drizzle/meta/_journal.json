@@ -64,6 +64,13 @@
       "when": 1798298551204,
       "tag": "0008_moderacion",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798301500776,
+      "tag": "0009_bandeja",
+      "breakpoints": true
     }
   ]
 }
