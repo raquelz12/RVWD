@@ -27,7 +27,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         updatedAt: '2026-09-15',
         intro: 'ЯVWD es un proyecto personal sin ánimo de lucro y sin actividad comercial. No incluye publicidad, ventas ni ningún tipo de ingreso.',
         sections: [
-            s('l1', 'Titular del sitio web', 'Titular: Raquel\nEmail de contacto: rvwd@gmail.com'),
+            s('l1', 'Titular del sitio web', 'Titular: Raquel\nEmail de contacto: rvwdnotif@gmail.com'),
             s('l2', 'Objetivo y aceptación', 'ЯVWD es una red social en la que puedes crear un perfil, publicar contenido e interactuar con otras personas. Al acceder al sitio, crear una cuenta o usarlo, aceptas este documento, las Normas de la comunidad y la Política de privacidad y cookies.'),
             s('l3', 'Tu cuenta', '- Debes tener al menos 14 años.\n- La información que nos des debe ser veraz y estar actualizada.\n- Eres responsable de tu contraseña y de lo que ocurra desde tu cuenta. Si crees que alguien accede sin permiso, avísanos cuanto antes.\n- Solo puedes tener una cuenta.'),
             s('l4', 'Tu contenido', 'Lo que publicas es tuyo. Al publicarlo, nos das permiso para mostrarlo en la plataforma, de forma no exclusiva y mientras permanezca publicado. Eres responsable de tener derecho a compartirlo y de que no vulnere derechos de terceros.'),
@@ -48,12 +48,12 @@ export const LEGAL_DOCS: LegalDoc[] = [
         updatedAt: '2026-09-15',
         intro: 'Guardamos solo los datos necesarios para que tu cuenta funcione y para moderar la comunidad. No los vendemos. Puedes pedirnos que los borremos cuando quieras. Usamos pocas cookies y solo tú decides cuáles aceptar.',
         sections: [
-            s('p1', 'Responsable de tus datos', 'Raquel. rvwd@gmail.com'),
+            s('p1', 'Responsable de tus datos', 'Raquel. rvwdnotif@gmail.com'),
             s('p2', 'Qué datos recogemos', '- Al registrarte: nombre de usuario, correo electrónico y contraseña (guardada de forma cifrada).\n- Al usar la red social: tu perfil, publicaciones, comentarios e interacciones.\n- Al escribirnos: lo que indiques en los formularios de contacto y sugerencias (nombre, correo y mensaje).\n- Datos técnicos: dirección IP, tipo de dispositivo y navegador, para la seguridad y el funcionamiento.'),
             s('p3', 'Para qué los usamos y con qué base legal', '- Crear y gestionar tu cuenta: ejecución del servicio que solicitas.\n- Responder a mensajes y sugerencias: tu consentimiento.\n- Moderar contenido y aplicar las normas: mantener una comunidad segura.\n- Seguridad y prevención de fraude: interés legítimo.\n- Estadísticas de uso y preferencias: tu consentimiento (cookies).'),
             s('p4', 'Cuánto tiempo guardamos tus datos', 'Mientras tengas cuenta. Si decides eliminarla, borramos tus datos, salvo los que debamos conservar por obligación legal. Los mensajes de contacto y las sugerencias se conservan 12 meses.'),
             s('p5', 'Con quién compartimos tus datos', 'No vendemos tus datos a nadie. Solo los compartimos con proveedores necesarios para el servicio, que actúan bajo contrato, o con autoridades cuando la ley lo exija.'),
-            s('p6', 'Tus derechos', 'Puedes pedir acceso, rectificación, supresión, oposición, limitación y portabilidad escribiendo a rvwd@gmail.com. Si crees que no hemos tratado bien tus datos, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).'),
+            s('p6', 'Tus derechos', 'Puedes pedir acceso, rectificación, supresión, oposición, limitación y portabilidad escribiendo a rvwdnotif@gmail.com. Si crees que no hemos tratado bien tus datos, puedes reclamar ante la Agencia Española de Protección de Datos (aepd.es).'),
             s('p7', 'Menores', 'Para usar ЯVWD debes tener al menos 14 años. Si descubrimos una cuenta de una persona menor de esa edad, la cerraremos.'),
             s('p8', 'Cookies: qué son', 'Son pequeños archivos que se guardan en tu dispositivo para que la web funcione, recuerde tus preferencias o mida cómo se usa.'),
             s('p9', 'Qué cookies usamos', '- Necesarias: iniciar sesión y mantener la seguridad. Duración: sesión. No piden consentimiento.\n- Preferencias: recordar idioma o tema. Duración: 1 año. Piden consentimiento.\n- Analíticas: entender cómo se usa la web. Duración: 1 año. Piden consentimiento.\n\nNo usamos cookies de publicidad.'),
