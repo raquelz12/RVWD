@@ -1,16 +1,21 @@
 "use client";
 
 import { createContext, useContext, useState, ReactNode } from 'react';
+import type { EditableReview } from '@/app/lib/reviewRules';
 import type { ReportTarget } from '@/app/lib/reports';
 import { useCurrentUser } from '@/lib/useCurrentUser';
 import type { MediaType } from '@/types/music';
 
-type ModalType = 'register' | 'login' | 'forgot' | 'add' | 'report' | null;
+type ModalType = 'register' | 'login' | 'forgot' | 'add' | 'edit' | 'delete' | 'report' | null;
 
 /** Qué se va a reseñar al abrir el modal de crear RVW desde una ficha */
 export interface AddTarget {
   type: MediaType;
   id: string;
+  title: string;
+  /** El artista o, si se reseña un artista, "Artista" */
+  subtitle: string;
+  imageUrl: string;
 }
 
 /** A dónde ir al iniciar sesión: una ruta, quedarse en la página o, con null, la de siempre (feed o panel) */
@@ -34,6 +39,10 @@ interface ModalContextType {
   addTarget: AddTarget | null;
   /** Abre el modal de crear RVW; con target, ya elegido lo que se reseña */
   openAdd: (target?: AddTarget) => void;
+  /** La RVW propia que se edita o elimina. Se conserva al cerrar, para no perder los cambios sin guardar */
+  reviewTarget: EditableReview | null;
+  openEdit: (review: EditableReview) => void;
+  openDelete: (review: EditableReview) => void;
 }
 
 const ModalContext = createContext<ModalContextType | undefined>(undefined);
@@ -42,6 +51,8 @@ export function ModalProvider({ children }: { children: ReactNode }) {
   const [activeModal, setActiveModal] = useState<ModalType>(null);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [addTarget, setAddTarget] = useState<AddTarget | null>(null);
+
+  const [reviewTarget, setReviewTarget] = useState<EditableReview | null>(null);
 
   const [loginTarget, setLoginTarget] = useState<LoginTarget>(null);
   const { user, isPending } = useCurrentUser();
@@ -80,8 +91,15 @@ export function ModalProvider({ children }: { children: ReactNode }) {
     setActiveModal('add');
   });
 
+  const openOwnReview = (modal: 'edit' | 'delete') => (review: EditableReview) => {
+    setReviewTarget(review);
+    setActiveModal(modal);
+  };
+  const openEdit = openOwnReview('edit');
+  const openDelete = openOwnReview('delete');
+
   return (
-    <ModalContext.Provider value={{ activeModal, openModal, openLogin, loginTarget, requireLogin, closeModal, reportTarget, openReport, addTarget, openAdd }}>
+    <ModalContext.Provider value={{ activeModal, openModal, openLogin, loginTarget, requireLogin, closeModal, reportTarget, openReport, addTarget, openAdd, reviewTarget, openEdit, openDelete }}>
       {children}
     </ModalContext.Provider>
   );

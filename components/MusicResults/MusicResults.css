@@ -1,0 +1,13 @@
+.music-results-more {
+    justify-content: center;
+    border-top: 0.1rem solid rgba(255, 255, 255, 0.15);
+    font-size: 1.3rem;
+    font-weight: 600;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.music-results-more[aria-disabled='true'] {
+    color: var(--text-secondary);
+    cursor: progress;
+}

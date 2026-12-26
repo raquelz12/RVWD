@@ -29,8 +29,8 @@
   /*Superficies (desplegables, menús, tarjetas sobre el fondo)*/
   --bg-card: #182226;
   --bg-elevated: #243035;
-  /*Color al que funden las imágenes hero en móvil*/
-  --bg-hero-fade: #222e34;
+  /* Máscara con la que las fotos de cabecera en móvil se funden con el fondo */
+  --hero-fade: linear-gradient(to bottom, #000 35%, rgb(0 0 0 / 0.8) 52%, rgb(0 0 0 / 0.45) 70%, rgb(0 0 0 / 0.15) 87%, transparent 100%);
 
   /*Colores de estado*/
   --warning: #f59e0b;

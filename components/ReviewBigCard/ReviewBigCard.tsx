@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
 import './ReviewBigCard.css';
 import Score from '../Score/Score';
 import FavButton from '../FavButton/FavButton';
@@ -9,13 +8,18 @@ import MoreMenu, { type MoreMenuItem } from '../MoreMenu/MoreMenu';
 import { formatDate } from '@/app/lib/adminFilters';
 import { useModal } from '@/context/ModalContext';
 import Rvw from '../Rvw/Rvw';
+import { followMenuLabel, useFollow } from '../FollowButton/useFollow';
+import type { FollowState, FollowTarget } from '@/app/lib/users';
 
 interface ReviewBigCardProps {
     username?: string;
     /** Perfil del autor: su nombre en la cabecera pasa a ser un enlace */
     userHref?: string;
     userImageUrl?: string;
-    followed?: boolean;
+    /** El autor, para poder seguirle */
+    authorTarget?: FollowTarget | null;
+    /** Ha eliminado su cuenta: no se le puede seguir */
+    authorDeleted?: boolean;
     type?: 'Álbum' | 'Canción' | 'Artista';
     title?: string;
     artist?: string;
@@ -26,8 +30,12 @@ interface ReviewBigCardProps {
     reviewText?: string;
     /** Fecha en formato AAAA-MM-DD; se enseña como DD/MM/AAAA */
     reviewDate?: string;
+    /** Se ha cambiado después de publicarla */
+    edited?: boolean;
     commentsCount?: number;
     favoritesCount?: number;
+    /** Está entre los favoritos de quien la ve */
+    isFaved?: boolean;
     profile?: boolean; // Indica si la tarjeta sale solo la socre red o las dos
     /** Enseña la reseña entera en vez de cortarla a 3 líneas (página de la propia RVW) */
     fullText?: boolean;
@@ -37,19 +45,28 @@ interface ReviewBigCardProps {
     /** Si se pasa, toda la tarjeta lleva a esta ruta, pero sus botones siguen funcionando por separado
      *  (así no hay botones dentro de un enlace) */
     href?: string;
-    /** Ruta del álbum / canción / artista reseñado (opción "Ir al…" del menú ⋮) */
+    /** Ruta del álbum / canción / artista reseñado (opción "Ir al…" del menú ⋮).
+     *  Sin href (página de la propia RVW), la portada y el título también llevan a ella */
     mediaHref?: string;
+    /** Ruta del artista: sin href, su nombre es un enlace */
+    artistHref?: string;
     /** La reseña es del usuario: el menú enseña Editar / Eliminar (si se pasan onEdit / onDelete)
      *  en vez de Seguir / Denunciar. Sin cabecera de usuario, el menú ⋮ sale junto a la nota */
     ownReview?: boolean;
-    /** Id de la reseña (para la denuncia); si no se pasa, se usa href */
-    reviewId?: string;
+    /** Id de la reseña, para los favs y la denuncia */
+    reviewId: string;
     onEdit?: () => void;
     onDelete?: () => void;
     onClick?: () => void;
 }
 
-const MEDIA_LABEL: Record<NonNullable<ReviewBigCardProps['type']>, string> = {
+const FOLLOW_TEXT: Record<FollowState, string> = {
+    no: 'No le sigues',
+    solicitado: 'Le has pedido seguirle',
+    siguiendo: 'Le sigues',
+};
+
+export const GO_TO_MEDIA: Record<NonNullable<ReviewBigCardProps['type']>, string> = {
     'Álbum': 'Ir al álbum',
     'Canción': 'Ir a la canción',
     'Artista': 'Ir al artista',
@@ -59,7 +76,8 @@ export default function ReviewBigCard({
     username,
     userHref,
     userImageUrl,
-    followed,
+    authorTarget = null,
+    authorDeleted,
     type,
     title,
     artist,
@@ -69,28 +87,30 @@ export default function ReviewBigCard({
     titleReview,
     reviewText,
     reviewDate,
+    edited,
     commentsCount,
     favoritesCount,
+    isFaved,
     profile,
     fullText,
     commentsHref,
     href,
     mediaHref,
+    artistHref,
     ownReview,
     reviewId,
     onEdit,
     onDelete,
     onClick
 }: ReviewBigCardProps) {
-    const { openReport, requireLogin } = useModal();
-    // TODO: seguir / dejar de seguir de verdad cuando haya backend
-    const [isFollowed, setIsFollowed] = useState(!!followed);
+    const { openReport } = useModal();
+    const { state: follow, toggle: toggleFollow, error: followError, confirmation } = useFollow(authorTarget);
 
-    const showUserHeader = !!(userImageUrl && username && followed !== undefined);
+    const showUserHeader = !!(userImageUrl && username && (authorTarget || ownReview || authorDeleted));
 
     // Opciones del menú ⋮: las de una reseña propia o las de la de otra persona
     const menuItems: MoreMenuItem[] = [
-        ...(mediaHref && type ? [{ label: MEDIA_LABEL[type], href: mediaHref }] : []),
+        ...(mediaHref && type ? [{ label: GO_TO_MEDIA[type], href: mediaHref }] : []),
         ...(href ? [{ label: 'Copiar enlace', copyPath: href }] : []),
         ...(ownReview
             ? [
@@ -100,14 +120,14 @@ export default function ReviewBigCard({
               ]
             : [
                   // Sin cabecera (p. ej. en el perfil del autor) seguir ya está en la propia página
-                  ...(showUserHeader ? [{
-                      label: isFollowed ? `Dejar de seguir a ${username}` : `Seguir a ${username}`,
-                      onClick: () => requireLogin(() => setIsFollowed((f) => !f)),
+                  ...(showUserHeader && !authorDeleted ? [{
+                      label: followMenuLabel(follow, username ?? ''),
+                      onClick: toggleFollow,
                   }] : []),
                   'divider' as const,
                   {
                       label: 'Denunciar',
-                      onClick: () => openReport({ type: 'RVW', id: reviewId ?? href ?? '', author: username ?? '' }),
+                      onClick: () => openReport({ type: 'RVW', id: reviewId, author: username ?? '' }),
                       danger: true,
                   },
               ]),
@@ -126,6 +146,10 @@ export default function ReviewBigCard({
     // Sin cabecera (p. ej. en un perfil): el menú va en la fila del título
     const showInlineMenu = !showUserHeader && menuItems.length > 0;
 
+    // Con href la tarjeta entera ya lleva a la RVW
+    const mediaLink = href ? undefined : mediaHref;
+    const cover = <img src={imageUrl || '/placeholderCards.png'} alt="" />;
+
     return (
         <div className="review-big-card" onClick={onClick}>
             {showUserHeader && (
@@ -138,18 +162,20 @@ export default function ReviewBigCard({
                                     <Link href={userHref} className="review-big-card-user-link">{username}</Link>
                                 ) : username}
                             </p>
-                            {!ownReview && (
-                                <p className="user-followed">{isFollowed ? 'Le sigues' : 'No le sigues'}</p>
+                            {!ownReview && !authorDeleted && (
+                                <p className="user-followed">{FOLLOW_TEXT[follow]}</p>
                             )}
                         </div>
                     </div>
                     <MoreMenu items={menuItems} label="Opciones de la RVW" className="review-big-card-extra" />
                 </div>
             )}
+            {followError && <p className="follow-button-error" role="alert">{followError}</p>}
+            {confirmation}
             <div className="review-big-card-content">
                 <div className="review-big-card-image">
-                    {/* Decorativa: el título va justo al lado */}
-                    <img src={imageUrl || '/placeholderCards.png'} alt="" />
+                    {/* Decorativa: el título, con el mismo enlace, va justo al lado */}
+                    {mediaLink ? <Link href={mediaLink} tabIndex={-1} aria-hidden="true">{cover}</Link> : cover}
                 </div>
                 <div className="review-big-card-info">
                     <div className="review-big-card-header">
@@ -158,9 +184,15 @@ export default function ReviewBigCard({
                             <p className="review-big-card-title">
                                 {href ? (
                                     <Link href={href} className="review-big-card-link">{title}</Link>
+                                ) : mediaLink ? (
+                                    <Link href={mediaLink} className="review-big-card-user-link">{title}</Link>
                                 ) : title}
                             </p>
-                            <p className="review-big-card-artist">{artist}</p>
+                            <p className="review-big-card-artist">
+                                {!href && artistHref ? (
+                                    <Link href={artistHref} className="review-big-card-user-link">{artist}</Link>
+                                ) : artist}
+                            </p>
                         </div>
                         {profile && (
                         <div className="review-big-card-score">
@@ -173,7 +205,7 @@ export default function ReviewBigCard({
                             <p className="review-big-card-score-text">
                                     <Rvw>RVWD</Rvw> score
                                 </p>
-                                <Score variant="white" input={false} score={parseFloat(pageScore?.toString() || '0')} />
+                                <Score variant="white" input={false} score={pageScore ?? '–'} />
                             </div>
                         </div>
                         ) || (
@@ -190,7 +222,10 @@ export default function ReviewBigCard({
                         <span className="text">{reviewText}</span>
                     </div>
                     <div className="review-big-card-footer">
-                        <p>{reviewDate ? formatDate(reviewDate) : null}</p>
+                        <p>
+                            {reviewDate ? formatDate(reviewDate) : null}
+                            {edited && ' · editada'}
+                        </p>
                         <div className="review-big-card-footer-stats">
                             {commentsHref ? (
                                 <a
@@ -207,7 +242,10 @@ export default function ReviewBigCard({
                                     {commentsCount} <img src="/comments-solid-full.svg" alt="" />
                                 </span>
                             )}
-                            <FavButton count={favoritesCount} itemLabel="esta RVW" className="review-big-card-footer-btn" />
+                            <FavButton
+                                target={{ type: 'rvw', id: reviewId }}
+                                initialFaved={isFaved}
+                                count={favoritesCount} itemLabel="esta RVW" className="review-big-card-footer-btn" />
                         </div>
                     </div>
                 </div>

@@ -3,7 +3,7 @@
 // salvo que marque la casilla de borrarlos también (eso lo hace la acción de eliminar, antes de borrar el usuario).
 import { sql } from 'drizzle-orm';
 import {
-    boolean, check, index, numeric, pgEnum, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex,
+    boolean, check, index, numeric, pgEnum, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex,
     type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { user } from './auth';
@@ -25,16 +25,18 @@ export const review = pgTable('review', {
     title: text().notNull(),
     text: text().notNull(),
     status: contentStatus().notNull().default('publicada'),
+    /** La escribió una cuenta privada ya eliminada: no la ve nadie, pero cuenta en la media */
+    authorWasPrivate: boolean().notNull().default(false),
     createdAt: createdAt(),
     editedAt: timestamp({ withTimezone: true }),
 }, (t) => [
     // Exactamente una de las tres tiene valor
     check('review_one_target', sql`num_nonnulls(${t.artistId}, ${t.albumId}, ${t.songId}) = 1`),
     check('review_score_range', sql`${t.score} >= 0 and ${t.score} <= 10`),
-    // Una RVW por usuario y elemento
-    uniqueIndex('review_author_artist').on(t.authorId, t.artistId),
-    uniqueIndex('review_author_album').on(t.authorId, t.albumId),
-    uniqueIndex('review_author_song').on(t.authorId, t.songId),
+    // Una RVW por usuario y elemento. Las eliminadas se guardan para moderación y no impiden escribir otra
+    uniqueIndex('review_author_artist').on(t.authorId, t.artistId).where(sql`${t.status} <> 'eliminada'`),
+    uniqueIndex('review_author_album').on(t.authorId, t.albumId).where(sql`${t.status} <> 'eliminada'`),
+    uniqueIndex('review_author_song').on(t.authorId, t.songId).where(sql`${t.status} <> 'eliminada'`),
     index().on(t.artistId),
     index().on(t.albumId),
     index().on(t.songId),
@@ -138,18 +140,26 @@ export const topSong = pgTable('top_song', {
 // ---------- Notificaciones ----------
 
 export const notificationType = pgEnum('notification_type', [
-    'comentario', 'fav_review', 'fav_comentario', 'solicitud', 'nuevo_seguidor',
+    'comentario', 'respuesta', 'fav_review', 'fav_comentario', 'solicitud', 'nuevo_seguidor', 'nuevo_disco',
 ]);
 
 export const notification = pgTable('notification', {
     id: id(),
     /** Quien la recibe */
     userId: text().notNull().references(() => user.id, { onDelete: 'cascade' }),
-    /** Quien la provoca */
-    actorId: text().notNull().references(() => user.id, { onDelete: 'cascade' }),
+    /** Quien la provoca; null en los discos nuevos de un artista */
+    actorId: text().references(() => user.id, { onDelete: 'cascade' }),
     type: notificationType().notNull(),
     reviewId: text().references(() => review.id, { onDelete: 'cascade' }),
     commentId: text().references(() => comment.id, { onDelete: 'cascade' }),
+    /** El disco nuevo de un artista con avisos activados */
+    albumId: text().references(() => album.id, { onDelete: 'cascade' }),
     read: boolean().notNull().default(false),
+    /** A los 30 días se borra */
+    readAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
-}, (t) => [index().on(t.userId, t.createdAt)]);
+}, (t) => [
+    index().on(t.userId, t.createdAt),
+    // El mismo aviso no se repite aunque se quite y se vuelva a poner un fav
+    unique('notification_once').on(t.userId, t.actorId, t.type, t.reviewId, t.commentId, t.albumId).nullsNotDistinct(),
+]);

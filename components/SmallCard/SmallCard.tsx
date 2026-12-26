@@ -4,7 +4,7 @@ import Score from '../Score/Score';
 import './SmallCard.css';
 
 export interface SmallCardProps {
-    type: 'album' | 'cancion';
+    type: 'album' | 'ep' | 'single' | 'cancion' | 'artista';
     title: string;
     artist: string;
     imageUrl: string;
@@ -14,6 +14,8 @@ export interface SmallCardProps {
     variant?: 'small' | 'large';
 }
 
+const TYPE_LABEL = { album: 'Álbum', ep: 'EP', single: 'Single', cancion: 'Canción', artista: 'Artista' };
+
 export default function SmallCard({ type, title, artist, imageUrl, selected, score, onClick, variant }: SmallCardProps) {
     return (
         <article className={`small-card ${selected ? 'selected' : ''} ${variant || 'small'}`} onClick={onClick} >
@@ -22,9 +24,9 @@ export default function SmallCard({ type, title, artist, imageUrl, selected, sco
                     <img src={imageUrl || '/placeholderCards.png'} alt={title} className="small-image" />
                 </div>
                 <div className="small-info-container">
-                    <p className="small-type">{type === 'album' ? 'Álbum' : 'Canción'}</p>
+                    <p className="small-type">{TYPE_LABEL[type]}</p>
                     <h4 className="small-title" title={title}>{title}</h4>
-                    <p className="small-artist">{artist}</p>
+                    {artist && <p className="small-artist">{artist}</p>}
                 </div>
             </div>
             {score !== undefined && <Score input={false} score={score} variant="white" />}

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import SearchBar from '../SearchBar/SearchBar';
 import SearchResults from '../SearchResults/SearchResults';
-import { isLongEnough, parseSearchQuery, searchHref, searchPreview } from '@/app/lib/search';
+import { isLongEnough, parseSearchQuery, searchHref, type PreviewHit } from '@/app/lib/search';
 import './GlobalSearch.css';
 
 interface GlobalSearchProps {
@@ -21,6 +21,9 @@ interface GlobalSearchProps {
     /** Al ir a un resultado o a /search (p. ej. para cerrar el buscador de la barra inferior) */
     onNavigate?: () => void;
 }
+
+/** Espera tras la última letra antes de preguntar al servidor */
+const TYPING_DELAY = 200;
 
 const ITEM_SELECTOR = '.search-result-item:not(:disabled)';
 
@@ -44,7 +47,32 @@ export default function GlobalSearch({
     const trimmed = parseSearchQuery(query);
     // Con menos de 2 letras no sale el desplegable
     const showResults = isOpen && isLongEnough(trimmed);
-    const preview = showResults ? searchPreview(trimmed) : null;
+    const [preview, setPreview] = useState<{ query: string; hits: PreviewHit[]; failed?: boolean } | null>(null);
+
+    // Mientras llegan los nuevos se dejan los anteriores, para que el desplegable no parpadee
+    useEffect(() => {
+        if (!showResults) return;
+        const controller = new AbortController();
+        const timer = setTimeout(async () => {
+            try {
+                const response = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, { signal: controller.signal });
+                if (!response.ok) throw new Error(String(response.status));
+                const hits: PreviewHit[] = await response.json();
+                if (!controller.signal.aborted) setPreview({ query: trimmed, hits });
+            } catch {
+                if (!controller.signal.aborted) setPreview({ query: trimmed, hits: [], failed: true });
+            }
+        }, TYPING_DELAY);
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
+    }, [showResults, trimmed]);
+
+    let emptyText = 'Buscando…';
+    if (preview?.query === trimmed) {
+        emptyText = preview.failed ? 'No se ha podido buscar. Inténtalo otra vez.' : `Aún no tenemos «${trimmed}»`;
+    }
 
     // Un toque o clic fuera cierra el desplegable
     useEffect(() => {
@@ -117,11 +145,11 @@ export default function GlobalSearch({
                 autoFocus={autoFocus}
                 className={barClassName}
             />
-            {preview && (
+            {showResults && (
                 <SearchResults
                     className="global-search-results"
-                    notFound={`No hay resultados para «${trimmed}»`}
-                    items={preview.hits.map((hit) => ({
+                    notFound={emptyText}
+                    items={(preview?.hits ?? []).map((hit) => ({
                         key: hit.key,
                         title: hit.title,
                         sub: hit.label,
@@ -131,9 +159,9 @@ export default function GlobalSearch({
                             go(hit.href);
                         },
                     }))}
-                    footer={preview.total > 0 && (
+                    footer={(
                         <button type="submit" className="search-result-item global-search-more">
-                            Ver todos los resultados de «{trimmed}»
+                            Buscar «{trimmed}» en toda la música
                         </button>
                     )}
                 />

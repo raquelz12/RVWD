@@ -1,29 +1,46 @@
 import './reviews.css';
+import { Suspense } from 'react';
 import Link from 'next/link';
 import Rvw from '../../../../components/Rvw/Rvw';
+import { countReviewsBy, getReviewsBy } from '@/lib/reviews';
+import { requireUser } from '@/lib/session';
+import { toReviewCard } from '../../lib/reviewCard';
+import { readReviewPage, REVIEWS_PER_PAGE, type ReviewSearchParams } from '../../lib/reviewPages';
 import ReviewsList from './ReviewsList';
-import { reviewsBy } from '../../lib/mockReviews';
-import { SESSION_USERNAME } from '../../lib/publicUsers';
-import RequireSession from '../../../../components/RequireSession/RequireSession';
 
-export default function ReviewsPage() {
+export default function ReviewsPage({ searchParams }: { searchParams: ReviewSearchParams }) {
+    // Con cacheComponents, la sesión y la URL solo se conocen en runtime, así que van dentro de un Suspense
     return (
-        <RequireSession path="/profile/reviews">
-            <main className="reviews-page-container">
-                <h1 className="page-title reviews-page-title">Tus <Rvw>RVWS</Rvw></h1>
-                <ReviewsList
-                    reviews={reviewsBy(SESSION_USERNAME)}
-                    basePath="/profile/reviews"
-                    own
-                    paginationLabel="Paginación de tus RVWs"
-                    empty={
-                        <>
-                            Aún no has escrito ninguna <Rvw>RVW</Rvw>.{' '}
-                            <Link href="/feed" className="inline-link">Descubre música</Link>
-                        </>
-                    }
-                />
-            </main>
-        </RequireSession>
+        <main className="reviews-page-container">
+            <h1 className="page-title reviews-page-title">Tus <Rvw>RVWS</Rvw></h1>
+            <Suspense fallback={null}>
+                <MyReviews searchParams={searchParams} />
+            </Suspense>
+        </main>
+    );
+}
+
+async function MyReviews({ searchParams }: { searchParams: ReviewSearchParams }) {
+    const me = await requireUser('/profile/reviews');
+    const current = await readReviewPage(searchParams, await countReviewsBy(me.id));
+    const reviews = await getReviewsBy(me.id, me.id, {
+        sort: current.sort,
+        limit: REVIEWS_PER_PAGE,
+        offset: (current.page - 1) * REVIEWS_PER_PAGE,
+    });
+    return (
+        <ReviewsList
+            {...current}
+            reviews={reviews.map(toReviewCard)}
+            basePath="/profile/reviews"
+            own
+            paginationLabel="Paginación de tus RVWs"
+            empty={
+                <>
+                    Aún no has escrito ninguna <Rvw>RVW</Rvw>.{' '}
+                    <Link href="/feed" className="inline-link">Descubre música</Link>
+                </>
+            }
+        />
     );
 }

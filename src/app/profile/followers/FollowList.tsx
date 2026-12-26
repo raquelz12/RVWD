@@ -3,14 +3,16 @@
 // Lista de seguidores o seguidos de un perfil. La usan /profile/followers, /profile/following
 // y las mismas de /user/[username]. En tus seguidores, además, se puede quitar a uno
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import './follows.css';
 import Button from '../../../../components/Button/Button';
 import FollowButton from '../../../../components/FollowButton/FollowButton';
 import Modal from '../../../../components/Modal/Modal';
 import MoreMenu from '../../../../components/MoreMenu/MoreMenu';
-import { userHref, type FollowListUser, type FollowState } from '../../lib/publicUsers';
+import { removeFollower } from '../../actions/follows';
+import { userHref, type FollowListUser } from '../../lib/users';
+import { tryAction } from '@/lib/tryAction';
 
 interface FollowListProps {
     users: FollowListUser[];
@@ -23,19 +25,14 @@ interface FollowListProps {
 }
 
 export default function FollowList({ users, canRemove = false, empty, label }: FollowListProps) {
-    // Tu relación con cada usuario de la lista. TODO: con backend, la cambia FollowButton de verdad
-    const [follows, setFollows] = useState<Record<string, FollowState>>(() =>
-        Object.fromEntries(users.map((u) => [u.id, u.follow])),
-    );
-    const [removedIds, setRemovedIds] = useState<string[]>([]);
+    const [removing, startRemoving] = useTransition();
+    const [error, setError] = useState('');
     const [toRemove, setToRemove] = useState<FollowListUser | null>(null);
     const [status, setStatus] = useState('');
     // Fila que tenía el foco al quitar a alguien: el foco pasa a la siguiente (o a la anterior)
     const [focusIndex, setFocusIndex] = useState<number | null>(null);
     const listRef = useRef<HTMLUListElement>(null);
     const emptyRef = useRef<HTMLParagraphElement>(null);
-
-    const visible = users.filter((u) => !removedIds.includes(u.id));
 
     useEffect(() => {
         if (focusIndex === null) return;
@@ -49,13 +46,25 @@ export default function FollowList({ users, canRemove = false, empty, label }: F
         return () => cancelAnimationFrame(frame);
     }, [focusIndex]);
 
+    const closeModal = () => {
+        setToRemove(null);
+        setError('');
+    };
+
     const confirmRemove = () => {
         if (!toRemove) return;
-        // TODO: quitar el seguidor en el backend
-        setFocusIndex(visible.findIndex((u) => u.id === toRemove.id));
-        setRemovedIds((prev) => [...prev, toRemove.id]);
-        setStatus(`Has quitado a ${toRemove.username} de tus seguidores.`);
-        setToRemove(null);
+        const index = users.findIndex((u) => u.id === toRemove.id);
+        setError('');
+        startRemoving(async () => {
+            const result = await tryAction(removeFollower(toRemove.id));
+            if (result.error) {
+                setError(result.error);
+                return;
+            }
+            setFocusIndex(index);
+            setStatus(`Has quitado a ${toRemove.username} de tus seguidores.`);
+            setToRemove(null);
+        });
     };
 
     return (
@@ -63,31 +72,25 @@ export default function FollowList({ users, canRemove = false, empty, label }: F
             {/* Aviso para lectores de pantalla: la fila desaparece sin más */}
             <p className="sr-only" role="status">{status}</p>
 
-            {visible.length === 0 ? (
+            {users.length === 0 ? (
                 <p className="follows-empty" ref={emptyRef} tabIndex={-1}>{empty}</p>
             ) : (
                 <ul className="follows-list" aria-label={label} ref={listRef}>
-                    {visible.map((user) => (
+                    {users.map((user) => (
                         <li key={user.id} className="follows-item">
                             {/* Solo la parte del usuario es enlace: los botones van fuera */}
                             <Link href={userHref(user.username)} className="follows-user">
                                 <img src={user.avatarUrl} alt="" className="follows-avatar" />
                                 <span className="follows-info">
-                                    <span className="follows-name">{user.name}</span>
-                                    <span className="follows-username">{user.username}</span>
+                                    <span className="follows-name">{user.name ?? user.username}</span>
+                                    {user.name && <span className="follows-username">{user.username}</span>}
                                 </span>
                             </Link>
                             <div className="follows-actions">
                                 {user.isSelf ? (
                                     <span className="follows-self">Tú</span>
                                 ) : (
-                                    <FollowButton
-                                        className="follows-follow-btn"
-                                        username={user.username}
-                                        isPrivate={user.privacy === 'privada'}
-                                        state={follows[user.id] ?? user.follow}
-                                        onChange={(state) => setFollows((prev) => ({ ...prev, [user.id]: state }))}
-                                    />
+                                    <FollowButton className="follows-follow-btn" user={user} />
                                 )}
                                 {canRemove && (
                                     <MoreMenu
@@ -102,7 +105,7 @@ export default function FollowList({ users, canRemove = false, empty, label }: F
             )}
 
             {/* Mismo aspecto que la confirmación de dejar de seguir (FollowButton.css) */}
-            <Modal isOpen={toRemove !== null} onClose={() => setToRemove(null)} labelledBy="follows-remove-title">
+            <Modal isOpen={toRemove !== null} onClose={closeModal} labelledBy="follows-remove-title">
                 <div className="follow-button-modal">
                     <div className="follow-button-modal-header">
                         <h2 className="section-title" id="follows-remove-title">
@@ -112,12 +115,13 @@ export default function FollowList({ users, canRemove = false, empty, label }: F
                             No se le avisará. Podrá volver a seguirte, o pedírtelo si tu cuenta es privada.
                         </p>
                     </div>
+                    {error && <p className="follow-button-error" role="alert">{error}</p>}
                     <div className="follow-button-modal-actions">
-                        <Button type="button" variant="text" onClick={() => setToRemove(null)}>
+                        <Button type="button" variant="text" onClick={closeModal}>
                             Cancelar
                         </Button>
-                        <Button type="button" variant="danger" onClick={confirmRemove}>
-                            Quitar
+                        <Button type="button" variant="danger" onClick={confirmRemove} disabled={removing}>
+                            {removing ? 'Quitando…' : 'Quitar'}
                         </Button>
                     </div>
                 </div>

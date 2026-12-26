@@ -1,20 +1,31 @@
+import { Suspense } from 'react';
+import { requireUser } from '@/lib/session';
+import { getFollowers } from '@/lib/users';
+import { readFollowPage, type FollowSearchParams } from '../../lib/followPages';
 import FollowsView from './FollowsView';
-import { SESSION_USERNAME, followersOf } from '../../lib/publicUsers';
-import RequireSession from '../../../../components/RequireSession/RequireSession';
 
-export default function FollowersPage() {
+export default function FollowersPage({ searchParams }: { searchParams: FollowSearchParams }) {
+    // Con cacheComponents, la sesión y la URL solo se conocen en runtime, así que van dentro de un Suspense
     return (
-        <RequireSession path="/profile/followers">
-            <FollowsView
-                tab="followers"
-                title="Tus seguidores"
-                followersHref="/profile/followers"
-                followingHref="/profile/following"
-                users={followersOf(SESSION_USERNAME)}
-                canRemove
-                listLabel="Tus seguidores"
-                empty="Aún no te sigue nadie."
-            />
-        </RequireSession>
+        <Suspense fallback={null}>
+            <Followers searchParams={searchParams} />
+        </Suspense>
+    );
+}
+
+async function Followers({ searchParams }: { searchParams: FollowSearchParams }) {
+    const me = await requireUser('/profile/followers');
+    const { limit, slice } = await readFollowPage(searchParams, '/profile/followers');
+    return (
+        <FollowsView
+            tab="followers"
+            title="Tus seguidores"
+            followersHref="/profile/followers"
+            followingHref="/profile/following"
+            {...slice(await getFollowers(me.id, me.id, limit))}
+            canRemove
+            listLabel="Tus seguidores"
+            empty="Aún no te sigue nadie."
+        />
     );
 }

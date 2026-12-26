@@ -1,142 +1,44 @@
-'use client';
+import { Suspense } from 'react';
+import { getNotifications } from '@/lib/notifications';
+import { requireUser } from '@/lib/session';
+import { getFollowRequests } from '@/lib/users';
+import NotificationsView from './NotificationsView';
 
-import Link from 'next/link';
-import Dot from '../../../components/Dot/Dot';
-import Button from '../../../components/Button/Button';
-import SideDrawer from '../../../components/SideDrawer/SideDrawer';
-import NotificationText from '../../../components/NotificationDropdown/NotificationText';
-import {
-    followRequests,
-    olderNotifications,
-    recentNotifications,
-    type MockNotification,
-} from '../lib/mockNotifications';
-import { formatRelativeDate } from '../lib/adminFilters';
-import { useNowMinute } from '../lib/useNowMinute';
-import { userHref } from '../lib/publicUsers';
-import './notifications.css';
+const PER_BATCH = 30;
+const RECENT_MS = 30 * 24 * 60 * 60 * 1000;
 
-function RelativeDate({ iso, nowMinute }: { iso: string; nowMinute: number | null }) {
+interface NotificationsPageProps {
+    /** ?ver=2: cuántas tandas */
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default function NotificationsPage(props: NotificationsPageProps) {
+    // Con cacheComponents, la sesión solo se conoce en runtime, así que va dentro de un Suspense
     return (
-        <time className="notif-date" dateTime={iso}>
-            {nowMinute === null ? '' : formatRelativeDate(iso, nowMinute * 60_000)}
-        </time>
+        <Suspense fallback={null}>
+            <Notifications {...props} />
+        </Suspense>
     );
 }
 
-function UnreadDot({ label }: { label: string }) {
+async function Notifications({ searchParams }: NotificationsPageProps) {
+    const me = await requireUser('/notifications');
+    const { ver } = await searchParams;
+    const batches = typeof ver === 'string' && /^[1-9]\d?$/.test(ver) ? Number(ver) : 1;
+    const shown = batches * PER_BATCH;
+    const [found, requests] = await Promise.all([
+        // Una más, para saber si quedan
+        getNotifications(me.id, shown + 1, { withRequests: false }),
+        getFollowRequests(me.id),
+    ]);
+    const items = found.slice(0, shown);
+    const limit = new Date(new Date().getTime() - RECENT_MS).toISOString();
     return (
-        <span className="notif-unread">
-            <Dot type="filled" />
-            <span className="sr-only">{label}</span>
-        </span>
-    );
-}
-
-function NotificationItem({ notif, nowMinute }: { notif: MockNotification; nowMinute: number | null }) {
-    return (
-        <Link href={notif.href} className="notif-item">
-            <img src="/placeholderCards.png" alt="" className="notif-cover" />
-            <div className="notif-content-wrapper">
-                <div className="notif-item-header">
-                    <img src="/default-avatar.svg" alt="" className="notif-avatar" />
-                    <span className="notif-username">{notif.user}</span>
-                    <RelativeDate iso={notif.date} nowMinute={nowMinute} />
-                    {!notif.read && <UnreadDot label="No leída" />}
-                </div>
-                <NotificationText notif={notif} className="notif-text" />
-            </div>
-        </Link>
-    );
-}
-
-function NotificationSection({
-    id,
-    title,
-    notifications,
-    nowMinute,
-}: {
-    id: string;
-    title: string;
-    notifications: MockNotification[];
-    nowMinute: number | null;
-}) {
-    return (
-        <section className="notifications-column-section" aria-labelledby={id}>
-            <h2 id={id} className="section-title notifications-column-title">{title}</h2>
-            <ul className="notifications-list">
-                {notifications.map((notif) => (
-                    <li key={notif.id}>
-                        <NotificationItem notif={notif} nowMinute={nowMinute} />
-                    </li>
-                ))}
-            </ul>
-        </section>
-    );
-}
-
-export default function Notifications() {
-    const nowMinute = useNowMinute();
-    const hasUnreadRequests = followRequests.some((req) => !req.read);
-
-    return (
-        <div className="notifications-container">
-            <div className="notifications-header">
-                <h1 className="page-title notifications-title">Tus notificaciones</h1>
-                <p className="notifications-description">Se borrarán en 30 días una vez leídas</p>
-            </div>
-            <div className="notifications-columns-wrapper">
-                <div className="notifications-main-column">
-                    <NotificationSection
-                        id="notifications-recent-title"
-                        title="Últimos 30 días"
-                        notifications={recentNotifications}
-                        nowMinute={nowMinute}
-                    />
-                    <NotificationSection
-                        id="notifications-older-title"
-                        title="Anteriores"
-                        notifications={olderNotifications}
-                        nowMinute={nowMinute}
-                    />
-                </div>
-                {/* Columna lateral en escritorio; hasta 1024px, cajón con botón flotante */}
-                <SideDrawer title="Solicitudes de seguimiento" icon="/users-regular-full.svg" dot={hasUnreadRequests}>
-                    <ul className="notifications-list notifications-requests-list">
-                        {followRequests.map((req) => (
-                            <li key={req.id} className="follow-request-item">
-                                <div className="notif-item-header">
-                                    <img src="/default-avatar.svg" alt="" className="notif-avatar" />
-                                    {/* Para ver su perfil antes de aceptar */}
-                                    <Link href={userHref(req.user)} className="notif-username notif-username-link">{req.user}</Link>
-                                    <RelativeDate iso={req.date} nowMinute={nowMinute} />
-                                    {!req.read && <UnreadDot label="Nueva" />}
-                                </div>
-                                <p className="follow-request-text">Ha solicitado seguirte.</p>
-                                {/* Maqueta: sin acción hasta que haya backend */}
-                                <div className="follow-request-actions">
-                                    <Button
-                                        type="button"
-                                        variant="primary"
-                                        className="follow-request-button"
-                                        aria-label={`Aceptar la solicitud de ${req.user}`}
-                                    >
-                                        Aceptar
-                                    </Button>
-                                    <Button
-                                        type="button"
-                                        variant="text"
-                                        className="follow-request-button"
-                                        aria-label={`Rechazar la solicitud de ${req.user}`}
-                                    >
-                                        Rechazar
-                                    </Button>
-                                </div>
-                            </li>
-                        ))}
-                    </ul>
-                </SideDrawer>
-            </div>
-        </div>
+        <NotificationsView
+            recent={items.filter((item) => item.date >= limit)}
+            older={items.filter((item) => item.date < limit)}
+            requests={requests}
+            moreHref={found.length > shown ? `/notifications?ver=${batches + 1}` : null}
+        />
     );
 }

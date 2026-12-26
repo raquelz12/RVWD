@@ -1,16 +1,16 @@
 'use client';
 
 import Link from 'next/link';
-import Button from '../Button/Button';
 import Score from '../Score/Score';
+import FollowArtistButton from './FollowArtistButton';
 import './ArtistCard.css';
 
 export interface ArtistCardProps {
   name: string;
   imageUrl?: string;
   isSelected?: boolean;
-  /** Enseña el botón "Seguir" (para artistas que aún no sigues) */
-  showFollow?: boolean;
+  /** Id del artista: enseña el botón "Seguir" (para los que aún no sigues) */
+  followId?: string;
   hasScore?: boolean;
   score?: number;
   variant?: 'red' | 'white';
@@ -18,7 +18,7 @@ export interface ArtistCardProps {
   href?: string;
 }
 
-export default function ArtistCard({ name, imageUrl, isSelected, showFollow, hasScore, score, variant, href }: ArtistCardProps) {
+export default function ArtistCard({ name, imageUrl, isSelected, followId, hasScore, score, variant, href }: ArtistCardProps) {
   const card = (
     <div className={`artist-card ${isSelected ? 'selected' : ''}`}>
       <div className="artist-image">
@@ -29,20 +29,11 @@ export default function ArtistCard({ name, imageUrl, isSelected, showFollow, has
       {hasScore && score !== undefined && score !== null &&
         <Score variant={variant} input={false} className="score" score={score} />
       }
-      {showFollow && (
-        <Button
-          className="follow-button"
-          onClick={(e) => {
-            // Dentro del enlace: seguir no debe llevar a la página del artista
-            e.preventDefault();
-            e.stopPropagation();
-          }}
-        >
-          Seguir
-        </Button>
-      )}
+      {/* El enlace cubre la tarjeta y el botón queda encima: así no hay un botón dentro de un enlace */}
+      {followId && href && <Link href={href} className="artist-card-cover-link" aria-label={name} />}
+      {followId && <FollowArtistButton artistId={followId} name={name} />}
     </div>
   );
 
-  return href ? <Link href={href} className="artist-card-link">{card}</Link> : card;
+  return href && !followId ? <Link href={href} className="artist-card-link">{card}</Link> : card;
 }

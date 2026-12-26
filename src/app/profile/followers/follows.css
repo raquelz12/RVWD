@@ -155,3 +155,8 @@
         font-size: 1.3rem;
     }
 }
+
+.follows-more {
+    align-self: center;
+    font-size: 1.6rem;
+}

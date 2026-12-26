@@ -1,45 +1,37 @@
 import { Suspense } from 'react';
-import { notFound, redirect } from 'next/navigation';
+import { getFollowers } from '@/lib/users';
 import FollowsView from '../../../profile/followers/FollowsView';
-import {
-    canSeeProfile,
-    findPublicUser,
-    followersHref,
-    followersOf,
-    followingHref,
-    isSessionUser,
-    slugFromParam,
-    userHref,
-} from '../../../lib/publicUsers';
+import { readFollowPage, type FollowSearchParams } from '../../../lib/followPages';
+import { followersHref, followingHref } from '../../../lib/users';
+import { loadVisibleProfile, type UserParams } from '../loadProfile';
 
-type Params = Promise<{ username: string }>;
+interface PageProps {
+    params: UserParams;
+    searchParams: FollowSearchParams;
+}
 
-export default function UserFollowersPage({ params }: { params: Params }) {
+export default function UserFollowersPage(props: PageProps) {
     // Con cacheComponents, los params solo se conocen en runtime, así que van dentro de un Suspense
     return (
         <Suspense fallback={null}>
-            <UserFollowersRoute params={params} />
+            <UserFollowersRoute {...props} />
         </Suspense>
     );
 }
 
-async function UserFollowersRoute({ params }: { params: Params }) {
-    const slug = slugFromParam((await params).username);
-    if (isSessionUser(slug)) redirect('/profile/followers');
-    const user = findPublicUser(slug);
-    if (!user) notFound();
-    // Privada sin seguirle o desactivada: lo que se puede ver está en su perfil
-    if (!canSeeProfile(user)) redirect(userHref(user.username));
-
+async function UserFollowersRoute({ params, searchParams }: PageProps) {
+    const { profile, viewerId } = await loadVisibleProfile(params, '/profile/followers');
+    const { username } = profile;
+    const { limit, slice } = await readFollowPage(searchParams, followersHref(username));
     return (
         <FollowsView
             tab="followers"
-            title={`Seguidores de ${user.username}`}
-            followersHref={followersHref(user.username)}
-            followingHref={followingHref(user.username)}
-            users={followersOf(user.username)}
-            listLabel={`Seguidores de ${user.username}`}
-            empty={`${user.username} aún no tiene seguidores.`}
+            title={`Seguidores de ${username}`}
+            followersHref={followersHref(username)}
+            followingHref={followingHref(username)}
+            {...slice(await getFollowers(profile.id, viewerId, limit))}
+            listLabel={`Seguidores de ${username}`}
+            empty={`${username} aún no tiene seguidores.`}
         />
     );
 }

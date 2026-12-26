@@ -81,6 +81,7 @@
     height: 10rem;
     border-radius: 0.8rem;
     object-fit: cover;
+    object-position: top;
 }
 
 .add-modal-selected-text {
@@ -231,4 +232,10 @@
     .add-modal-score {
         padding-left: 0;
     }
+}
+
+.add-modal-length {
+    align-self: flex-end;
+    font-size: 1.2rem;
+    color: var(--text-secondary);
 }

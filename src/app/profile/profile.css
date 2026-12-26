@@ -257,6 +257,11 @@
   padding: 0 0 1rem;
 }
 
+.profile-reviews-empty {
+  margin: 0 0 3rem;
+  font-size: 1.6rem;
+}
+
 .profile-reviews-list > li {
   width: 100%;
 }
@@ -349,15 +354,10 @@
     border-radius: 0;
   }
 
-  .profile-info-pic::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 60%;
-    background: linear-gradient(to top, var(--bg-hero-fade) 0%, transparent 100%);
-    pointer-events: none;
+  /* La foto se va haciendo transparente (solo ella, no el botón de cambiarla) */
+  .profile-info-pic > img {
+    -webkit-mask-image: var(--hero-fade);
+    mask-image: var(--hero-fade);
   }
 
   .profile-info-details {
@@ -404,6 +404,11 @@
 
   .profile-reviews-list {
     padding: 0 2rem 1rem;
+  }
+
+  .profile-reviews-empty {
+    padding: 0 2rem;
+    text-align: center;
   }
 }
 

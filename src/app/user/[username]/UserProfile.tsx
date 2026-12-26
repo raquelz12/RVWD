@@ -3,7 +3,6 @@
 // Perfil de otro usuario: lo mismo que /profile pero sin editar, con Seguir y Denunciar.
 // Reutiliza las clases de profile.css y top-songs.css; lo propio de esta página está en user.css
 
-import { useState } from 'react';
 import Link from 'next/link';
 import '@/styles/top-songs.css';
 import '@/styles/status-page.css';
@@ -17,19 +16,15 @@ import MoreMenu, { type MoreMenuItem } from '../../../../components/MoreMenu/Mor
 import FollowButton from '../../../../components/FollowButton/FollowButton';
 import Rvw from '../../../../components/Rvw/Rvw';
 import { useModal } from '@/context/ModalContext';
-import { canSeeProfile, followersHref, followingHref, userHref, type FollowState, type PublicUser } from '../../lib/publicUsers';
-import type { UserReview } from '../../lib/mockReviews';
+import { followersHref, followingHref, userHref, type ProfileUser } from '../../lib/users';
+import type { ReviewCardData } from '../../lib/reviewCard';
 
-/** RVWs que se enseñan en el perfil; el resto, en "Ver todas" */
-const PROFILE_REVIEWS = 2;
-
-export default function UserProfile({ user, reviews }: { user: PublicUser; reviews: UserReview[] }) {
+/** reviews: solo las últimas */
+export default function UserProfile({ user, reviews }: { user: ProfileUser; reviews: ReviewCardData[] }) {
     const { openReport } = useModal();
-    // FollowButton cambia el estado; aquí decide si se ve el contenido de una cuenta privada
-    const [follow, setFollow] = useState<FollowState>(user.follow);
 
     // Solo el @usuario: ni foto, ni nombre, ni botones
-    if (user.status === 'desactivada') {
+    if (!user.isActive) {
         return (
             <div className="status-page">
                 <h1 className="page-title user-profile-unavailable-title">{user.username}</h1>
@@ -38,8 +33,7 @@ export default function UserProfile({ user, reviews }: { user: PublicUser; revie
         );
     }
 
-    const isPrivate = user.privacy === 'privada';
-    const canSee = canSeeProfile(user, follow);
+    const { canSee } = user;
     const profileHref = userHref(user.username);
     const reviewsHref = `${profileHref}/reviews`;
 
@@ -61,7 +55,7 @@ export default function UserProfile({ user, reviews }: { user: PublicUser; revie
                         <MediaCard
                             title={song.title}
                             type="cancion"
-                            artist={song.artist}
+                            artist={song.subtitle}
                             imageUrl={song.imageUrl}
                             forceShowInfo={true}
                             href={`/song/${song.id}`}
@@ -82,20 +76,15 @@ export default function UserProfile({ user, reviews }: { user: PublicUser; revie
                 {/*----------------------- Datos del perfil ---------------------------- */}
                 <section className="profile-info" aria-label="Datos del perfil">
                     <div className="profile-info-pic">
-                        <img src={user.avatarUrl} alt={`Foto de perfil de ${user.name}`} />
+                        <img src={user.avatarUrl} alt={`Foto de perfil de ${user.username}`} />
                     </div>
                     <div className="profile-info-details">
                         <div className="profile-info-name">
-                            <p className="profile-info-name-text">{user.name}</p>
-                            <p className="profile-info-username">{user.username}</p>
+                            <p className="profile-info-name-text">{user.name ?? user.username}</p>
+                            {user.name && <p className="profile-info-username">{user.username}</p>}
                         </div>
                         <div className="profile-info-buttons">
-                            <FollowButton
-                                username={user.username}
-                                isPrivate={isPrivate}
-                                state={follow}
-                                onChange={setFollow}
-                            />
+                            <FollowButton user={user} />
                             <MoreMenu items={menuItems} label="Opciones del perfil" />
                         </div>
                         {/* Las stats se ven también en un perfil privado; sus listas, solo si puedes ver el perfil */}
@@ -133,30 +122,13 @@ export default function UserProfile({ user, reviews }: { user: PublicUser; revie
                             {reviews.length > 0 ? (
                                 <>
                                     <ul className="profile-reviews-list">
-                                        {reviews.slice(0, PROFILE_REVIEWS).map((review) => (
-                                            <li key={review.id}>
-                                                <ReviewBigCard
-                                                    href={`/reviews/${review.id}`}
-                                                    mediaHref={review.mediaHref}
-                                                    reviewId={review.id}
-                                                    username={user.username}
-                                                    type={review.type}
-                                                    title={review.title}
-                                                    artist={review.artist}
-                                                    imageUrl="/placeholderCards.png"
-                                                    score={review.score}
-                                                    pageScore={review.pageScore}
-                                                    titleReview={review.titleReview}
-                                                    reviewText={review.reviewText}
-                                                    reviewDate={review.reviewDate}
-                                                    commentsCount={review.commentsCount}
-                                                    favoritesCount={review.favoritesCount}
-                                                    profile
-                                                />
+                                        {reviews.map(({ id, author, editable: _editable, ...card }) => (
+                                            <li key={id}>
+                                                <ReviewBigCard {...card} href={`/reviews/${id}`} reviewId={id} username={author} profile />
                                             </li>
                                         ))}
                                     </ul>
-                                    {reviews.length > PROFILE_REVIEWS && (
+                                    {user.stats.rvws > reviews.length && (
                                         <Link href={reviewsHref} className="profile-view-all">Ver todas</Link>
                                     )}
                                 </>
@@ -172,7 +144,7 @@ export default function UserProfile({ user, reviews }: { user: PublicUser; revie
                         <img src="/lock-solid-full.svg" alt="" className="user-profile-private-icon" />
                         <h2 className="block-title" id="user-private-title">Esta cuenta es privada</h2>
                         <p className="user-profile-private-text">
-                            {follow === 'solicitado'
+                            {user.follow === 'solicitado'
                                 ? <>Has pedido seguirle. Cuando acepte, verás sus canciones favoritas y sus <Rvw>RVWS</Rvw>.</>
                                 : <>Síguele para ver sus canciones favoritas y sus <Rvw>RVWS</Rvw>.</>}
                         </p>

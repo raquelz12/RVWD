@@ -6,14 +6,16 @@ import { and, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { APIError } from 'better-auth/api';
 import { refresh } from 'next/cache';
 import { headers } from 'next/headers';
+import { after } from 'next/server';
 import { db } from '@/db';
-import { user } from '@/db/schema';
+import { follow, notification, user } from '@/db/schema';
 import { DEFAULT_NOTIFICATION_PREFS, type NotificationPrefs } from '@/db/schema/auth';
 import { getPasswordChangedOn, usernameCooldownLimit } from '@/lib/account';
 import { closeAccount } from '@/lib/accountDeletion';
 import { auth } from '@/lib/auth';
 import { canStoreAvatars, deleteAvatar, isValidAvatar, uploadAvatar } from '@/lib/avatars';
 import { requireUser } from '@/lib/session';
+import { copyTopCovers, parseTopSongs, replaceTopSongs } from '@/lib/topSongs';
 import { ACTION_FAILED, type ActionResult } from '@/lib/tryAction';
 import {
     BIO_MAX_LENGTH,
@@ -31,7 +33,16 @@ function cleanName(value: unknown): string | null {
 
 const NAME_ERROR = `Escribe un nombre de hasta ${NAME_MAX_LENGTH} caracteres.`;
 
-/** Editar perfil: `name`, `bio` y, si se ha elegido otra, `photo` */
+/** Los ids del top 4, que llegan como JSON */
+function readTopSongs(value: unknown): (string | null)[] | null {
+    try {
+        return parseTopSongs(JSON.parse(String(value)));
+    } catch {
+        return null;
+    }
+}
+
+/** Editar perfil: `name`, `bio`, `topSongs` y, si se ha elegido otra, `photo` */
 export async function saveProfile(data: FormData): Promise<ActionResult> {
     const me = await requireUser('/profile');
     const name = cleanName(data.get('name'));
@@ -39,6 +50,9 @@ export async function saveProfile(data: FormData): Promise<ActionResult> {
     // Los formularios mandan los saltos de línea como \r\n: se cuentan como los cuenta el campo
     const bio = String(data.get('bio') ?? '').replace(/\r\n/g, '\n').trim();
     if (bio.length > BIO_MAX_LENGTH) return { error: `La biografía no puede pasar de ${BIO_MAX_LENGTH} caracteres.` };
+
+    const topSongs = readTopSongs(data.get('topSongs'));
+    if (!topSongs) return { error: ACTION_FAILED };
 
     const photo = data.get('photo');
     let image: string | undefined;
@@ -55,13 +69,17 @@ export async function saveProfile(data: FormData): Promise<ActionResult> {
 
     try {
         // El nombre completo va entero en `name`: el formulario tiene un solo campo
-        await db.update(user).set({ name, lastName: null, bio, ...(image && { image }) }).where(eq(user.id, me.id));
+        await db.batch([
+            db.update(user).set({ name, lastName: null, bio, ...(image && { image }) }).where(eq(user.id, me.id)),
+            ...replaceTopSongs(me.id, topSongs),
+        ]);
     } catch (error) {
         console.error('No se ha podido guardar el perfil', error);
         if (image) await deleteAvatar(image);
         return { error: ACTION_FAILED };
     }
     if (image) await deleteAvatar(me.image);
+    after(() => copyTopCovers(topSongs));
     refresh();
     return {};
 }
@@ -101,7 +119,16 @@ export async function saveUsername(value: string): Promise<ActionResult> {
 export async function savePrivacy(value: string): Promise<ActionResult> {
     const me = await requireUser('/settings');
     if (value !== 'publica' && value !== 'privada') return { error: ACTION_FAILED };
-    await db.update(user).set({ privacy: value }).where(eq(user.id, me.id));
+    await db.batch([
+        db.update(user).set({ privacy: value }).where(eq(user.id, me.id)),
+        // Al hacerla pública ya no hay nada que aceptar: quien lo había pedido pasa a seguirle
+        ...(value === 'publica'
+            ? [
+                db.update(follow).set({ status: 'aceptada' }).where(and(eq(follow.followingId, me.id), eq(follow.status, 'pendiente'))),
+                db.delete(notification).where(and(eq(notification.userId, me.id), eq(notification.type, 'solicitud'))),
+            ]
+            : []),
+    ]);
     refresh();
     return {};
 }

@@ -1,18 +1,21 @@
 "use client";
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import Modal from '../../Modal/Modal';
 import { revealInModal } from '../../Modal/revealInModal';
 import Button from '../../Button/Button';
 import Input from '../../Input/Input';
 import TextArea from '../../TextArea/TextArea';
 import Score from '../../Score/Score';
-import SearchResults from '../../SearchResults/SearchResults';
+import MusicResults from '../../MusicResults/MusicResults';
 import Rvw from '../../Rvw/Rvw';
-import { mockAlbums, mockArtists, mockSongs } from '@/app/lib/mockData';
-import { pickerEmptyText, searchPicker } from '@/app/lib/search';
-import type { MediaType } from '@/types/music';
-import type { AddTarget } from '@/context/ModalContext';
+import { useMusicSearch } from '@/lib/useMusicSearch';
+import type { MediaType, MusicPick } from '@/types/music';
+import { useModal, type AddTarget } from '@/context/ModalContext';
+import { findMyReview, publishReview, updateReview } from '@/app/reviews/actions';
+import { REVIEW_TEXT_MAX, REVIEW_TITLE_MAX, type EditableReview } from '@/app/lib/reviewRules';
+import { tryAction } from '@/lib/tryAction';
 import '@/styles/forms.css';
 import './AddModal.css';
 
@@ -21,16 +24,14 @@ export interface AddModalProps {
     onClose: () => void;
     /** Abierto desde una ficha: lo que se reseña ya viene elegido */
     target?: AddTarget | null;
+    /** Edita esta RVW en vez de crear una: no se puede cambiar lo reseñado */
+    editing?: EditableReview;
 }
 
 type ReviewType = MediaType;
 
-interface SelectedItem {
-    key: string;
-    title: string;
-    subtitle: string;
-    imageUrl: string;
-}
+/** Lo que se busca con cada tipo. En "álbum" entran también EPs y singles */
+const SEARCH_TYPE = { album: 'albumes', cancion: 'canciones', artista: 'artistas' } as const;
 
 const TYPE_INFO: Record<ReviewType, { label: string; icon: string; choose: string }> = {
     album: { label: 'Álbum', icon: '/compact-disc-solid-full.svg', choose: 'el álbum' },
@@ -40,19 +41,6 @@ const TYPE_INFO: Record<ReviewType, { label: string; icon: string; choose: strin
 
 const TYPE_ORDER: ReviewType[] = ['album', 'cancion', 'artista'];
 
-// TODO: la búsqueda vendrá del backend; mientras, se filtran los datos de prueba
-const SEARCH_SOURCE: Record<ReviewType, SelectedItem[]> = {
-    album: mockAlbums.map((a) => ({ key: `album-${a.id}`, title: a.name, subtitle: a.artist.name, imageUrl: a.coverUrl })),
-    cancion: mockSongs.map((s) => ({ key: `cancion-${s.id}`, title: s.name, subtitle: s.artist.name, imageUrl: s.coverUrl })),
-    artista: mockArtists.map((a) => ({ key: `artista-${a.id}`, title: a.name, subtitle: 'Artista', imageUrl: a.pictureUrl })),
-};
-
-const findItem = (target: AddTarget) =>
-    SEARCH_SOURCE[target.type].find((item) => item.key === `${target.type}-${target.id}`) ?? null;
-
-const searchItems = (type: ReviewType, query: string) =>
-    searchPicker(SEARCH_SOURCE[type], query, (item) => [item.title, item.subtitle]);
-
 /* Hasta dónde se ha mostrado el formulario. Los campos aparecen de uno en uno,
    pero uno que ya ha salido no se vuelve a ocultar aunque se borre el anterior */
 const REVEAL_TITLE = 1;
@@ -61,25 +49,34 @@ const REVEAL_SUBMIT = 3;
 
 const SEARCH_ID = 'add-search';
 
-export default function AddModal({ isOpen, onClose, target = null }: AddModalProps) {
-    const [type, setType] = useState<ReviewType | null>(null);
+export default function AddModal({ isOpen, onClose, target = null, editing }: AddModalProps) {
+    const router = useRouter();
+    const { openEdit } = useModal();
+    const [type, setType] = useState<ReviewType | null>(editing?.target.type ?? null);
     const [searchText, setSearchText] = useState('');
-    const [selectedItem, setSelectedItem] = useState<SelectedItem | null>(null);
-    const [score, setScore] = useState('');
-    const [title, setTitle] = useState('');
-    const [description, setDescription] = useState('');
-    const [revealed, setRevealed] = useState(0);
+    const [selectedItem, setSelectedItem] = useState<MusicPick | null>(editing?.target ?? null);
+    const [score, setScore] = useState(editing?.score ?? '');
+    const [title, setTitle] = useState(editing?.title ?? '');
+    const [description, setDescription] = useState(editing?.text ?? '');
+    const [revealed, setRevealed] = useState(editing ? REVEAL_SUBMIT : 0);
+    const [error, setError] = useState('');
+    const [saving, startSaving] = useTransition();
+    // Si ya tiene una RVW de lo elegido, se ofrece editarla (targetId: para no enseñar la de otra elección)
+    const [existing, setExisting] = useState<{ targetId: string; review: EditableReview | null } | null>(null);
+    const existingReview = existing && existing.targetId === selectedItem?.id ? existing.review : null;
     // Abierto desde una ficha con una RVW a medias de otra cosa: se pregunta antes de cambiarla
-    const [pendingTarget, setPendingTarget] = useState<{ type: ReviewType; item: SelectedItem } | null>(null);
+    const [pendingTarget, setPendingTarget] = useState<{ type: ReviewType; item: MusicPick } | null>(null);
     const [wasOpen, setWasOpen] = useState(false);
 
     const scoreRef = useRef<HTMLDivElement>(null);
     const searchRef = useRef<HTMLDivElement>(null);
     const typesRef = useRef<HTMLDivElement>(null);
 
+    const search = useMusicSearch(type && SEARCH_TYPE[type], searchText);
+
     const hasDraft = score !== '' || title.trim() !== '' || description.trim() !== '';
 
-    const startWith = (newType: ReviewType, item: SelectedItem) => {
+    const startWith = (newType: ReviewType, item: MusicPick) => {
         setType(newType);
         setSelectedItem(item);
         setSearchText('');
@@ -93,10 +90,10 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
     // un fotograma con el formulario anterior). Si el borrador ya es de eso, se deja tal cual
     if (isOpen !== wasOpen) {
         setWasOpen(isOpen);
-        const item = isOpen && target ? findItem(target) : null;
-        if (target && item && selectedItem?.key !== item.key) {
-            if (hasDraft) setPendingTarget({ type: target.type, item });
-            else startWith(target.type, item);
+        // Los ids son únicos entre canciones, discos y artistas
+        if (isOpen && target && selectedItem?.id !== target.id) {
+            if (hasDraft) setPendingTarget({ type: target.type, item: target });
+            else startWith(target.type, target);
         }
     }
 
@@ -116,6 +113,19 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
         setPendingTarget(null);
         focusTypes();
     };
+
+    const selectedId = selectedItem?.id;
+    const isCreating = isOpen && !editing;
+    useEffect(() => {
+        if (!isCreating || !type || !selectedId) return;
+        let ignore = false;
+        findMyReview(type, selectedId)
+            .then((review) => { if (!ignore) setExisting({ targetId: selectedId, review }); })
+            // Sin respuesta se sigue: al publicar lo vuelve a comprobar el servidor
+            .catch(() => {});
+        return () => { ignore = true; };
+    }, [isCreating, type, selectedId]);
+
     // Al quitar la selección, el foco vuelve al buscador (el botón ✕ desaparece)
     const focusSearchAfterRemove = useRef(false);
 
@@ -170,6 +180,7 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
     // El borrador se conserva al cerrar (un clic fuera no debe borrar la reseña); solo se vacía la búsqueda
     const handleClose = () => {
         setSearchText('');
+        setError('');
         // Cerrar sin elegir en el aviso deja el borrador como estaba
         setPendingTarget(null);
         onClose();
@@ -185,23 +196,35 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
         setRevealed(0);
     };
 
-    const canPublish = Boolean(type && selectedItem && score !== '' && title.trim() && description.trim());
+    const canPublish = Boolean(type && selectedItem && score !== '' && title.trim() && description.trim() && !existingReview);
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!canPublish) return;
-        // TODO: enviar { type, id, score, title, description } cuando haya backend
-        reset();
-        onClose();
+        if (!canPublish || !type || !selectedItem || saving) return;
+        const input = { score, title, text: description };
+        setError('');
+        startSaving(async () => {
+            const result: { error?: string; id?: string } = await tryAction(
+                editing ? updateReview(editing.reviewId, input) : publishReview(type, selectedItem.id, input),
+            );
+            if (result.error) {
+                setError(result.error);
+                return;
+            }
+            if (!editing) reset();
+            onClose();
+            if (result.id) router.push(`/reviews/${result.id}`);
+        });
     };
 
+    const canWrite = selectedItem !== null && !existingReview;
     const info = type ? TYPE_INFO[type] : null;
 
     return (
         <Modal isOpen={isOpen} onClose={handleClose} labelledBy="add-title">
             <div className="modal-header add-modal-header">
-                <h2 id="add-title" className="section-title">Crea tu <Rvw>RVW</Rvw></h2>
-                <p>Comparte tu opinión con la comunidad de <Rvw>RVWD</Rvw></p>
+                <h2 id="add-title" className="section-title">{editing ? 'Edita' : 'Crea'} tu <Rvw>RVW</Rvw></h2>
+                {!editing && <p>Comparte tu opinión con la comunidad de <Rvw>RVWD</Rvw></p>}
             </div>
 
             {pendingTarget && (
@@ -224,7 +247,7 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
                 onInput={revealNextBlock}
                 className="modal-form add-modal-form"
             >
-                <fieldset className="add-modal-fieldset">
+                {!editing && <fieldset className="add-modal-fieldset">
                     <legend className="form-label">¿De qué quieres hacer una RVW?</legend>
                     <div className="add-modal-types" ref={typesRef}>
                         {TYPE_ORDER.map((t) => (
@@ -239,7 +262,7 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
                             </button>
                         ))}
                     </div>
-                </fieldset>
+                </fieldset>}
 
                 {type && info && (
                     <div className="form-group fade-in-section">
@@ -267,25 +290,19 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
                                     />
                                     {/* Con 1 letra solo el aviso; desde 2, los resultados */}
                                     {searchText.trim() && (
-                                        <SearchResults
-                                            notFound={pickerEmptyText(searchText, `No se encontró "${searchText.trim()}"`)}
-                                            items={searchItems(type, searchText).map((item) => ({
-                                                key: item.key,
-                                                title: item.title,
-                                                sub: item.subtitle,
-                                                imageUrl: item.imageUrl,
-                                                onSelect: () => {
-                                                    setSelectedItem(item);
-                                                    setSearchText('');
-                                                },
-                                            }))}
+                                        <MusicResults
+                                            search={search}
+                                            onSelect={(item) => {
+                                                setSelectedItem(item);
+                                                setSearchText('');
+                                            }}
                                         />
                                     )}
                                 </div>
                             </>
                         ) : (
                             <>
-                                <span className="form-label add-modal-selected-label">Elige {info.choose}</span>
+                                {!editing && <span className="form-label add-modal-selected-label">Elige {info.choose}</span>}
                                 <div className="add-modal-selected">
                                     <img src={selectedItem.imageUrl} alt="" className="add-modal-selected-img" />
                                     <div className="add-modal-selected-text">
@@ -296,21 +313,42 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
                                         <span className="add-modal-selected-title">{selectedItem.title}</span>
                                         <span>{selectedItem.subtitle}</span>
                                     </div>
-                                    <button
+                                    {!editing && <button
                                         type="button"
                                         className="add-modal-remove"
                                         onClick={handleRemoveSelection}
                                         aria-label={`Quitar ${selectedItem.title}`}
                                     >
                                         &times;
-                                    </button>
+                                    </button>}
                                 </div>
                             </>
                         )}
                     </div>
                 )}
 
-                {selectedItem && (
+                {existingReview && (
+                    <div className="add-modal-draft" role="status">
+                        <p className="add-modal-draft-text">
+                            Ya tienes una <Rvw>RVW</Rvw> de <strong>{existingReview.target.title}</strong>, con un {existingReview.score}.
+                        </p>
+                        <div className="add-modal-draft-actions">
+                            <Button
+                                type="button"
+                                variant="primary"
+                                onClick={() => {
+                                    // Lo escrito se conserva por si era para otra cosa
+                                    setSelectedItem(null);
+                                    openEdit(existingReview);
+                                }}
+                            >
+                                Editarla
+                            </Button>
+                        </div>
+                    </div>
+                )}
+
+                {canWrite && (
                     <div className="form-group fade-in-section" ref={scoreRef}>
                         <label htmlFor="add-score" className="form-label">Dale una nota</label>
                         <div className="add-modal-score">
@@ -329,12 +367,13 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
                     </div>
                 )}
 
-                {selectedItem && revealed >= REVEAL_TITLE && (
+                {canWrite && revealed >= REVEAL_TITLE && (
                     <div className="form-group fade-in-section">
                         <label htmlFor="add-review-title" className="form-label">Ponle un título a tu RVW</label>
                         <Input
                             id="add-review-title"
                             type="text"
+                            maxLength={REVIEW_TITLE_MAX}
                             value={title}
                             onChange={(e) => {
                                 setTitle(e.target.value);
@@ -345,26 +384,34 @@ export default function AddModal({ isOpen, onClose, target = null }: AddModalPro
                     </div>
                 )}
 
-                {selectedItem && revealed >= REVEAL_TEXT && (
+                {canWrite && revealed >= REVEAL_TEXT && (
                     <div className="form-group fade-in-section">
                         <label htmlFor="add-review-text" className="form-label">Escribe tu RVW</label>
                         <TextArea
                             id="add-review-text"
+                            maxLength={REVIEW_TEXT_MAX}
                             value={description}
                             onChange={(e) => {
                                 setDescription(e.target.value);
                                 if (e.target.value.trim()) reveal(REVEAL_SUBMIT);
                             }}
                             placeholder="Escribe lo que piensas..."
-                            rows={3}
+                            rows={editing ? 6 : 3}
                         />
+                        {/* Solo cerca del límite, para no distraer */}
+                        {description.length > REVIEW_TEXT_MAX * 0.8 && (
+                            <span className="add-modal-length">{description.length}/{REVIEW_TEXT_MAX}</span>
+                        )}
                     </div>
                 )}
 
-                {selectedItem && revealed >= REVEAL_SUBMIT && (
+                {canWrite && revealed >= REVEAL_SUBMIT && (
                     <div className="button-group fade-in-section">
-                        <Button variant="primary" type="submit" disabled={!canPublish}>
-                            Publicar <Rvw>RVW</Rvw>
+                        {error && <p className="form-error" role="alert">{error}</p>}
+                        <Button variant="primary" type="submit" disabled={!canPublish || saving}>
+                            {editing
+                                ? (saving ? 'Guardando…' : 'Guardar cambios')
+                                : saving ? 'Publicando…' : <span>Publicar <Rvw>RVW</Rvw></span>}
                         </Button>
                     </div>
                 )}

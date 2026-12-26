@@ -93,6 +93,54 @@ a.sheet-comment-author:hover {
     font-size: 1.4rem;
 }
 
+.comment-form-buttons {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.comment-form-error {
+    margin: 0;
+    font-size: 1.4rem;
+    color: var(--shadow-light-red);
+}
+
+/* Respuestas: debajo de su comentario, con una línea a la izquierda */
+.comment-replies {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 2rem;
+    border-left: 0.2rem solid color-mix(in srgb, var(--primary-white) 20%, transparent);
+}
+
+.single-review-comment .comment-replies {
+    margin-left: 2rem;
+}
+
+.sheet-comment .comment-replies {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    margin: 1.5rem 0 0 1.5rem;
+    padding-left: 1.2rem;
+}
+
+.comment-deleted,
+.comments-empty {
+    margin: 0;
+    padding: 1rem 0;
+    font-size: 1.4rem;
+    font-style: italic;
+    color: var(--text-secondary);
+}
+
+.comments-more {
+    display: flex;
+    width: fit-content;
+    margin: 2rem auto 0;
+    text-decoration: none;
+}
+
 /* Lista de comentarios */
 .single-review-comments {
     display: flex;
@@ -144,7 +192,8 @@ a.sheet-comment-author:hover {
 .single-review-comment-text {
     margin: 0;
     padding: 2rem 0 0 0.5rem;
-    text-align: justify;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
 }
 
 .single-review-comment-reply-button {
@@ -332,6 +381,14 @@ a.sheet-comment-author:hover {
         font-size: 1.6rem;
         line-height: 1.6;
         text-align: justify;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+
+    .mobile-review-date {
+        margin: 1.5rem 0 0;
+        font-size: 1.4rem;
+        color: var(--text-secondary);
     }
 
     /* Botón que abre el cajón de comentarios */
@@ -414,6 +471,8 @@ a.sheet-comment-author:hover {
     font-size: 1.4rem;
     line-height: 1.4;
     margin: 0 0 1rem 4rem;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
 }
 
 .sheet-comment-action {
@@ -461,7 +520,7 @@ a.sheet-comment-author:hover {
     padding-right: 5rem;
 }
 
-.sheet-input-pill.reply {
+.sheet-reply-form {
     margin: 1rem 0 0 4rem;
     animation: singleReviewSlideDown 0.2s ease forwards;
 }
@@ -493,7 +552,7 @@ a.sheet-comment-author:hover {
 
 @media (prefers-reduced-motion: reduce) {
     .single-review-leave-reply,
-    .sheet-input-pill.reply {
+    .sheet-reply-form {
         animation: none;
     }
 }

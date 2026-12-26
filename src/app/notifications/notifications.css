@@ -219,3 +219,8 @@
         text-align: center;
     }
 }
+
+.notifications-more {
+    align-self: center;
+    text-decoration: none;
+}

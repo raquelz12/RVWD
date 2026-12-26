@@ -156,3 +156,10 @@
         animation: none;
     }
 }
+
+.notif-dropdown-menu .notif-empty {
+    margin: 0;
+    padding: 2rem 1.5rem;
+    font-size: 1.4rem;
+    color: var(--text-secondary);
+}

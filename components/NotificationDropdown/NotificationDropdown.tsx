@@ -5,11 +5,13 @@ import Link from 'next/link';
 import './NotificationDropdown.css';
 import Dot from '../Dot/Dot';
 import NotificationText from './NotificationText';
-import { recentNotifications } from '@/app/lib/mockNotifications';
+import { openNotifications, useNotifications } from '@/lib/useNotifications';
 import { formatRelativeDate } from '@/app/lib/adminFilters';
 import { useNowMinute } from '@/app/lib/useNowMinute';
 
 interface Props {
+    /** El usuario de la sesión */
+    userId: string;
     /** id del desplegable: la campana lo apunta con aria-controls */
     id: string;
     /** Botón de la campana: su clic no cuenta como "fuera" y recibe el foco al cerrar con Escape */
@@ -17,10 +19,15 @@ interface Props {
     onClose: () => void;
 }
 
-export default function NotificationDropdown({ id, triggerRef, onClose }: Props) {
+export default function NotificationDropdown({ userId, id, triggerRef, onClose }: Props) {
     const menuRef = useRef<HTMLDivElement>(null);
     const nowMinute = useNowMinute();
     const titleId = `${id}-title`;
+    const { items, failed } = useNotifications(userId);
+
+    useEffect(() => {
+        openNotifications();
+    }, []);
 
     // Se cierra al pulsar fuera (la campana ya lo abre y cierra con su clic) o con Escape
     useEffect(() => {
@@ -47,14 +54,19 @@ export default function NotificationDropdown({ id, triggerRef, onClose }: Props)
             <div className="notif-header">
                 <h2 className="notif-header-title" id={titleId}>Notificaciones</h2>
             </div>
+            {!items?.length && (
+                <p className="notif-empty" role="status">
+                    {items ? 'No tienes notificaciones todavía.' : failed ? 'No se han podido cargar.' : 'Cargando…'}
+                </p>
+            )}
             <ul className="notif-list">
-                {recentNotifications.map(notif => (
+                {items?.map(notif => (
                     <li key={notif.id}>
                         <Link href={notif.href} className="notif-item" onClick={onClose}>
-                            <img src="/default-avatar.svg" alt="" className="notif-avatar" />
+                            <img src={notif.avatarUrl} alt="" className="notif-avatar" />
                             <div className="notif-content-wrapper">
                                 <div className="notif-item-header">
-                                    <span className="notif-username">{notif.user}</span>
+                                    <span className="notif-username">{notif.from}</span>
                                     <time className="notif-date" dateTime={notif.date}>
                                         {nowMinute === null ? '' : formatRelativeDate(notif.date, nowMinute * 60_000)}
                                     </time>

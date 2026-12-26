@@ -1,0 +1,63 @@
+.track-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.track-list > li + li {
+    border-top: 1px solid color-mix(in srgb, var(--primary-white) 10%, transparent);
+}
+
+.track-row {
+    display: flex;
+    align-items: center;
+    gap: 1.6rem;
+    padding: 1.2rem 1.6rem;
+    border-radius: 0.8rem;
+    color: inherit;
+    font-size: 1.6rem;
+    text-decoration: none;
+    transition: background-color 0.2s ease;
+}
+
+.track-row:hover {
+    background-color: color-mix(in srgb, var(--primary-white) 10%, transparent);
+}
+
+.track-row:focus-visible {
+    outline: 2px solid var(--primary-white);
+    outline-offset: -2px;
+}
+
+.track-number,
+.track-duration {
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}
+
+.track-number {
+    width: 2.4rem;
+    text-align: right;
+}
+
+.track-info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.track-artist {
+    font-size: 1.3rem;
+    color: var(--text-secondary);
+}
+
+@media (max-width: 768px) {
+    .track-row {
+        gap: 1.2rem;
+        padding: 1.2rem 0.4rem;
+    }
+}

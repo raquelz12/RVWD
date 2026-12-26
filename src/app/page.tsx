@@ -1,34 +1,15 @@
-"use client";
-
+import { Suspense } from 'react';
+import { connection } from 'next/server';
 import './page.css';
-import MediaCard from '../../components/MediaCard/MediaCard';
+import ReviewMediaCard from '../../components/ReviewMediaCard/ReviewMediaCard';
 import GlobalSearch from '../../components/GlobalSearch/GlobalSearch';
-import Button from '../../components/Button/Button';
-import { useModal } from '@/context/ModalContext';
+import HomeActions from '../../components/HomeActions/HomeActions';
 import Carousel from '../../components/Carousel/Carousel';
 import Rvw from '../../components/Rvw/Rvw';
 import LoginFromUrl from '../../components/LoginFromUrl/LoginFromUrl';
+import { getPublicReviews } from '@/lib/feed';
 
 export default function Home() {
-  const { openModal } = useModal();
-  const topRvws = [1, 2, 3, 4];
-
-  // Las mismas tarjetas para ordenador (en fila) y móvil (en carrusel)
-  const novedades = topRvws.map((id) => (
-    <MediaCard
-      key={id}
-      type="album"
-      title="No pasa nada hombre"
-      artist="Clarent"
-      imageUrl="/placeholderCards.png"
-      userName="@raquelz.12204"
-      userPicture="/placeholderCards.png"
-      score={8.5}
-      forceShowInfo={true}
-      href="/reviews/123"
-    />
-  ));
-
   return (
     <main className="body-landing-page">
       <LoginFromUrl />
@@ -36,28 +17,11 @@ export default function Home() {
         <h1 className="head-text head-title">Tu opinión sobre música, en una <Rvw>RVW</Rvw></h1>
         <p className="head-text">Puntúa canciones, álbumes y artistas, y comparte tus <Rvw>RVWS</Rvw> con la comunidad</p>
         <p className="head-text">Descubre música nueva a través de lo que escuchan los demás</p>
-        <div className="head-actions">
-          <Button type="button" variant="primary" onClick={() => openModal('register')}>
-            Empieza aquí
-          </Button>
-          <Button type="button" variant="outline" onClick={() => openModal('login')}>
-            Inicia sesión
-          </Button>
-        </div>
+        <HomeActions />
       </div>
-      <div className="new">
-        <h2 className="new-title section-title">Novedades</h2>
-        {/* Ordenador */}
-        <div className="desktop-view-novedades">
-            {novedades}
-        </div>
-        {/* Movil*/}
-        <div className="mobile-view-novedades">
-            <Carousel>
-              {novedades}
-            </Carousel>
-        </div>
-      </div>
+      <Suspense fallback={null}>
+        <LatestReviews />
+      </Suspense>
       <div className="search">
         <p className="search-title">Busca canciones, artistas, álbumes...</p>
         <GlobalSearch placeholder="Buscar..." label="Buscar en la portada" />
@@ -94,5 +58,31 @@ export default function Home() {
         </div>
       </div>
     </main>
+  );
+}
+
+/** Las últimas RVWs públicas. Si no hay ninguna, no sale el bloque */
+async function LatestReviews() {
+  // En cada visita: si alguien elimina la suya o hace privada su cuenta, deja de verse
+  await connection();
+  const reviews = await getPublicReviews();
+  if (reviews.length === 0) return null;
+
+  // Las mismas tarjetas para ordenador (en fila) y móvil (en carrusel)
+  const novedades = reviews.map((review) => <ReviewMediaCard key={review.id} review={review} />);
+  return (
+    <div className="new">
+      <h2 className="new-title section-title">Novedades</h2>
+      {/* Ordenador */}
+      <div className="desktop-view-novedades">
+          {novedades}
+      </div>
+      {/* Movil*/}
+      <div className="mobile-view-novedades">
+          <Carousel>
+            {novedades}
+          </Carousel>
+      </div>
+    </div>
   );
 }

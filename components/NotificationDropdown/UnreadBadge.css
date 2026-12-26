@@ -1,0 +1,17 @@
+/* Esquina de arriba a la derecha del botón de la campana */
+.nav-button,
+.bottom-item {
+    position: relative;
+}
+
+.bell-unread {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    pointer-events: none;
+}
+
+.bottom-item .bell-unread {
+    top: 1.1rem;
+    right: 1.1rem;
+}

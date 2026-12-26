@@ -8,7 +8,7 @@ export interface MediaCardProps {
   userName?: string;
   userPicture?: string;
   score?: number;
-  type: 'album' | 'cancion' | 'artista';
+  type: 'album' | 'ep' | 'single' | 'cancion' | 'artista';
   title: string;
   artist: string;
   imageUrl: string;
@@ -62,7 +62,7 @@ export default function MediaCard({ type, title, artist, imageUrl, userName, use
           {type !== 'artista' && (
             <div className="image-gradient-info">
               <h3 className="gradient-title" title={title}>{title}</h3>
-              <p className="gradient-type">{type === 'album' ? 'Álbum' : 'Canción'}</p>
+              <p className="gradient-type">{{ album: 'Álbum', ep: 'EP', single: 'Single', cancion: 'Canción' }[type]}</p>
             </div>
           )}
         </div>

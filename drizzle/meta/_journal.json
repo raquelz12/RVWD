@@ -29,6 +29,34 @@
       "when": 1798196896547,
       "tag": "0003_eliminar_cuenta",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798198556087,
+      "tag": "0004_catalogo",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798203646919,
+      "tag": "0005_rvw_eliminadas",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798227817594,
+      "tag": "0006_rvw_de_cuenta_privada",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798230357282,
+      "tag": "0007_comentarios_y_avisos",
+      "breakpoints": true
     }
   ]
 }
