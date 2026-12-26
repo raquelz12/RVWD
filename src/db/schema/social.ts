@@ -3,7 +3,7 @@
 // salvo que marque la casilla de borrarlos también (eso lo hace la acción de eliminar, antes de borrar el usuario).
 import { sql } from 'drizzle-orm';
 import {
-    boolean, check, index, numeric, pgEnum, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex,
+    boolean, check, index, numeric, pgEnum, pgTable, primaryKey, smallint, text, timestamp, unique, uniqueIndex,
     type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { user } from './auth';
@@ -140,18 +140,26 @@ export const topSong = pgTable('top_song', {
 // ---------- Notificaciones ----------
 
 export const notificationType = pgEnum('notification_type', [
-    'comentario', 'fav_review', 'fav_comentario', 'solicitud', 'nuevo_seguidor',
+    'comentario', 'respuesta', 'fav_review', 'fav_comentario', 'solicitud', 'nuevo_seguidor', 'nuevo_disco',
 ]);
 
 export const notification = pgTable('notification', {
     id: id(),
     /** Quien la recibe */
     userId: text().notNull().references(() => user.id, { onDelete: 'cascade' }),
-    /** Quien la provoca */
-    actorId: text().notNull().references(() => user.id, { onDelete: 'cascade' }),
+    /** Quien la provoca; null en los discos nuevos de un artista */
+    actorId: text().references(() => user.id, { onDelete: 'cascade' }),
     type: notificationType().notNull(),
     reviewId: text().references(() => review.id, { onDelete: 'cascade' }),
     commentId: text().references(() => comment.id, { onDelete: 'cascade' }),
+    /** El disco nuevo de un artista con avisos activados */
+    albumId: text().references(() => album.id, { onDelete: 'cascade' }),
     read: boolean().notNull().default(false),
+    /** A los 30 días se borra */
+    readAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
-}, (t) => [index().on(t.userId, t.createdAt)]);
+}, (t) => [
+    index().on(t.userId, t.createdAt),
+    // El mismo aviso no se repite aunque se quite y se vuelva a poner un fav
+    unique('notification_once').on(t.userId, t.actorId, t.type, t.reviewId, t.commentId, t.albumId).nullsNotDistinct(),
+]);

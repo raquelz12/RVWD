@@ -1,21 +1,18 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import Dot from '../../../components/Dot/Dot';
 import Button from '../../../components/Button/Button';
 import SideDrawer from '../../../components/SideDrawer/SideDrawer';
 import NotificationText from '../../../components/NotificationDropdown/NotificationText';
-import {
-    olderNotifications,
-    recentNotifications,
-    type MockNotification,
-} from '../lib/mockNotifications';
 import { formatRelativeDate } from '../lib/adminFilters';
+import type { NotificationItem as Notification } from '../lib/notifications';
 import { useNowMinute } from '../lib/useNowMinute';
 import { userHref, type FollowRequest } from '../lib/users';
 import { answerFollowRequest } from '../actions/follows';
 import { tryAction } from '@/lib/tryAction';
+import { seeNotifications } from '@/lib/useNotifications';
 import './notifications.css';
 
 function RelativeDate({ iso, nowMinute }: { iso: string; nowMinute: number | null }) {
@@ -35,14 +32,15 @@ function UnreadDot({ label }: { label: string }) {
     );
 }
 
-function NotificationItem({ notif, nowMinute }: { notif: MockNotification; nowMinute: number | null }) {
+function NotificationItem({ notif, nowMinute }: { notif: Notification; nowMinute: number | null }) {
     return (
         <Link href={notif.href} className="notif-item">
-            <img src="/placeholderCards.png" alt="" className="notif-cover" />
+            <img src={notif.coverUrl ?? notif.avatarUrl} alt="" className="notif-cover" />
             <div className="notif-content-wrapper">
                 <div className="notif-item-header">
-                    <img src="/default-avatar.svg" alt="" className="notif-avatar" />
-                    <span className="notif-username">{notif.user}</span>
+                    {/* Sin portada, la foto ya sale en grande */}
+                    {notif.coverUrl && <img src={notif.avatarUrl} alt="" className="notif-avatar" />}
+                    <span className="notif-username">{notif.from}</span>
                     <RelativeDate iso={notif.date} nowMinute={nowMinute} />
                     {!notif.read && <UnreadDot label="No leída" />}
                 </div>
@@ -60,7 +58,7 @@ function NotificationSection({
 }: {
     id: string;
     title: string;
-    notifications: MockNotification[];
+    notifications: Notification[];
     nowMinute: number | null;
 }) {
     return (
@@ -123,9 +121,23 @@ function FollowRequestItem({ request, nowMinute }: { request: FollowRequest; now
     );
 }
 
-/** Las notificaciones aún son de prueba; las solicitudes ya no */
-export default function NotificationsView({ requests }: { requests: FollowRequest[] }) {
+interface NotificationsViewProps {
+    /** De los últimos 30 días */
+    recent: Notification[];
+    older: Notification[];
+    requests: FollowRequest[];
+    /** Para cargar más; null si están todas */
+    moreHref: string | null;
+}
+
+export default function NotificationsView({ recent, older, requests, moreHref }: NotificationsViewProps) {
     const nowMinute = useNowMinute();
+    const unreadIds = [...recent, ...older].filter((notif) => !notif.read).map((notif) => notif.id).join(' ');
+
+    // Las que se enseñan se dan por leídas (y las solicitudes, que van al lado). Su punto se queda en esta visita
+    useEffect(() => {
+        seeNotifications(unreadIds ? unreadIds.split(' ') : [], true);
+    }, [unreadIds]);
 
     return (
         <div className="notifications-container">
@@ -135,18 +147,10 @@ export default function NotificationsView({ requests }: { requests: FollowReques
             </div>
             <div className="notifications-columns-wrapper">
                 <div className="notifications-main-column">
-                    <NotificationSection
-                        id="notifications-recent-title"
-                        title="Últimos 30 días"
-                        notifications={recentNotifications}
-                        nowMinute={nowMinute}
-                    />
-                    <NotificationSection
-                        id="notifications-older-title"
-                        title="Anteriores"
-                        notifications={olderNotifications}
-                        nowMinute={nowMinute}
-                    />
+                    {recent.length > 0 && <NotificationSection id="notifications-recent-title" title="Últimos 30 días" notifications={recent} nowMinute={nowMinute} />}
+                    {older.length > 0 && <NotificationSection id="notifications-older-title" title="Anteriores" notifications={older} nowMinute={nowMinute} />}
+                    {recent.length + older.length === 0 && <p className="notifications-description">No tienes notificaciones todavía.</p>}
+                    {moreHref && <Link href={moreHref} scroll={false} className="custom-button outline notifications-more">Ver más</Link>}
                 </div>
                 {/* Columna lateral en escritorio; hasta 1024px, cajón con botón flotante */}
                 <SideDrawer title="Solicitudes de seguimiento" icon="/users-regular-full.svg" dot={requests.length > 0}>

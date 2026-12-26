@@ -3,8 +3,10 @@
 // Seguir a personas y a artistas
 import { and, eq } from 'drizzle-orm';
 import { refresh } from 'next/cache';
+import { after } from 'next/server';
 import { db } from '@/db';
 import { artistFollow, follow } from '@/db/schema';
+import { forgetNotification, notify } from '@/lib/notifications';
 import { requireUser } from '@/lib/session';
 import { ACTION_FAILED, type ActionResult } from '@/lib/tryAction';
 import { findFollowable } from '@/lib/users';
@@ -17,10 +19,14 @@ export async function followUser(userId: string): Promise<ActionResult> {
     const me = await requireUser('/feed');
     const target = typeof userId === 'string' ? await findFollowable(userId, me.id) : null;
     if (!target) return { error: ACTION_FAILED };
-    await db
+    const created = await db
         .insert(follow)
         .values({ followerId: me.id, followingId: userId, status: target.isPrivate ? 'pendiente' : 'aceptada' })
-        .onConflictDoNothing();
+        .onConflictDoNothing()
+        .returning({ id: follow.followingId });
+    if (created.length > 0) {
+        after(() => notify({ userId, actorId: me.id, type: target.isPrivate ? 'solicitud' : 'nuevo_seguidor' }));
+    }
     refresh();
     return {};
 }
@@ -30,6 +36,10 @@ export async function unfollowUser(userId: string): Promise<ActionResult> {
     const me = await requireUser('/feed');
     if (typeof userId !== 'string') return { error: ACTION_FAILED };
     await db.delete(follow).where(followOf(me.id, userId));
+    after(async () => {
+        await forgetNotification({ userId, actorId: me.id, type: 'solicitud' });
+        await forgetNotification({ userId, actorId: me.id, type: 'nuevo_seguidor' });
+    });
     refresh();
     return {};
 }
@@ -49,6 +59,7 @@ export async function answerFollowRequest(userId: string, accept: boolean): Prom
     const request = and(followOf(userId, me.id), eq(follow.status, 'pendiente'));
     if (accept === true) await db.update(follow).set({ status: 'aceptada' }).where(request);
     else await db.delete(follow).where(request);
+    after(() => forgetNotification({ userId: me.id, actorId: userId, type: 'solicitud' }));
     refresh();
     return {};
 }

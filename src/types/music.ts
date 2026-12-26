@@ -10,7 +10,7 @@ import type { PictureCredit } from '@/db/schema/catalog';
 /** Lo que se puede reseñar */
 export type MediaType = 'artista' | 'album' | 'cancion';
 /** Lo que se puede marcar como favorito */
-export type FavType = MediaType | 'rvw';
+export type FavType = MediaType | 'rvw' | 'comentario';
 
 // ---------- Resúmenes ----------
 
@@ -165,19 +165,22 @@ export interface Review {
 /** Para tarjetas y listas: un trozo del texto en vez del texto entero */
 export type ReviewSummary = Omit<Review, 'text'> & { excerpt: string };
 
-/** Los comentarios no van dentro de la RVW: se cargan aparte y por páginas */
-export interface Comment {
+/** Los comentarios no van dentro de la RVW: se cargan aparte y por tandas */
+export interface ReviewComment {
     id: string;
-    reviewId: string;
-    author: UserSummary;
+    /** null = usuario eliminado */
+    author: UserSummary | null;
+    /** Es de quien lo está viendo */
+    isOwn: boolean;
+    isFaved: boolean;
+    /** Eliminado, pero con respuestas: llega sin autor ni texto */
+    isDeleted: boolean;
     text: string;
     createdAt: string;
-    /** Si es una respuesta, el comentario al que responde */
-    parentId: string | null;
-    stats: {
-        favs: number;
-        replies: number;
-    };
+    edited: boolean;
+    favs: number;
+    /** Un solo nivel: las respuestas no tienen respuestas */
+    replies: ReviewComment[];
 }
 
 // ---------- Usuarios ----------

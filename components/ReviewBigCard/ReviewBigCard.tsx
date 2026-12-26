@@ -53,8 +53,8 @@ interface ReviewBigCardProps {
     /** La reseña es del usuario: el menú enseña Editar / Eliminar (si se pasan onEdit / onDelete)
      *  en vez de Seguir / Denunciar. Sin cabecera de usuario, el menú ⋮ sale junto a la nota */
     ownReview?: boolean;
-    /** Id de la reseña (para la denuncia); si no se pasa, se usa href */
-    reviewId?: string;
+    /** Id de la reseña, para los favs y la denuncia */
+    reviewId: string;
     onEdit?: () => void;
     onDelete?: () => void;
     onClick?: () => void;
@@ -127,7 +127,7 @@ export default function ReviewBigCard({
                   'divider' as const,
                   {
                       label: 'Denunciar',
-                      onClick: () => openReport({ type: 'RVW', id: reviewId ?? href ?? '', author: username ?? '' }),
+                      onClick: () => openReport({ type: 'RVW', id: reviewId, author: username ?? '' }),
                       danger: true,
                   },
               ]),
@@ -243,7 +243,7 @@ export default function ReviewBigCard({
                                 </span>
                             )}
                             <FavButton
-                                target={reviewId ? { type: 'rvw', id: reviewId } : undefined}
+                                target={{ type: 'rvw', id: reviewId }}
                                 initialFaved={isFaved}
                                 count={favoritesCount} itemLabel="esta RVW" className="review-big-card-footer-btn" />
                         </div>

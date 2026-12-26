@@ -6,16 +6,19 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import './Header.css';
 import GlobalSearch from '../GlobalSearch/GlobalSearch';
 import NotificationDropdown from '../NotificationDropdown/NotificationDropdown';
+import UnreadBadge, { bellLabel } from '../NotificationDropdown/UnreadBadge';
 import AdminHeader from './AdminHeader';
 import Button from '../Button/Button';
 import { useModal } from '@/context/ModalContext';
 import { useCurrentUser } from '@/lib/useCurrentUser';
+import { useNotifications } from '@/lib/useNotifications';
 import { isAdminPath } from '@/app/lib/adminNav';
 import { parseSearchQuery } from '@/app/lib/search';
 
 function HeaderContent() {
     const { openModal } = useModal();
     const { user, isPending, isAdmin } = useCurrentUser();
+    const { unread } = useNotifications(user?.id ?? null);
     const pathname = usePathname();
     const searchParams = useSearchParams();
     // En /search el buscador enseña lo buscado; la key lo vacía al irse de ahí o buscar otra cosa
@@ -61,15 +64,17 @@ function HeaderContent() {
                             type="button"
                             ref={notifButtonRef}
                             className={`nav-button ${isNotifOpen || isActive('/notifications') ? 'active' : ''}`}
-                            aria-label="Notificaciones"
+                            aria-label={bellLabel(unread)}
                             aria-expanded={isNotifOpen}
                             aria-controls={notifMenuId}
                             onClick={() => setIsNotifOpen(!isNotifOpen)}
                         >
                             <span className="icon-bell"></span>
+                            <UnreadBadge unread={unread} />
                         </button>
                         {isNotifOpen && (
                             <NotificationDropdown
+                                userId={user.id}
                                 id={notifMenuId}
                                 triggerRef={notifButtonRef}
                                 onClose={() => setIsNotifOpen(false)}

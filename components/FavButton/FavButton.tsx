@@ -8,8 +8,8 @@ import { useModal } from '@/context/ModalContext';
 import './FavButton.css';
 
 interface FavButtonProps {
-    /** Qué se guarda. TODO: sin él solo cambia en pantalla (comentarios, hasta que sean reales) */
-    target?: { type: FavType; id: string };
+    /** Qué se guarda */
+    target: { type: FavType; id: string };
     /** Número de favoritos; si no se pasa, solo se ve la estrella */
     count?: number;
     /** Si ya está en favoritos al cargar */
@@ -36,7 +36,6 @@ export default function FavButton({ target, count, initialFaved = false, itemLab
         requireLogin(() => {
             const next = !faved;
             setClicked(next);
-            if (!target) return;
             // Si no se puede guardar, la estrella vuelve a como estaba
             tryAction(setFav(target.type, target.id, next)).then(({ error }) => {
                 if (error) setClicked(!next);

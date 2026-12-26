@@ -7,6 +7,7 @@ import { album, artist, review, song, user } from '@/db/schema';
 import type { ReviewSort } from '@/app/lib/reviewPages';
 import type { MediaType, Review, ReviewSummary } from '@/types/music';
 import { artistPicture, toArtistPictureUrl } from './catalog/artistPicture';
+import { visibleComment } from './commentVisibility';
 import { toCoverUrl } from './catalog/coverUrl';
 import { toDay } from './dates';
 import { followStateOf } from './followState';
@@ -78,7 +79,7 @@ export async function findReviews(
             text: review.text,
             createdAt: review.createdAt,
             editedAt: review.editedAt,
-            comments: sql<number>`(select count(*)::int from comment c where c.review_id = "review"."id" and c.status = 'publicada')`,
+            comments: sql<number>`(select count(*)::int from comment c where c.review_id = "review"."id" and ${visibleComment('c')})`,
             favs,
             isFaved: sql<boolean>`exists (select 1 from fav_review f where f.review_id = "review"."id" and f.user_id = ${viewerId}::text)`,
         })

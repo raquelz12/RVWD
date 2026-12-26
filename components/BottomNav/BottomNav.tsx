@@ -6,15 +6,18 @@ import Link from 'next/link';
 import './BottomNav.css';
 import { useModal } from '@/context/ModalContext';
 import NotificationDropdown from '../NotificationDropdown/NotificationDropdown';
+import UnreadBadge, { bellLabel } from '../NotificationDropdown/UnreadBadge';
 import GlobalSearch from '../GlobalSearch/GlobalSearch';
 import BottomNavAdmin from '../BottomNavAdmin/BottomNavAdmin';
 import { isAdminPath } from '@/app/lib/adminNav';
 import { useCurrentUser } from '@/lib/useCurrentUser';
+import { useNotifications } from '@/lib/useNotifications';
 import { parseSearchQuery } from '@/app/lib/search';
 
 function BottomNavContent() {
     const { openModal } = useModal();
     const { user, isPending, isAdmin } = useCurrentUser();
+    const { unread } = useNotifications(user?.id ?? null);
     const pathname = usePathname();
     const searchParams = useSearchParams();
     // En /search el buscador se abre con lo buscado
@@ -166,11 +169,12 @@ function BottomNavContent() {
                         ref={notifButtonRef}
                         className={`bottom-item ${isNotifOpen || isActive('/notifications') ? 'active' : ''}`}
                         onClick={toggleNotifMenu}
-                        aria-label="Notificaciones"
+                        aria-label={bellLabel(unread)}
                         aria-expanded={isNotifOpen}
                         aria-controls={notifMenuId}
                     >
                         <span className="icon-bell"></span>
+                        <UnreadBadge unread={unread} />
                     </button>
                     <Link
                         href="/profile"
@@ -183,8 +187,9 @@ function BottomNavContent() {
                 </>
             )}
             {/* Se abre encima de la barra, con su mismo ancho (igual que la búsqueda) */}
-            {isNotifOpen && (
+            {isNotifOpen && user && (
                 <NotificationDropdown
+                    userId={user.id}
                     id={notifMenuId}
                     triggerRef={notifButtonRef}
                     onClose={() => setIsNotifOpen(false)}

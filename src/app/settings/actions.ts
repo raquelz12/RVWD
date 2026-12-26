@@ -8,7 +8,7 @@ import { refresh } from 'next/cache';
 import { headers } from 'next/headers';
 import { after } from 'next/server';
 import { db } from '@/db';
-import { follow, user } from '@/db/schema';
+import { follow, notification, user } from '@/db/schema';
 import { DEFAULT_NOTIFICATION_PREFS, type NotificationPrefs } from '@/db/schema/auth';
 import { getPasswordChangedOn, usernameCooldownLimit } from '@/lib/account';
 import { closeAccount } from '@/lib/accountDeletion';
@@ -123,7 +123,10 @@ export async function savePrivacy(value: string): Promise<ActionResult> {
         db.update(user).set({ privacy: value }).where(eq(user.id, me.id)),
         // Al hacerla pública ya no hay nada que aceptar: quien lo había pedido pasa a seguirle
         ...(value === 'publica'
-            ? [db.update(follow).set({ status: 'aceptada' }).where(and(eq(follow.followingId, me.id), eq(follow.status, 'pendiente')))]
+            ? [
+                db.update(follow).set({ status: 'aceptada' }).where(and(eq(follow.followingId, me.id), eq(follow.status, 'pendiente'))),
+                db.delete(notification).where(and(eq(notification.userId, me.id), eq(notification.type, 'solicitud'))),
+            ]
             : []),
     ]);
     refresh();

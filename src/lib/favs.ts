@@ -2,7 +2,7 @@
 import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { favAlbum, favArtist, favReview, favSong } from '@/db/schema';
+import { favAlbum, favArtist, favComment, favReview, favSong } from '@/db/schema';
 import type { FavType } from '@/types/music';
 
 /** Cada tipo tiene su tabla */
@@ -11,6 +11,7 @@ const TABLES = {
     album: { table: favAlbum, item: sql.identifier('album_id') },
     cancion: { table: favSong, item: sql.identifier('song_id') },
     rvw: { table: favReview, item: sql.identifier('review_id') },
+    comentario: { table: favComment, item: sql.identifier('comment_id') },
 };
 
 export const isFavType = (value: unknown): value is FavType => typeof value === 'string' && Object.hasOwn(TABLES, value);
