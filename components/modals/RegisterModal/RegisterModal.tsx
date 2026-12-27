@@ -28,7 +28,7 @@ type Field = 'user' | 'email' | 'password' | 'password-repeat' | 'terms';
 type Errors = Partial<Record<Field | 'form', string>>;
 
 const FIELDS: Field[] = ['user', 'email', 'password', 'password-repeat', 'terms'];
-const TERMS_ERROR = 'Tienes que aceptar los términos y la política de privacidad.';
+const TERMS_ERROR = 'Tienes que confirmar que tienes al menos 14 años y aceptar los términos y la política de privacidad.';
 
 /** Los errores del servidor que son de un campo concreto; el resto van al final del formulario */
 const SERVER_ERROR_FIELD: Record<string, Field> = {
@@ -266,7 +266,7 @@ export default function RegisterModal({ isOpen, onClose, googleEnabled = false, 
             {...errorProps('terms')}
           />
           <label htmlFor="register-terms">
-            He leído y acepto los <a href="/legal" target="_blank" rel="noopener noreferrer" className="inline-link">Términos y Condiciones</a> y la <a href="/privacy" target="_blank" rel="noopener noreferrer" className="inline-link">Política de Privacidad</a>*
+            Tengo al menos 14 años y he leído y acepto los <a href="/legal" target="_blank" rel="noopener noreferrer" className="inline-link">Términos y Condiciones</a> y la <a href="/privacy" target="_blank" rel="noopener noreferrer" className="inline-link">Política de Privacidad</a>*
           </label>
         </div>
         <FieldError field="terms" errors={errors} />
