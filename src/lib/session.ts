@@ -61,16 +61,23 @@ export async function requireUser(path: string): Promise<SessionUser> {
     return user;
 }
 
-/** Para el feed: quien no ha terminado el onboarding va primero a hacerlo (los admin no) */
-export async function requireOnboarded(path: string): Promise<SessionUser> {
+/** Como requireUser, para las páginas personales (feed, perfil, ajustes...): los admin solo usan el panel, y van a `adminPath` */
+export async function requireMember(path: string, adminPath = '/admin/dashboard'): Promise<SessionUser> {
     const user = await requireUser(path);
-    if (!user.onboarded && !user.isAdmin) redirect('/onboarding');
+    if (user.isAdmin) redirect(adminPath);
+    return user;
+}
+
+/** Para el feed: quien no ha terminado el onboarding va primero a hacerlo */
+export async function requireOnboarded(path: string): Promise<SessionUser> {
+    const user = await requireMember(path);
+    if (!user.onboarded) redirect('/onboarding');
     return user;
 }
 
 /** Para el onboarding: quien ya lo ha terminado va al feed */
 export async function requireNotOnboarded(path: string): Promise<SessionUser> {
-    const user = await requireUser(path);
+    const user = await requireMember(path);
     if (user.onboarded) redirect('/feed');
     return user;
 }

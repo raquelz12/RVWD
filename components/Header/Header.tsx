@@ -51,10 +51,11 @@ function HeaderContent() {
                 <GlobalSearch key={currentQuery} initialQuery={currentQuery} />
 
                 {user && <div className="user-profile">
+                    {/* Los admin no tienen feed ni perfil: vuelven al panel */}
                     <Link
-                        href="/feed"
+                        href={isAdmin ? '/admin/dashboard' : '/feed'}
                         className={`nav-button ${isFeed ? 'active' : ''}`}
-                        aria-label="Feed"
+                        aria-label={isAdmin ? 'Panel de admin' : 'Feed'}
                         aria-current={isFeed ? 'page' : undefined}
                     >
                         <span className="icon-home"></span>
@@ -81,14 +82,14 @@ function HeaderContent() {
                             />
                         )}
                     </div>
-                    <Link
+                    {!isAdmin && <Link
                         href="/profile"
                         className={`nav-button ${isProfile ? 'active' : ''}`}
                         aria-label="Perfil"
                         aria-current={isProfile ? 'page' : undefined}
                     >
                         <span className="icon-user"></span>
-                    </Link>
+                    </Link>}
                 </div>}
             </div>
             {/* Sin sesión, también en móvil. Hasta saberlo no se enseña ni una cosa ni la otra */}

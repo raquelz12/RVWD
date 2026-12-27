@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { canStoreAvatars } from '@/lib/avatars';
-import { requireUser } from '@/lib/session';
+import { requireMember } from '@/lib/session';
 import { countReviewsBy, getReviewsBy } from '@/lib/reviews';
 import { getTopSongs } from '@/lib/topSongs';
 import { getFollowCounts } from '@/lib/users';
@@ -20,7 +20,7 @@ export default function ProfilePage() {
 }
 
 async function Profile() {
-    const { id, username, fullName, bio, image } = await requireUser('/profile');
+    const { id, username, fullName, bio, image } = await requireMember('/profile');
     const [topSongs, reviews, reviewCount, follows] = await Promise.all([
         getTopSongs(id),
         getReviewsBy(id, id, { limit: PROFILE_REVIEWS }),

@@ -6,9 +6,10 @@ import './RButton.css';
 
 import { useModal } from '@/context/ModalContext';
 import { isAdminPath } from '@/app/lib/adminNav';
+import { useCurrentUser } from '@/lib/useCurrentUser';
 
-/* Páginas donde no tiene sentido el botón de crear RVW (en el onboarding ya se crea una en el paso 3;
-   en /admin el admin no publica RVWs) */
+/* Páginas donde no tiene sentido el botón de crear RVW (en el onboarding ya se crea una en el paso 3).
+   Los admin tampoco lo ven: no publican RVWs */
 const HIDDEN_PATHS = ['/onboarding'];
 
 function RButtonView() {
@@ -23,8 +24,9 @@ function RButtonView() {
 
 function RButtonContent() {
     const pathname = usePathname();
+    const { isAdmin } = useCurrentUser();
 
-    if (isAdminPath(pathname) || (pathname && HIDDEN_PATHS.some((path) => pathname.startsWith(path)))) return null;
+    if (isAdmin || isAdminPath(pathname) || (pathname && HIDDEN_PATHS.some((path) => pathname.startsWith(path)))) return null;
 
     return <RButtonView />;
 }

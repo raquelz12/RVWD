@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from 'react';
-import { requireAdmin, requireNotOnboarded, requireOnboarded, requireUser } from '@/lib/session';
+import { requireAdmin, requireMember, requireNotOnboarded, requireOnboarded, requireUser } from '@/lib/session';
 
 interface RequireSessionProps {
     children: ReactNode;
@@ -7,6 +7,8 @@ interface RequireSessionProps {
     path: string;
     /** Solo para admin */
     admin?: boolean;
+    /** Página personal: a los admin se les lleva a esta ruta del panel */
+    adminPath?: string;
     /** done: hay que haber terminado el onboarding (feed); pending: solo si falta por hacer (el propio onboarding) */
     onboarding?: 'done' | 'pending';
 }
@@ -24,10 +26,11 @@ export default function RequireSession(props: RequireSessionProps) {
     );
 }
 
-async function Gate({ children, path, admin, onboarding }: RequireSessionProps) {
+async function Gate({ children, path, admin, adminPath, onboarding }: RequireSessionProps) {
     if (admin) await requireAdmin();
     else if (onboarding === 'done') await requireOnboarded(path);
     else if (onboarding === 'pending') await requireNotOnboarded(path);
+    else if (adminPath) await requireMember(path, adminPath);
     else await requireUser(path);
     return children;
 }

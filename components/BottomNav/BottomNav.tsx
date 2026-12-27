@@ -143,9 +143,9 @@ function BottomNavContent() {
                 </Link>
             ) : (
                 <Link
-                    href="/feed"
+                    href={isAdmin ? '/admin/dashboard' : '/feed'}
                     className={`bottom-item ${isActive('/feed') ? 'active' : ''}`}
-                    aria-label="Feed"
+                    aria-label={isAdmin ? 'Panel de admin' : 'Feed'}
                     aria-current={isActive('/feed') ? 'page' : undefined}
                 >
                     <span className="icon-home"></span>
@@ -163,7 +163,8 @@ function BottomNavContent() {
             </button>
             {!isGuest && (
                 <>
-                    {createButton}
+                    {/* Los admin no publican RVWs ni tienen perfil */}
+                    {!isAdmin && createButton}
                     <button
                         type="button"
                         ref={notifButtonRef}
@@ -176,14 +177,14 @@ function BottomNavContent() {
                         <span className="icon-bell"></span>
                         <UnreadBadge unread={unread} />
                     </button>
-                    <Link
+                    {!isAdmin && <Link
                         href="/profile"
                         className={`bottom-item ${isActive('/profile') ? 'active' : ''}`}
                         aria-label="Perfil"
                         aria-current={isActive('/profile') ? 'page' : undefined}
                     >
                         <span className="icon-user"></span>
-                    </Link>
+                    </Link>}
                 </>
             )}
             {/* Se abre encima de la barra, con su mismo ancho (igual que la búsqueda) */}

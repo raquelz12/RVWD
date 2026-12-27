@@ -18,6 +18,7 @@ import PictureCredit from '../../../../components/PictureCredit/PictureCredit';
 import FavButton from '../../../../components/FavButton/FavButton';
 import Rvw from '../../../../components/Rvw/Rvw';
 import { useModal } from '@/context/ModalContext';
+import { useCurrentUser } from '@/lib/useCurrentUser';
 import { NO_RVWS, PRIVATE_RVWS } from '@/app/lib/reviewCard';
 
 interface CardSection {
@@ -34,6 +35,8 @@ const topTitle = (items: { score: number | null }[], top: string, plain: string)
 
 export default function ArtistView({ artist }: { artist: Artist }) {
     const { openAdd, requireLogin } = useModal();
+    // Los admin no publican RVWs
+    const { isAdmin } = useCurrentUser();
     // Cambian al momento y, si no se pueden guardar, vuelven a lo de antes
     const [{ isFollowed, notify }, setFollow] = useOptimistic({ isFollowed: artist.viewer.isFollowed, notify: artist.viewer.notify });
     const [, startSaving] = useTransition();
@@ -165,9 +168,9 @@ export default function ArtistView({ artist }: { artist: Artist }) {
             <Button variant="primary" className="artist-follow-btn" aria-pressed={isFollowed} onClick={toggleFollow}>
                 {isFollowed ? 'Siguiendo' : 'Seguir'}
             </Button>
-            <Button variant="primary" className="rvw-action-btn" onClick={() => openAdd({ type: 'artista', id: artist.id, title: artist.name, subtitle: 'Artista', imageUrl: artist.pictureUrl })}>
+            {!isAdmin && <Button variant="primary" className="rvw-action-btn" onClick={() => openAdd({ type: 'artista', id: artist.id, title: artist.name, subtitle: 'Artista', imageUrl: artist.pictureUrl })}>
                 <Rvw>RVW</Rvw>
-            </Button>
+            </Button>}
             {followError && <p className="artist-follow-error" role="alert">{followError}</p>}
         </div>
     );

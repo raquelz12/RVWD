@@ -6,7 +6,7 @@ import { db } from '@/db';
 import { artist, artistFollow, review, user } from '@/db/schema';
 import { parseReview, type ReviewInput } from '@/app/lib/reviewRules';
 import { getMyReviewOf } from '@/lib/reviews';
-import { requireUser } from '@/lib/session';
+import { requireMember } from '@/lib/session';
 import { copyTopCovers, parseTopSongs, replaceTopSongs } from '@/lib/topSongs';
 import { ACTION_FAILED, type ActionResult } from '@/lib/tryAction';
 
@@ -18,7 +18,7 @@ const MAX_ARTISTS = 200;
  * al entrar en el feed. Todo junto: o se guarda entero o nada
  */
 export async function finishOnboarding(artistIds: string[], topSongIds: (string | null)[], firstReview: (ReviewInput & { songId: string }) | null): Promise<ActionResult> {
-    const me = await requireUser('/onboarding');
+    const me = await requireMember('/onboarding');
     // Ya terminado (por ejemplo, en otra pestaña): no se pisa lo guardado
     if (me.onboarded) return {};
     const songs = parseTopSongs(topSongIds);
