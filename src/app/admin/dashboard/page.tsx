@@ -2,9 +2,10 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/session';
 import { BarChart, StatCard } from '../stats/charts';
-import { PERIODS, getStats } from '../stats/mockStats';
 import { countInbox, getOpenSuggestions } from '@/lib/admin/inbox';
 import { countReports, getPendingReports } from '@/lib/admin/reports';
+import { getNewUsers } from '@/lib/admin/stats';
+import { PERIODS } from '@/app/lib/stats';
 import { REASON_LABEL, TARGET_LABEL } from '@/app/lib/adminModeration';
 import { statusClass, statusLabel } from '@/app/lib/inbox';
 import { DELETED_USER } from '@/app/lib/reviewCard';
@@ -23,16 +24,14 @@ export default function AdminDashboard() {
     );
 }
 
-// Resumen del panel. TODO: los usuarios nuevos (Estadísticas) siguen siendo datos de prueba
+// Resumen del panel
 async function Dashboard() {
     // Además del layout: sin esto, el contenido llegaría en el HTML aunque se viera el 404
     const admin = await requireAdmin();
-    const [{ pending }, pendingReports, { unread }, openSuggestions] = await Promise.all([
-        countReports(), getPendingReports(MAX_ROWS), countInbox(), getOpenSuggestions(MAX_ROWS),
+    const [{ pending }, pendingReports, { unread }, openSuggestions, newUsers] = await Promise.all([
+        countReports(), getPendingReports(MAX_ROWS), countInbox(), getOpenSuggestions(MAX_ROWS), getNewUsers('7d'),
     ]);
 
-    const week = getStats('7d');
-    const newUsers = week.community.newUsers;
     const comparedTo = PERIODS.find((p) => p.value === '7d')!.previous;
 
     return (
@@ -120,7 +119,7 @@ async function Dashboard() {
                         <h2 className="block-title">Usuarios nuevos</h2>
                         <span className="stats-panel-sub">Últimos 7 días</span>
                     </header>
-                    <BarChart data={week.labels.map((label, i) => ({ label, value: newUsers.values[i] }))} />
+                    <BarChart data={newUsers.labels.map((label, i) => ({ label, value: newUsers.values[i] }))} />
                 </section>
             </div>
         </div>

@@ -1,108 +1,91 @@
-'use client';
-
 import { Suspense, type ReactNode } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
+import type { AdminSearchParams } from '@/app/lib/adminLists';
+import { PERIODS, STATS_TABS, parsePeriod, parseTab, statsHref, type Period, type StatsTab } from '@/app/lib/stats';
+import { MIN_RATED, getCommunityStats, getContentStats, getInboxStats, getModerationStats, getMusicStats } from '@/lib/admin/stats';
+import { requireAdmin } from '@/lib/session';
 import { BarChart, LineChart, RankList, SplitBar, StatCard } from './charts';
-import { DEFAULT_PERIOD, PERIODS, getStats, isPeriod, type Period, type Stats } from './mockStats';
 import '../admin-shared.css';
 import './stats.css';
 
-type Tab = 'community' | 'content' | 'music' | 'moderation' | 'inbox';
+interface SectionProps {
+    period: Period;
+    comparedTo: string;
+    /** false: no se enseña la diferencia con el periodo anterior */
+    canCompare: boolean;
+}
 
-const TABS: { value: Tab; label: string }[] = [
-    { value: 'community', label: 'Comunidad' },
-    { value: 'content', label: 'Contenido' },
-    { value: 'music', label: 'Música' },
-    { value: 'moderation', label: 'Moderación' },
-    { value: 'inbox', label: 'Bandeja' },
-];
-
-const isTab = (value: string | null): value is Tab => TABS.some((t) => t.value === value);
+const SECTIONS: Record<StatsTab, (props: SectionProps) => Promise<ReactNode>> = {
+    community: CommunitySection,
+    content: ContentSection,
+    music: MusicSection,
+    moderation: ModerationSection,
+    inbox: InboxSection,
+};
 
 // Con muchos puntos (30 días) se muestra solo una de cada 5 etiquetas del eje
 const labelEveryFor = (period: Period) => (period === '30d' ? 5 : period === '90d' ? 2 : 1);
 
-// useSearchParams necesita un Suspense para que la build de producción no falle
-export default function AdminStatsPage() {
+export default function AdminStatsPage({ searchParams }: { searchParams: AdminSearchParams }) {
     return (
         <Suspense fallback={null}>
-            <AdminStats />
+            <AdminStats searchParams={searchParams} />
         </Suspense>
     );
 }
 
-// La pestaña y el periodo van en la URL (?tab=moderation&period=90d) para poder enlazarlos
-function AdminStats() {
-    const router = useRouter();
-    const searchParams = useSearchParams();
-    const tabParam = searchParams.get('tab');
-    const periodParam = searchParams.get('period');
-    const tab: Tab = isTab(tabParam) ? tabParam : 'community';
-    const period: Period = isPeriod(periodParam) ? periodParam : DEFAULT_PERIOD;
-
-    const navigate = (next: { tab?: Tab; period?: Period }) => {
-        const params = new URLSearchParams();
-        const nextTab = next.tab ?? tab;
-        const nextPeriod = next.period ?? period;
-        if (nextTab !== 'community') params.set('tab', nextTab);
-        if (nextPeriod !== DEFAULT_PERIOD) params.set('period', nextPeriod);
-        const query = params.toString();
-        router.replace(query ? `/admin/stats?${query}` : '/admin/stats', { scroll: false });
-    };
-
-    const stats = getStats(period);
-    const periodInfo = PERIODS.find((p) => p.value === period)!;
-    const ctx: SectionProps = { stats, period, comparedTo: periodInfo.previous };
+/** Solo se piden los números de la pestaña abierta */
+async function AdminStats({ searchParams }: { searchParams: AdminSearchParams }) {
+    await requireAdmin();
+    const params = await searchParams;
+    const tab = parseTab(params.tab);
+    const period = parsePeriod(params.period);
+    const { previous } = PERIODS.find((p) => p.value === period)!;
+    // Los mensajes de la Bandeja se borran al año: no queda con qué comparar 12 meses
+    const canCompare = !(tab === 'inbox' && period === '12m');
+    const section = await SECTIONS[tab]({ period, comparedTo: previous, canCompare });
 
     return (
         <div className="admin-list-container stats-container">
             <header className="stats-header">
                 <div className="admin-list-header">
                     <h1 className="page-title">Estadísticas</h1>
-                    <p>Comparado con {periodInfo.previous}</p>
+                    <p>{canCompare ? `Comparado con ${previous}` : 'Sin comparación: los mensajes se borran a los 12 meses'}</p>
                 </div>
-                <div className="stats-period" role="group" aria-label="Periodo">
+                <nav className="stats-period" aria-label="Periodo">
                     {PERIODS.map((p) => (
-                        <button
+                        <Link
                             key={p.value}
-                            type="button"
+                            href={statsHref(tab, p.value)}
+                            replace
+                            scroll={false}
                             className={`stats-period-btn ${period === p.value ? 'active' : ''}`}
-                            aria-pressed={period === p.value}
-                            onClick={() => navigate({ period: p.value })}
+                            aria-current={period === p.value ? 'true' : undefined}
                         >
                             {p.label}
-                        </button>
+                        </Link>
                     ))}
-                </div>
+                </nav>
             </header>
 
             <nav className="admin-tabs" aria-label="Secciones de estadísticas">
-                {TABS.map((t) => (
-                    <button
+                {STATS_TABS.map((t) => (
+                    <Link
                         key={t.value}
-                        type="button"
+                        href={statsHref(t.value, period)}
+                        replace
+                        scroll={false}
                         className={`admin-tab ${tab === t.value ? 'active' : ''}`}
-                        aria-pressed={tab === t.value}
-                        onClick={() => navigate({ tab: t.value })}
+                        aria-current={tab === t.value ? 'page' : undefined}
                     >
                         {t.label}
-                    </button>
+                    </Link>
                 ))}
             </nav>
 
-            {tab === 'community' && <CommunitySection {...ctx} />}
-            {tab === 'content' && <ContentSection {...ctx} />}
-            {tab === 'music' && <MusicSection {...ctx} />}
-            {tab === 'moderation' && <ModerationSection {...ctx} />}
-            {tab === 'inbox' && <InboxSection {...ctx} />}
+            {section}
         </div>
     );
-}
-
-interface SectionProps {
-    stats: Stats;
-    period: Period;
-    comparedTo: string;
 }
 
 function Panel({ title, subtitle, children, className = '' }: { title: string; subtitle?: string; children: ReactNode; className?: string }) {
@@ -121,34 +104,44 @@ const seriesData = (labels: string[], values: number[]) => labels.map((label, i)
 
 /* ---------- Comunidad ---------- */
 
-function CommunitySection({ stats, period, comparedTo }: SectionProps) {
-    const c = stats.community;
+async function CommunitySection({ period, comparedTo }: SectionProps) {
+    const c = await getCommunityStats(period);
+    const { users, returned } = c.retention;
+    const retention = users > 0 ? Math.round((returned / users) * 100) : null;
     return (
         <>
             <div className="stats-cards">
                 <StatCard label="Usuarios totales" value={c.totalUsers.total} previous={c.totalUsers.previousTotal} trend={c.totalUsers.values} comparedTo={comparedTo} />
                 <StatCard label="Usuarios nuevos" value={c.newUsers.total} previous={c.newUsers.previousTotal} trend={c.newUsers.values} comparedTo={comparedTo} />
-                <StatCard label="Activos al día" value={c.activeUsers.total} previous={c.activeUsers.previousTotal} trend={c.activeUsers.values} comparedTo={comparedTo} hint="de media" />
-                <StatCard label="Retención a 30 días" value={c.retention.total} previous={c.retention.previousTotal} suffix=" %" trend={c.retention.values} comparedTo={comparedTo} />
+                <StatCard label="Participan al día" value={c.participants.total} previous={c.participants.previousTotal} decimals={1} trend={c.participants.values} comparedTo={comparedTo} hint="de media" />
+                <StatCard label="Retención" value={retention} suffix=" %" hint="ahora mismo" />
             </div>
             <div className="stats-grid">
                 <Panel title="Usuarios nuevos" subtitle={period === '12m' ? 'Por mes' : period === '90d' ? 'Por semana' : 'Por día'} className="wide">
-                    <BarChart data={seriesData(stats.labels, c.newUsers.values)} labelEvery={labelEveryFor(period)} />
+                    <BarChart data={seriesData(c.labels, c.newUsers.values)} labelEvery={labelEveryFor(period)} />
                 </Panel>
-                <Panel title="Usuarios activos" subtitle="Han entrado o publicado" className="wide">
+                <Panel title="Han participado" subtitle="Personas al día que publican, comentan, dan favs o siguen a alguien" className="wide">
                     <LineChart
-                        labels={stats.labels}
+                        labels={c.labels}
                         labelEvery={labelEveryFor(period)}
+                        average
                         series={[
-                            { name: 'Este periodo', values: c.activeUsers.values, tone: 'light' },
-                            { name: 'Periodo anterior', values: c.activeUsers.previous, tone: 'red' },
+                            { name: 'Este periodo', values: c.participants.values, tone: 'light' },
+                            { name: 'Periodo anterior', values: c.participants.previous, tone: 'red' },
                         ]}
                     />
                 </Panel>
                 <Panel title="¿Qué es la retención?" className="wide stats-note">
                     <p>
-                        De los usuarios que se registraron hace un mes, el <strong>{c.retention.total} %</strong> ha vuelto a
-                        entrar en los últimos 30 días. Es la cifra que dice si la gente se queda en la web después de probarla.
+                        {retention === null ? (
+                            'Es cuánta gente vuelve a la web pasado su primer mes. Todavía no se puede calcular: nadie se registró hace entre 30 y 60 días.'
+                        ) : (
+                            <>
+                                De {users === 1 ? 'la única persona que se registró' : `las ${users} personas que se registraron`} hace entre 30 y 60 días,
+                                el <strong>{retention} %</strong> ha vuelto pasado su primer mes. Es la cifra que dice si la gente se queda en la web
+                                después de probarla.
+                            </>
+                        )}
                     </p>
                 </Panel>
             </div>
@@ -158,20 +151,20 @@ function CommunitySection({ stats, period, comparedTo }: SectionProps) {
 
 /* ---------- Contenido ---------- */
 
-function ContentSection({ stats, period, comparedTo }: SectionProps) {
-    const c = stats.content;
+async function ContentSection({ period, comparedTo }: SectionProps) {
+    const c = await getContentStats(period);
     return (
         <>
             <div className="stats-cards">
                 <StatCard label="RVWs publicadas" value={c.rvws.total} previous={c.rvws.previousTotal} trend={c.rvws.values} comparedTo={comparedTo} />
                 <StatCard label="Comentarios" value={c.comments.total} previous={c.comments.previousTotal} trend={c.comments.values} comparedTo={comparedTo} />
-                <StatCard label="Likes" value={c.likes.total} previous={c.likes.previousTotal} trend={c.likes.values} comparedTo={comparedTo} />
+                <StatCard label="Favs" value={c.favs.total} previous={c.favs.previousTotal} trend={c.favs.values} comparedTo={comparedTo} hint="a RVWs y comentarios" />
                 <StatCard label="Nota media" value={c.averageScore.total} previous={c.averageScore.previousTotal} decimals={1} trend={c.averageScore.values} comparedTo={comparedTo} />
             </div>
             <div className="stats-grid">
                 <Panel title="Actividad" subtitle="RVWs y comentarios" className="wide">
                     <LineChart
-                        labels={stats.labels}
+                        labels={c.labels}
                         labelEvery={labelEveryFor(period)}
                         series={[
                             { name: 'Comentarios', values: c.comments.values, tone: 'light' },
@@ -179,10 +172,10 @@ function ContentSection({ stats, period, comparedTo }: SectionProps) {
                         ]}
                     />
                 </Panel>
-                <Panel title="Reparto de notas" subtitle="RVWs con cada nota" className="wide">
+                <Panel title="Reparto de notas" subtitle="RVWs con cada nota, redondeada" className="wide">
                     <BarChart data={c.scoreDistribution} unit=" RVWs" />
                 </Panel>
-                <Panel title="RVWs con más likes">
+                <Panel title="RVWs con más favs">
                     <RankList items={c.topReviews} numbered />
                 </Panel>
                 <Panel title="Usuarios más activos" subtitle="RVWs publicadas">
@@ -195,35 +188,38 @@ function ContentSection({ stats, period, comparedTo }: SectionProps) {
 
 /* ---------- Música ---------- */
 
-function MusicSection({ stats, comparedTo }: SectionProps) {
-    const m = stats.music;
+async function MusicSection({ period, comparedTo }: SectionProps) {
+    const m = await getMusicStats(period);
+    const notRated = `Ningún disco llega a ${MIN_RATED} RVWs en este periodo.`;
     return (
         <>
-            <div className="stats-cards three">
-                <StatCard label="Reseñas de álbumes" value={m.albumReviews.total} previous={m.albumReviews.previousTotal} trend={m.albumReviews.values} comparedTo={comparedTo} />
-                <StatCard label="Reseñas de canciones" value={m.songReviews.total} previous={m.songReviews.previousTotal} trend={m.songReviews.values} comparedTo={comparedTo} />
-                <StatCard label="Artistas reseñados" value={m.artists.total} previous={m.artists.previousTotal} trend={m.artists.values} comparedTo={comparedTo} hint="distintos" />
+            <div className="stats-cards">
+                <StatCard label="RVWs de álbumes" value={m.albums.total} previous={m.albums.previousTotal} trend={m.albums.values} comparedTo={comparedTo} />
+                <StatCard label="RVWs de canciones" value={m.songs.total} previous={m.songs.previousTotal} trend={m.songs.values} comparedTo={comparedTo} />
+                <StatCard label="RVWs de artistas" value={m.artists.total} previous={m.artists.previousTotal} trend={m.artists.values} comparedTo={comparedTo} />
+                <StatCard label="Artistas reseñados" value={m.reviewedArtists.total} previous={m.reviewedArtists.previousTotal} trend={m.reviewedArtists.values} comparedTo={comparedTo} hint="distintos" />
             </div>
             <div className="stats-grid">
-                <Panel title="Álbumes y canciones" subtitle="Qué se reseña más" className="wide">
+                <Panel title="Álbumes, canciones y artistas" subtitle="Qué se reseña más" className="wide">
                     <SplitBar
                         parts={[
-                            { label: 'Álbumes', value: m.albumReviews.total, tone: 'light' },
-                            { label: 'Canciones', value: m.songReviews.total, tone: 'red' },
+                            { label: 'Álbumes', value: m.albums.total, tone: 'light' },
+                            { label: 'Canciones', value: m.songs.total, tone: 'red' },
+                            { label: 'Artistas', value: m.artists.total, tone: 'muted' },
                         ]}
                     />
                 </Panel>
-                <Panel title="Artistas más reseñados">
+                <Panel title="Artistas más reseñados" subtitle="Con sus discos y canciones">
                     <RankList items={m.topArtists} numbered />
                 </Panel>
                 <Panel title="Álbumes más reseñados">
                     <RankList items={m.topAlbums} numbered />
                 </Panel>
-                <Panel title="Mejor valorados" subtitle="Mínimo 5 reseñas">
-                    <RankList items={m.bestRated} decimals={1} max={10} />
+                <Panel title="Mejor valorados" subtitle={`Mínimo ${MIN_RATED} RVWs`}>
+                    <RankList items={m.bestRated} decimals={1} max={10} empty={notRated} />
                 </Panel>
-                <Panel title="Peor valorados" subtitle="Mínimo 5 reseñas">
-                    <RankList items={m.worstRated} decimals={1} max={10} />
+                <Panel title="Peor valorados" subtitle={`Mínimo ${MIN_RATED} RVWs`}>
+                    <RankList items={m.worstRated} decimals={1} max={10} empty={notRated} />
                 </Panel>
             </div>
         </>
@@ -232,24 +228,24 @@ function MusicSection({ stats, comparedTo }: SectionProps) {
 
 /* ---------- Moderación ---------- */
 
-function ModerationSection({ stats, period, comparedTo }: SectionProps) {
-    const m = stats.moderation;
+async function ModerationSection({ period, comparedTo }: SectionProps) {
+    const m = await getModerationStats(period);
     return (
         <>
             <div className="stats-cards">
-                <StatCard label="Denuncias recibidas" value={m.reportsIn.total} previous={m.reportsIn.previousTotal} trend={m.reportsIn.values} invert comparedTo={comparedTo} />
-                <StatCard label="Denuncias resueltas" value={m.reportsDone.total} previous={m.reportsDone.previousTotal} trend={m.reportsDone.values} comparedTo={comparedTo} />
+                <StatCard label="Denuncias recibidas" value={m.received.total} previous={m.received.previousTotal} trend={m.received.values} invert comparedTo={comparedTo} />
+                <StatCard label="Denuncias resueltas" value={m.resolved.total} previous={m.resolved.previousTotal} trend={m.resolved.values} comparedTo={comparedTo} />
                 <StatCard label="Tiempo de resolución" value={m.resolutionHours.total} previous={m.resolutionHours.previousTotal} decimals={1} suffix=" h" trend={m.resolutionHours.values} invert comparedTo={comparedTo} hint="de media" />
                 <StatCard label="Sanciones" value={m.sanctions.total} previous={m.sanctions.previousTotal} trend={m.sanctions.values} invert comparedTo={comparedTo} />
             </div>
             <div className="stats-grid">
-                <Panel title="Recibidas y resueltas" className="wide">
+                <Panel title="Recibidas y resueltas" subtitle="También las automáticas" className="wide">
                     <LineChart
-                        labels={stats.labels}
+                        labels={m.labels}
                         labelEvery={labelEveryFor(period)}
                         series={[
-                            { name: 'Resueltas', values: m.reportsDone.values, tone: 'light' },
-                            { name: 'Recibidas', values: m.reportsIn.values, tone: 'red' },
+                            { name: 'Resueltas', values: m.resolved.values, tone: 'light' },
+                            { name: 'Recibidas', values: m.received.values, tone: 'red' },
                         ]}
                     />
                 </Panel>
@@ -279,22 +275,23 @@ function ModerationSection({ stats, period, comparedTo }: SectionProps) {
 
 /* ---------- Bandeja ---------- */
 
-function InboxSection({ stats, comparedTo }: SectionProps) {
-    const b = stats.inbox;
+async function InboxSection({ period, comparedTo, canCompare }: SectionProps) {
+    const b = await getInboxStats(period);
+    const before = <T,>(value: T) => (canCompare ? value : undefined);
     return (
         <>
             <div className="stats-cards">
-                <StatCard label="Mensajes de contacto" value={b.contact.total} previous={b.contact.previousTotal} trend={b.contact.values} comparedTo={comparedTo} />
-                <StatCard label="Sugerencias" value={b.suggestions.total} previous={b.suggestions.previousTotal} trend={b.suggestions.values} comparedTo={comparedTo} />
-                <StatCard label="Primera respuesta" value={b.firstReplyHours.total} previous={b.firstReplyHours.previousTotal} decimals={1} suffix=" h" trend={b.firstReplyHours.values} invert comparedTo={comparedTo} hint="de media" />
+                <StatCard label="Mensajes de contacto" value={b.contact.total} previous={before(b.contact.previousTotal)} trend={b.contact.values} comparedTo={comparedTo} />
+                <StatCard label="Sugerencias" value={b.suggestions.total} previous={before(b.suggestions.previousTotal)} trend={b.suggestions.values} comparedTo={comparedTo} />
+                <StatCard label="Primera respuesta" value={b.firstReplyHours.total} previous={before(b.firstReplyHours.previousTotal)} decimals={1} suffix=" h" trend={b.firstReplyHours.values} invert comparedTo={comparedTo} hint="de media" />
                 <StatCard label="Sin responder" value={b.unanswered} hint="ahora mismo" />
             </div>
             <div className="stats-grid">
                 <Panel title="Motivos de contacto">
                     <RankList items={b.contactReasons} />
                 </Panel>
-                <Panel title="Recorrido de las sugerencias" subtitle={`${b.suggestionsDismissed} descartadas`}>
-                    <RankList items={b.suggestionFunnel} max={b.suggestionFunnel[0].value} />
+                <Panel title="Estado de las sugerencias" subtitle="Las recibidas en este periodo">
+                    <RankList items={b.suggestions.total > 0 ? b.suggestionStates : []} max={b.suggestions.total} />
                 </Panel>
             </div>
         </>
