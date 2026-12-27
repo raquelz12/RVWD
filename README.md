@@ -2,11 +2,11 @@
 
 Una red social para reseñar música y descubrir música nueva a través de la gente que sigues.
 
-**Demo:** [rvwd-demo.vercel.app](https://rvwd-demo.vercel.app/) (funciona con datos de prueba, así que el inicio de sesión y el contenido son simulados)
+**Demo:** [rvwd-demo.vercel.app](https://rvwd-demo.vercel.app/)
 
 ## Estado del proyecto
 
-Está en desarrollo. El front está terminado y funciona con datos de prueba, y ahora estoy montando el backend.
+Está publicada y funciona entera con datos reales: cuentas, catálogo musical, reseñas, avisos y panel de administración. Sigo añadiendo mejoras.
 
 ## Qué se puede hacer
 
@@ -17,7 +17,7 @@ En la parte de usuario:
 - Ver la ficha de cada artista, álbum o canción, con su nota media y sus reseñas.
 - Seguir a otros usuarios y ver su actividad en el feed. Las cuentas pueden ser públicas o privadas.
 - Buscar artistas, discos, canciones y usuarios (da igual si escribes con tildes o sin ellas).
-- Recibir notificaciones, configurar la cuenta y la privacidad, y eliminar la cuenta si quieres.
+- Recibir avisos en la web o por email, configurar la cuenta y la privacidad, descargar tus datos y eliminar la cuenta si quieres.
 - Registrarse, verificar el email y recuperar la contraseña.
 - Denunciar contenido, y escribir al equipo por contacto o sugerencias.
 
@@ -25,6 +25,7 @@ Y un panel de administración con:
 
 - Estadísticas de uso con gráficas.
 - Moderación de denuncias, contenido y usuarios, con avisos, suspensiones y baneos.
+- Reglas automáticas: palabras prohibidas y contenido que se oculta al recibir varias denuncias.
 - Una bandeja con los mensajes de contacto y sugerencias.
 - Ajustes de la web, como el modo mantenimiento o los textos legales.
 
@@ -36,9 +37,11 @@ Todo está pensado primero para móvil y he intentado cuidar la accesibilidad (u
 - Tailwind CSS 4
 - PostgreSQL en Neon
 - Drizzle ORM
-- Better Auth
-
-Más adelante añadiré Resend para los correos, MusicBrainz para los datos musicales y Vercel para el despliegue.
+- Better Auth, con límites de intentos guardados en la base de datos
+- MusicBrainz y Cover Art Archive para la música y las portadas, y Wikimedia Commons para las fotos de artistas
+- Nodemailer para los correos (ahora con Gmail)
+- Vitest para los tests
+- Vercel para el despliegue, las tareas diarias y las imágenes (Vercel Blob)
 
 ## Cómo ejecutarlo
 
@@ -60,26 +63,20 @@ npm run dev
 
 Usa una base de datos solo para desarrollo, distinta de la de la web publicada. Para aplicar las migraciones en la publicada, pon su `DATABASE_URL` en un archivo `.env.real` y usa `npm run db:migrate:real`, que enseña lo que falta y pide confirmación.
 
-### Tests
-
-`npm test` prueba los permisos, los límites de intentos y los accesos. Necesita `DATABASE_URL_TEST` en `.env.local`, con una base de datos solo para esto: **la vacía en cada pasada**. No arranca si es la misma que la de desarrollo o la real.
-
 La app queda en http://localhost:3000. En local los correos no se envían: se muestran en la terminal.
 
-Para entrar en el panel de administración (`/admin`), regístrate en la web y haz admin a tu usuario:
+Para entrar en el panel de administración (`/admin`), regístrate en la web y haz admin a tu usuario. Esa cuenta solo sirve para el panel: para escribir reseñas hace falta otra.
 
 ```bash
 npm run admin -- tu_usuario
 ```
 
+### Tests
+
+`npm test` prueba los permisos, los límites de intentos y los accesos. Necesita `DATABASE_URL_TEST` en `.env.local`, con una base de datos solo para esto: **la vacía en cada pasada**. No arranca si es la misma que la de desarrollo o la real.
+
 ## Lo que falta
 
-- [x] Front completo con datos de prueba
-- [x] Esquema de la base de datos
-- [ ] Conectar la autenticación a las pantallas y enviar correos de verdad
-- [ ] Traer el catálogo musical de MusicBrainz
-- [ ] Reseñas, comentarios, feed, seguidores y notificaciones con datos reales
-- [ ] Moderación y panel de admin con datos reales
-- [ ] Límites de peticiones y tests
-- [ ] Desplegar en Vercel
-
+- [ ] Dominio propio, y Resend para los correos
+- [ ] Verificación en dos pasos para los administradores
+- [ ] Registro de errores de la web publicada
