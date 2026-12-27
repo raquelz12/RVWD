@@ -60,6 +60,10 @@ npm run dev
 
 Usa una base de datos solo para desarrollo, distinta de la de la web publicada. Para aplicar las migraciones en la publicada, pon su `DATABASE_URL` en un archivo `.env.real` y usa `npm run db:migrate:real`, que enseña lo que falta y pide confirmación.
 
+### Tests
+
+`npm test` prueba los permisos, los límites de intentos y los accesos. Necesita `DATABASE_URL_TEST` en `.env.local`, con una base de datos solo para esto: **la vacía en cada pasada**. No arranca si es la misma que la de desarrollo o la real.
+
 La app queda en http://localhost:3000. En local los correos no se envían: se muestran en la terminal.
 
 Para entrar en el panel de administración (`/admin`), regístrate en la web y haz admin a tu usuario:
