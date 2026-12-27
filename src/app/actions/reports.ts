@@ -8,6 +8,7 @@ import { comment, report, review, user } from '@/db/schema';
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason, type ReportTargetType } from '@/app/lib/reports';
 import { afterReport } from '@/lib/autoModeration';
 import { findComment } from '@/lib/comments';
+import { canUserDo, TOO_MANY } from '@/lib/rateLimit';
 import { getReview } from '@/lib/reviews';
 import { requireUser } from '@/lib/session';
 import { ACTION_FAILED, type ActionResult } from '@/lib/tryAction';
@@ -46,6 +47,7 @@ export async function sendReport(type: ReportTargetType, id: string, reason: Rep
         (type !== 'rvw' && type !== 'comentario' && type !== 'perfil') || typeof id !== 'string' || typeof details !== 'string'
         || details.length > REPORT_DETAILS_MAX || !REPORT_REASONS.some((option) => option.value === reason)
     ) return { error: ACTION_FAILED };
+    if (!(await canUserDo('publish', me.id))) return { error: TOO_MANY };
     const reported = await findReported(type, id, me.id);
     if (!reported) return { error: GONE };
     const created = await db

@@ -16,6 +16,7 @@ import {
     type SearchType,
 } from '../lib/search';
 import { importFromMusicBrainz, searchMusic } from '@/lib/catalog/search';
+import { getSessionUser } from '@/lib/session';
 import { searchUsers } from '@/lib/users';
 import './search.css';
 
@@ -78,7 +79,8 @@ async function SearchContent({ searchParams }: { searchParams: SearchParams }) {
 }
 
 async function OutsideResults({ query, type, users }: { query: string; type: SearchType | null; users: SearchHit[] }) {
-    const { found, isComplete } = await importFromMusicBrainz(query);
+    const me = await getSessionUser();
+    const { found, isComplete } = await importFromMusicBrainz(query, me?.id ?? null);
     const { hits } = await searchMusic(query, MAX_RESULTS + 1, found);
     return <Results query={query} type={type} results={{ ...hits, usuarios: users }} outside={isComplete ? 'terminada' : 'fallida'} />;
 }

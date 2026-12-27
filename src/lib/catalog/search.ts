@@ -10,6 +10,7 @@ import { album, artist, song } from '@/db/schema';
 import type { SearchHit } from '@/app/lib/search';
 import { fold, toWords } from '@/utils/fold';
 import { foldedText } from '../foldedText';
+import { canConnectionDo, canUserDo } from '../rateLimit';
 import { artistPicture, toArtistPictureUrl } from './artistPicture';
 import { toCoverUrl } from './coverUrl';
 import { sleep } from './http';
@@ -142,11 +143,14 @@ function importOnce(type: MusicType, words: string): Promise<string[]> {
     return task;
 }
 
-/** Busca en MusicBrainz y guarda lo que encuentra. isComplete: false si alguna parte no ha contestado a tiempo */
-export async function importFromMusicBrainz(query: string, types: MusicType[] = ['canciones', 'albumes', 'artistas']): Promise<{ found: FoundIds; isComplete: boolean }> {
+/** Busca en MusicBrainz y guarda lo que encuentra. isComplete: false si alguna parte no ha contestado a tiempo o si se busca demasiado.
+ *  Sin sesión (userId null) se cuenta por conexión */
+export async function importFromMusicBrainz(query: string, userId: string | null, types: MusicType[] = ['canciones', 'albumes', 'artistas']): Promise<{ found: FoundIds; isComplete: boolean }> {
     const found: FoundIds = { canciones: [], albumes: [], artistas: [] };
     const words = toWords(query).slice(0, MAX_WORDS).join(' ');
     if (!words) return { found, isComplete: true };
+    const isAllowed = await (userId ? canUserDo('musicSearch', userId) : canConnectionDo('musicSearch'));
+    if (!isAllowed) return { found, isComplete: false };
     let isComplete = true;
     const tooLate = sleep(MAX_WAIT_MS).then((): never => {
         throw new MusicBrainzBusyError('Tarda demasiado');

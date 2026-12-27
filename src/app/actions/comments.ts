@@ -10,6 +10,7 @@ import { parseComment } from '@/app/lib/commentRules';
 import { checkBannedWords } from '@/lib/autoModeration';
 import { findComment } from '@/lib/comments';
 import { notify } from '@/lib/notifications';
+import { canUserDo, TOO_MANY } from '@/lib/rateLimit';
 import { getReview } from '@/lib/reviews';
 import { requireUser } from '@/lib/session';
 import { suspensionError } from '@/lib/suspension';
@@ -24,6 +25,7 @@ export async function addComment(reviewId: string, value: string, replyToId: str
     if (suspended) return { error: suspended };
     const text = parseComment(value);
     if (!text || typeof reviewId !== 'string' || (replyToId !== null && typeof replyToId !== 'string')) return { error: ACTION_FAILED };
+    if (!(await canUserDo('publish', me.id))) return { error: TOO_MANY };
     // Solo quien puede ver la RVW
     const review = await getReview(reviewId, me.id);
     if (!review) return { error: ACTION_FAILED };
@@ -55,6 +57,7 @@ export async function updateComment(commentId: string, value: string): Promise<A
     if (suspended) return { error: suspended };
     const text = parseComment(value);
     if (!text || typeof commentId !== 'string') return { error: ACTION_FAILED };
+    if (!(await canUserDo('publish', me.id))) return { error: TOO_MANY };
     const updated = await db
         .update(comment)
         .set({ text, editedAt: new Date() })

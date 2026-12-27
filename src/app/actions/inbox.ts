@@ -8,6 +8,7 @@ import { inboxMessage } from '@/db/schema';
 import { CATEGORIES, INBOX_EMAIL_MAX, INBOX_MESSAGE_MAX, INBOX_NAME_MAX, categoryLabel, isInboxType, type InboxType } from '@/app/lib/inbox';
 import { isValidEmail } from '@/app/lib/passwordReset';
 import { notifyAdmins } from '@/lib/admin/adminNotices';
+import { canConnectionDo } from '@/lib/rateLimit';
 import { getSessionUser } from '@/lib/session';
 import { ACTION_FAILED, type ActionResult } from '@/lib/tryAction';
 
@@ -41,12 +42,14 @@ export async function sendInboxMessage(input: InboxInput): Promise<ActionResult>
     if (!CATEGORIES[type].some((option) => option.value === input.category)) return { error: ACTION_FAILED };
 
     const me = await getSessionUser();
-    // TODO (paso 6): limitar también por conexión, para quien cambie de email en cada mensaje
     const recent = await db.$count(inboxMessage, and(
         me ? or(eq(inboxMessage.userId, me.id), eq(inboxMessage.email, email)) : eq(inboxMessage.email, email),
         gt(inboxMessage.createdAt, new Date(Date.now() - HOUR_MS)),
     ));
-    if (recent >= MAX_PER_HOUR) return { error: 'Ya nos has escrito varias veces en la última hora. Espera un poco antes de enviar otro mensaje.' };
+    // También por conexión, para quien cambie de email en cada mensaje
+    if (recent >= MAX_PER_HOUR || !(await canConnectionDo('inbox'))) {
+        return { error: 'Ya nos has escrito varias veces en la última hora. Espera un poco antes de enviar otro mensaje.' };
+    }
     const [created] = await db.insert(inboxMessage).values({
         type, email, message, category: input.category, userId: me?.id, name: type === 'contacto' ? name : null,
     }).returning({ id: inboxMessage.id });

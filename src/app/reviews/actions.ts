@@ -10,6 +10,7 @@ import { toEditable } from '@/app/lib/reviewCard';
 import { parseReview, type EditableReview, type ReviewInput } from '@/app/lib/reviewRules';
 import { checkBannedWords } from '@/lib/autoModeration';
 import { copyCovers } from '@/lib/catalog/coverCopies';
+import { canUserDo, TOO_MANY } from '@/lib/rateLimit';
 import { getMyReviewOf } from '@/lib/reviews';
 import { requireUser } from '@/lib/session';
 import { suspensionError } from '@/lib/suspension';
@@ -35,6 +36,7 @@ export async function publishReview(type: MediaType, targetId: string, input: Re
     if (suspended) return { error: suspended };
     const content = parseReview(input);
     if (!content || !isTarget(type, targetId)) return { error: ACTION_FAILED };
+    if (!(await canUserDo('publish', me.id))) return { error: TOO_MANY };
 
     // El disco cuya portada se va a enseñar
     let coverAlbumId: string | null = null;
@@ -90,6 +92,7 @@ export async function updateReview(reviewId: string, input: ReviewInput): Promis
     if (suspended) return { error: suspended };
     const content = parseReview(input);
     if (!content || typeof reviewId !== 'string') return { error: ACTION_FAILED };
+    if (!(await canUserDo('publish', me.id))) return { error: TOO_MANY };
     const updated = await db
         .update(review)
         .set({ ...content, editedAt: new Date() })
