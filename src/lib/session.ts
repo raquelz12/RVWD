@@ -4,6 +4,7 @@ import 'server-only';
 import { cache } from 'react';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
+import { connection } from 'next/server';
 import { loginUrl } from '@/app/lib/protectedPaths';
 import { auth } from './auth';
 
@@ -27,6 +28,8 @@ export interface SessionUser {
 
 /** cache: aunque la pidan varios componentes, se consulta una vez por petición */
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
+    // Better Auth mira la hora para saber si ha caducado, y Next solo lo permite a partir de aquí
+    await connection();
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session) return null;
     const { user } = session;
