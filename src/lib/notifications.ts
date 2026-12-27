@@ -5,7 +5,7 @@ import { db } from '@/db';
 import { notification } from '@/db/schema';
 import type { NotificationPrefs } from '@/db/schema/auth';
 import { commentHref } from '@/app/lib/commentRules';
-import type { NotificationItem, NotificationKind } from '@/app/lib/notifications';
+import { isFromSite, type NotificationItem, type NotificationKind } from '@/app/lib/notifications';
 import { mediaHref } from '@/app/lib/reviewCard';
 import { userHref } from '@/app/lib/users';
 import { artistPicture, toArtistPictureUrl } from './catalog/artistPicture';
@@ -17,7 +17,7 @@ const DELETE_AFTER_DAYS = 30;
 /** Discos que han salido hace menos de estos días. No más que DELETE_AFTER_DAYS: un aviso ya leído y borrado se repetiría */
 const NEW_ALBUM_DAYS = 30;
 
-type PersonKind = Exclude<NotificationKind, 'nuevo_disco' | 'moderacion' | 'sugerencia'>;
+type PersonKind = Exclude<NotificationKind, 'nuevo_disco' | 'moderacion' | 'sugerencia' | 'legal' | 'admin'>;
 
 /** Qué casilla de Ajustes manda en cada aviso */
 const PREFERENCE: Record<PersonKind, keyof NotificationPrefs> = {
@@ -89,6 +89,17 @@ export async function notifyNewAlbums(): Promise<number> {
     return rows.length;
 }
 
+/** Un aviso para todas las cuentas abiertas. eventKey: con la misma no se repite */
+export async function notifyEveryone({ message, link, eventKey }: { message: string; link: string; eventKey: string }): Promise<void> {
+    await db.execute(sql`
+        insert into notification (id, user_id, type, message, link, event_key)
+        select gen_random_uuid()::text, u.id, 'legal', ${message}, ${link}, ${eventKey}
+        from "user" u
+        where u.deactivated_at is null and not u.banned
+        on conflict do nothing
+    `);
+}
+
 export async function deleteOldNotifications(): Promise<void> {
     await db.delete(notification).where(lt(notification.readAt, sql`now() - ${DELETE_AFTER_DAYS}::int * interval '1 day'`));
 }
@@ -115,7 +126,7 @@ export async function getNotifications(userId: string, limit: number, { withRequ
         id: string; type: NotificationKind; date: string; read: boolean;
         review_id: string | null; comment_id: string | null; username: string | null; image: string | null;
         title: string | null; cover: string | null; is_artist: boolean; picture: string | null;
-        new_id: string | null; new_name: string | null; new_type: 'album' | 'ep' | 'single' | null; new_cover: string | null; artist_name: string | null; message: string | null;
+        new_id: string | null; new_name: string | null; new_type: 'album' | 'ep' | 'single' | null; new_cover: string | null; artist_name: string | null; message: string | null; link: string | null;
     }>(sql`
         with shown as (
             select n.*, "user".username, "user".image, review.artist_id, review.album_id as reviewed_album_id, review.song_id
@@ -123,7 +134,7 @@ export async function getNotifications(userId: string, limit: number, { withRequ
             order by n.created_at desc, n.id
             limit ${limit}
         )
-        select shown.id, shown.type, shown.read, shown.message, shown.review_id, shown.comment_id, shown.username, shown.image,
+        select shown.id, shown.type, shown.read, shown.message, shown.link, shown.review_id, shown.comment_id, shown.username, shown.image,
             to_char(shown.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as date,
             coalesce(reviewed.name, song.name, artist.name) as title,
             coalesce(reviewed.cover_url, song_album.cover_url) as cover,
@@ -141,8 +152,8 @@ export async function getNotifications(userId: string, limit: number, { withRequ
     `);
     return rows.map((row) => {
         const base = { id: row.id, kind: row.type, date: row.date, read: row.read, albumType: row.new_type, message: row.message };
-        if (row.type === 'moderacion' || row.type === 'sugerencia') {
-            return { ...base, from: 'RVWD', avatarUrl: '/logo.svg', title: '', coverUrl: null, href: row.type === 'moderacion' ? '/rules' : '/suggestions' };
+        if (isFromSite(row.type)) {
+            return { ...base, from: 'RVWD', avatarUrl: '/logo.svg', title: '', coverUrl: null, href: row.link ?? (row.type === 'moderacion' ? '/rules' : '/suggestions') };
         }
         if (row.type === 'nuevo_disco') {
             return {

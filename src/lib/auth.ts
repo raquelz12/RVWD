@@ -21,6 +21,7 @@ import { PASSWORD_MIN_LENGTH } from '@/app/lib/passwordReset';
 import { CONTACT_EMAIL } from '@/app/lib/siteSettings';
 import { sendEmail } from './email';
 import { hello } from './emailTemplate';
+import { readSiteSettings } from './siteSettings';
 import { generateUsername } from './username';
 
 // Sin las claves de Google (ver .env.example) todo lo demás funciona igual
@@ -29,6 +30,12 @@ const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
 /** Lo que ve al intentar entrar una cuenta baneada. Las suspendidas sí entran, pero no publican (src/lib/suspension.ts) */
 const bannedMessage = (reason: unknown) =>
     `Tu cuenta está baneada.${typeof reason === 'string' && reason ? ` Motivo: ${reason}.` : ''} Si crees que es un error, escríbenos a ${CONTACT_EMAIL}.`;
+
+/** En mantenimiento tampoco se crean cuentas */
+async function isRegistrationOpen(): Promise<boolean> {
+    const { registrationOpen, maintenance } = await readSiteSettings();
+    return registrationOpen && !maintenance.active;
+}
 
 export const auth = betterAuth({
     database: drizzleAdapter(db, {
@@ -128,6 +135,12 @@ export const auth = betterAuth({
     disabledPaths: ['/update-user'],
 
     hooks: {
+        // Antes de mirar los datos: con el registro cerrado la respuesta es la misma tenga cuenta el email o no
+        before: createAuthMiddleware(async (ctx) => {
+            if (ctx.path === '/sign-up/email' && !(await isRegistrationOpen())) {
+                throw new APIError('FORBIDDEN', { code: 'REGISTRATION_CLOSED', message: 'El registro está cerrado' });
+            }
+        }),
         after: createAuthMiddleware(async (ctx) => {
             // Al pedir un cambio de email se avisa al de siempre, por si no ha sido su dueño
             if (ctx.path !== '/change-email' || ctx.context.returned instanceof APIError) return;
@@ -144,6 +157,14 @@ export const auth = betterAuth({
     },
 
     databaseHooks: {
+        user: {
+            create: {
+                // Las cuentas de Google se crean al volver de allí: se le lleva a la página que lo explica
+                before: async (_user, ctx) => {
+                    if (ctx && !(await isRegistrationOpen())) throw ctx.redirect('/auth-error?error=registration_closed');
+                },
+            },
+        },
         session: {
             create: {
                 // Cada inicio de sesión apunta la fecha (la ve admin en la ficha del usuario)

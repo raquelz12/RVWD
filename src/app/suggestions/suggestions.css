@@ -22,3 +22,8 @@
     margin: 0;
     line-height: 1.5;
 }
+
+.suggestions-list-item-date {
+    font-size: 1.3rem;
+    color: var(--text-secondary);
+}

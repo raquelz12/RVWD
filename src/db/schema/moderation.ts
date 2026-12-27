@@ -22,6 +22,8 @@ export const report = pgTable('report', {
     reportedUserId: text().references(() => user.id, { onDelete: 'set null' }),
     reason: reportReason().notNull(),
     details: text(),
+    /** La pone la web al encontrar una palabra prohibida: no hay nadie detrás */
+    automatic: boolean().notNull().default(false),
     /** Copia de lo denunciado al enviarla, por si luego se edita. Se vacía 90 días después de resolverla */
     snapshot: text(),
     status: reportStatus().notNull().default('en_revision'),
@@ -36,6 +38,8 @@ export const report = pgTable('report', {
     uniqueIndex('report_once_review').on(t.reporterId, t.reviewId).where(sql`${t.status} = 'en_revision' and ${t.targetType} = 'rvw'`),
     uniqueIndex('report_once_comment').on(t.reporterId, t.commentId).where(sql`${t.status} = 'en_revision' and ${t.targetType} = 'comentario'`),
     uniqueIndex('report_once_user').on(t.reporterId, t.reportedUserId).where(sql`${t.status} = 'en_revision' and ${t.targetType} = 'perfil'`),
+    uniqueIndex('report_auto_review').on(t.reviewId).where(sql`${t.automatic} and ${t.status} = 'en_revision' and ${t.targetType} = 'rvw'`),
+    uniqueIndex('report_auto_comment').on(t.commentId).where(sql`${t.automatic} and ${t.status} = 'en_revision' and ${t.targetType} = 'comentario'`),
     index().on(t.status, t.createdAt),
     index().on(t.reportedUserId),
     index().on(t.reporterId),

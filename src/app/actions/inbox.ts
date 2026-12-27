@@ -2,10 +2,12 @@
 
 // Los formularios de /contact y /suggestions. Se puede escribir sin tener cuenta
 import { and, eq, gt, or } from 'drizzle-orm';
+import { after } from 'next/server';
 import { db } from '@/db';
 import { inboxMessage } from '@/db/schema';
-import { CATEGORIES, INBOX_EMAIL_MAX, INBOX_MESSAGE_MAX, INBOX_NAME_MAX, isInboxType, type InboxType } from '@/app/lib/inbox';
+import { CATEGORIES, INBOX_EMAIL_MAX, INBOX_MESSAGE_MAX, INBOX_NAME_MAX, categoryLabel, isInboxType, type InboxType } from '@/app/lib/inbox';
 import { isValidEmail } from '@/app/lib/passwordReset';
+import { notifyAdmins } from '@/lib/admin/adminNotices';
 import { getSessionUser } from '@/lib/session';
 import { ACTION_FAILED, type ActionResult } from '@/lib/tryAction';
 
@@ -45,8 +47,15 @@ export async function sendInboxMessage(input: InboxInput): Promise<ActionResult>
         gt(inboxMessage.createdAt, new Date(Date.now() - HOUR_MS)),
     ));
     if (recent >= MAX_PER_HOUR) return { error: 'Ya nos has escrito varias veces en la última hora. Espera un poco antes de enviar otro mensaje.' };
-    await db.insert(inboxMessage).values({
+    const [created] = await db.insert(inboxMessage).values({
         type, email, message, category: input.category, userId: me?.id, name: type === 'contacto' ? name : null,
-    });
+    }).returning({ id: inboxMessage.id });
+    const category = categoryLabel(type, input.category);
+    after(() => notifyAdmins(type === 'contacto' ? 'contact' : 'suggestions', {
+        message: type === 'contacto' ? `Ha llegado un mensaje de contacto (${category}).` : `Ha llegado una sugerencia (${category}).`,
+        link: `/admin/inbox/${created.id}`,
+        eventKey: `mensaje ${created.id}`,
+        actorId: me?.id,
+    }));
     return {};
 }

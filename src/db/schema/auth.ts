@@ -15,6 +15,9 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
     follows: { bell: true, email: true },
 };
 
+/** Qué avisos del panel quiere cada admin. urgentAt: denuncias de un mismo contenido que lo hacen urgente; null, apagado */
+export type AdminPrefs = Record<'reports' | 'contact' | 'suggestions', { bell: boolean; email: boolean }> & { urgentAt: number | null; digest: boolean };
+
 const timestamps = { createdAt: createdAt(), updatedAt: updatedAt() };
 
 export const user = pgTable('user', {
@@ -47,6 +50,8 @@ export const user = pgTable('user', {
     privacy: profilePrivacy().notNull().default('publica'),
     showFullName: boolean().notNull().default(true),
     notificationPrefs: jsonb().$type<NotificationPrefs>().notNull().default(DEFAULT_NOTIFICATION_PREFS),
+    /** Solo en los admin: qué avisos del panel quiere. Vacío: los de siempre (src/app/lib/adminPrefs.ts) */
+    adminPrefs: jsonb().$type<AdminPrefs>(),
     lastLoginAt: timestamp({ withTimezone: true }),
     /** Cuándo terminó el onboarding. Vacío: al entrar en el feed se le lleva a hacerlo */
     onboardedAt: timestamp({ withTimezone: true }),

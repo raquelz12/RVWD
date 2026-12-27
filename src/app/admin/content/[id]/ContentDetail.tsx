@@ -25,7 +25,7 @@ const REPORT_CLASS: Record<ReportStatus, string> = { en_revision: 'is-pending', 
 
 const contentHref = (id: string) => `/admin/content/${encodeURIComponent(id)}`;
 
-export default function ContentDetail({ content }: { content: AdminContentDetail }) {
+export default function ContentDetail({ content, suspendDays }: { content: AdminContentDetail; suspendDays: number[] }) {
     const router = useRouter();
     const { id, type, status, author, review, replyTo, reportList, pendingReports } = content;
     const [accountDialog, setAccountDialog] = useState<AccountDialog | null>(null);
@@ -249,6 +249,7 @@ export default function ContentDetail({ content }: { content: AdminContentDetail
             {moderation && <ModerateContentModal action={moderation} item={content} onClose={() => setModeration(null)} />}
             {author && (
                 <AccountDialogs
+                    suspendDays={suspendDays}
                     user={author}
                     dialog={accountDialog}
                     onClose={() => setAccountDialog(null)}

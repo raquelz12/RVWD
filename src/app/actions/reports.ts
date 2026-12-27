@@ -2,9 +2,11 @@
 
 // Denunciar una RVW, un comentario o un perfil
 import { and, eq, ne, sql } from 'drizzle-orm';
+import { after } from 'next/server';
 import { db } from '@/db';
 import { comment, report, review, user } from '@/db/schema';
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason, type ReportTargetType } from '@/app/lib/reports';
+import { afterReport } from '@/lib/autoModeration';
 import { findComment } from '@/lib/comments';
 import { getReview } from '@/lib/reviews';
 import { requireUser } from '@/lib/session';
@@ -52,5 +54,7 @@ export async function sendReport(type: ReportTargetType, id: string, reason: Rep
         // La misma, solo una vez mientras se revisa: lo asegura la base de datos
         .onConflictDoNothing()
         .returning({ id: report.id });
-    return created.length > 0 ? {} : { error: 'Ya lo has denunciado y lo estamos revisando.' };
+    if (created.length === 0) return { error: 'Ya lo has denunciado y lo estamos revisando.' };
+    after(() => afterReport({ id: created[0].id, type, targetId: id, reporterId: me.id }));
+    return {};
 }

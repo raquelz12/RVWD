@@ -245,7 +245,8 @@
     padding: 0 1.5rem;
 }
 
-.admin-account {
+.admin-account,
+.admin-bell {
     position: relative;
 }
 

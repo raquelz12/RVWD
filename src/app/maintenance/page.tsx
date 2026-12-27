@@ -1,10 +1,10 @@
 import '@/styles/status-page.css';
 import './maintenance.css';
-import { CONTACT_EMAIL, DEFAULT_MAINTENANCE } from '@/app/lib/siteSettings';
+import { CONTACT_EMAIL } from '@/app/lib/siteSettings';
+import { getSiteSettings } from '@/lib/siteSettings';
 
-export default function MaintenancePage() {
-    // Con backend, el mensaje y la hora vendrán de lo guardado en Admin > Ajustes
-    const { message, returnTime } = DEFAULT_MAINTENANCE;
+export default async function MaintenancePage() {
+    const { message, returnTime } = (await getSiteSettings()).maintenance;
 
     return (
         <div className="status-page">

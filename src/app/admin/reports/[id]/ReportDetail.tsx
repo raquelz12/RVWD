@@ -26,7 +26,7 @@ const RESOLUTION_OPTIONS = [
 ];
 type Resolution = 'aplicada' | 'descartada' | '';
 
-export default function ReportDetail({ report }: { report: AdminReportDetail }) {
+export default function ReportDetail({ report, suspendDays }: { report: AdminReportDetail; suspendDays: number[] }) {
     const router = useRouter();
     const { id, user, reporter, isNew, contentHref } = report;
     const [accountDialog, setAccountDialog] = useState<AccountDialog | null>(null);
@@ -144,6 +144,8 @@ export default function ReportDetail({ report }: { report: AdminReportDetail }) 
                                     Usuario denunciante: {reporter.username}
                                     <span className="admin-chevron" aria-hidden="true">›</span>
                                 </Link>
+                            ) : report.automatic ? (
+                                'Denuncia automática por una palabra prohibida'
                             ) : (
                                 'Usuario denunciante: cuenta eliminada'
                             )}
@@ -192,6 +194,7 @@ export default function ReportDetail({ report }: { report: AdminReportDetail }) 
 
             {user && (
                 <AccountDialogs
+                    suspendDays={suspendDays}
                     user={user}
                     dialog={accountDialog}
                     onClose={() => setAccountDialog(null)}
@@ -203,7 +206,7 @@ export default function ReportDetail({ report }: { report: AdminReportDetail }) 
             <AdminDialog
                 isOpen={ownDialog === 'resolve'}
                 title="Resolver denuncia"
-                text={`Denuncia de ${reporter?.username ?? 'una cuenta eliminada'} a ${user?.username ?? 'una cuenta eliminada'} por ${REASON_LABEL[report.reason].toLowerCase()}.`}
+                text={`Denuncia ${report.automatic ? 'automática' : `de ${reporter?.username ?? 'una cuenta eliminada'}`} a ${user?.username ?? 'una cuenta eliminada'} por ${REASON_LABEL[report.reason].toLowerCase()}.`}
                 confirmLabel="Confirmar resolución"
                 error={error}
                 pending={pending}
@@ -233,7 +236,7 @@ export default function ReportDetail({ report }: { report: AdminReportDetail }) 
                         setError('');
                     }}
                 />
-                <NotifyCheckbox checked={notifyReporter} onChange={setNotifyReporter} label="Avisar al denunciante del resultado." />
+                {!report.automatic && <NotifyCheckbox checked={notifyReporter} onChange={setNotifyReporter} label="Avisar al denunciante del resultado." />}
                 <NotifyCheckbox checked={notifyReported} onChange={setNotifyReported} label="Avisar al usuario denunciado." />
             </AdminDialog>
 

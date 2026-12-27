@@ -83,10 +83,27 @@ export const categoryFilter = (type: InboxType): Option[] => [{ value: 'all', la
 // ---------- Respuestas ----------
 
 export const greetingFor = (name: string | null) => (name ? `Hola ${name.split(' ')[0]},` : '¡Hola!');
-export const REPLY_SIGNATURE = 'Un saludo,\nEl equipo de RVWD';
 
-/** El saludo y la firma se añaden aparte */
-export const REPLY_TEMPLATES: Record<InboxType, { value: string; label: string; text: string }[]> = {
+export interface ReplyTemplate {
+    id: string;
+    type: InboxType;
+    label: string;
+    /** El saludo y la firma se añaden aparte */
+    text: string;
+}
+
+/** Las plantillas y la firma, iguales para todos los admin. Se cambian en Admin > Ajustes (src/lib/admin/teamSettings.ts) */
+export interface ReplySettings {
+    signature: string;
+    templates: ReplyTemplate[];
+}
+
+export const SIGNATURE_MAX = 200;
+export const TEMPLATE_LABEL_MAX = 60;
+export const TEMPLATE_TEXT_MAX = 2000;
+export const TEMPLATES_MAX = 50;
+
+const FIRST_TEMPLATES: Record<InboxType, { value: string; label: string; text: string }[]> = {
     contacto: [
         { value: 'thanks', label: 'Gracias por escribir', text: 'Gracias por escribirnos. Hemos recibido tu mensaje y lo estamos revisando; te respondemos lo antes posible.' },
         { value: 'more-info', label: 'Pedir más información', text: 'Para poder ayudarte necesitamos un poco más de información: ¿podrías indicarnos tu nombre de usuario y, si puedes, una captura del problema?' },
@@ -99,4 +116,11 @@ export const REPLY_TEMPLATES: Record<InboxType, { value: string; label: string; 
         { value: 'done', label: 'Ya está disponible', text: 'Tu sugerencia ya está disponible en la web. ¡Gracias por la idea!' },
         { value: 'declined', label: 'No encaja por ahora', text: 'Gracias por tu sugerencia. Por ahora no encaja en lo que tenemos planeado, pero la tendremos en cuenta más adelante.' },
     ],
+};
+
+export const DEFAULT_REPLY_SETTINGS: ReplySettings = {
+    signature: 'Un saludo,\nEl equipo de RVWD',
+    templates: (Object.keys(FIRST_TEMPLATES) as InboxType[]).flatMap((type) =>
+        FIRST_TEMPLATES[type].map(({ value, label, text }) => ({ id: `${type}-${value}`, type, label, text }))
+    ),
 };

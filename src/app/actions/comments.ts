@@ -7,6 +7,7 @@ import { after } from 'next/server';
 import { db } from '@/db';
 import { comment } from '@/db/schema';
 import { parseComment } from '@/app/lib/commentRules';
+import { checkBannedWords } from '@/lib/autoModeration';
 import { findComment } from '@/lib/comments';
 import { notify } from '@/lib/notifications';
 import { getReview } from '@/lib/reviews';
@@ -38,6 +39,7 @@ export async function addComment(reviewId: string, value: string, replyToId: str
         if (target) await notify({ ...about, userId: target.authorId, type: 'respuesta' });
         // A quien ya se avisa de la respuesta no se le avisa dos veces
         if (review.author?.id !== target?.authorId) await notify({ ...about, userId: review.author?.id, type: 'comentario' });
+        await checkBannedWords('comentario', created.id);
     });
     refresh();
     return {};
@@ -59,6 +61,7 @@ export async function updateComment(commentId: string, value: string): Promise<A
         .where(isMine(commentId, me.id))
         .returning({ id: comment.id });
     if (updated.length === 0) return { error: GONE };
+    after(() => checkBannedWords('comentario', commentId));
     refresh();
     return {};
 }

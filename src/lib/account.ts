@@ -38,3 +38,9 @@ export async function getPasswordChangedOn(userId: string): Promise<string | nul
         .where(and(eq(account.userId, userId), eq(account.providerId, 'credential')));
     return row ? formatDay(row.updatedAt) : null;
 }
+
+/** Los avisos del panel que ha elegido un admin; null si no los ha tocado */
+export async function getAdminPrefs(userId: string) {
+    const [row] = await db.select({ adminPrefs: user.adminPrefs }).from(user).where(eq(user.id, userId));
+    return row?.adminPrefs ?? null;
+}

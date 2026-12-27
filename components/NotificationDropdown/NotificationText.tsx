@@ -1,5 +1,5 @@
 import Rvw from '../Rvw/Rvw';
-import type { NotificationItem, NotificationKind } from '@/app/lib/notifications';
+import { isFromSite, type NotificationItem, type NotificationKind } from '@/app/lib/notifications';
 
 /** Las que hablan de una RVW */
 const ABOUT_REVIEW: Partial<Record<NotificationKind, string>> = {
@@ -14,7 +14,7 @@ const NEW_ALBUM = { album: 'un disco nuevo', ep: 'un EP nuevo', single: 'un sing
 // Texto de una notificación: lo comparten la página /notifications y el desplegable de la campana
 export default function NotificationText({ notif, className }: { notif: NotificationItem; className?: string }) {
     const { kind, title, albumType, message } = notif;
-    if (kind === 'moderacion' || kind === 'sugerencia') return <p className={className}>{message}</p>;
+    if (isFromSite(kind)) return <p className={className}>{message}</p>;
     if (kind === 'solicitud') return <p className={className}>Ha solicitado seguirte</p>;
     if (kind === 'nuevo_seguidor') return <p className={className}>Ha empezado a seguirte</p>;
     if (kind === 'nuevo_disco') return <p className={className}>Ha sacado {NEW_ALBUM[albumType ?? 'album']}: <strong>{title}</strong></p>;

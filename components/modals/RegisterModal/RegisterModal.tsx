@@ -20,6 +20,8 @@ export interface RegisterModalProps {
   onClose: () => void;
   /** Enseña «Continuar con Google» */
   googleEnabled?: boolean;
+  /** Los admin pueden cerrar el registro desde sus ajustes (el servidor también lo comprueba) */
+  registrationOpen?: boolean;
 }
 
 type Field = 'user' | 'email' | 'password' | 'password-repeat' | 'terms';
@@ -40,7 +42,7 @@ function FieldError({ field, errors }: { field: Field; errors: Errors }) {
   return <p id={`register-${field}-error`} className="form-error">{errors[field]}</p>;
 }
 
-export default function RegisterModal({ isOpen, onClose, googleEnabled = false }: RegisterModalProps) {
+export default function RegisterModal({ isOpen, onClose, googleEnabled = false, registrationOpen = true }: RegisterModalProps) {
   const { openModal } = useModal();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -170,6 +172,22 @@ export default function RegisterModal({ isOpen, onClose, googleEnabled = false }
               {pending ? 'Enviando…' : 'Reenviar correo'}
             </Button>
           </div>
+        </div>
+      </Modal>
+    );
+  }
+
+  if (!registrationOpen) {
+    return (
+      <Modal isOpen={isOpen} onClose={handleClose} labelledBy="register-title">
+        <div className="modal-header">
+          <h2 id="register-title" className="section-title">El registro está cerrado</h2>
+          <p>Ahora mismo no se pueden crear cuentas nuevas. Vuelve a probar dentro de unos días.</p>
+        </div>
+        <div className="button-group">
+          <Button type="button" variant="primary" onClick={() => { reset(); openModal('login'); }}>
+            Ya tengo cuenta
+          </Button>
         </div>
       </Modal>
     );

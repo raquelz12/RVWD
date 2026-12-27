@@ -21,7 +21,7 @@ import '../../admin-shared.css';
 const ROLE_OPTIONS = Object.entries(ROLE_LABEL).map(([value, label]) => ({ value, label }));
 
 /** isSelf: la cuenta del propio admin, con la que no puede hacer nada desde aquí */
-export default function UserDetail({ user, isSelf }: { user: AdminUserDetail; isSelf: boolean }) {
+export default function UserDetail({ user, isSelf, suspendDays }: { user: AdminUserDetail; isSelf: boolean; suspendDays: number[] }) {
     const router = useRouter();
     const [dialog, setDialog] = useState<AccountDialog | null>(null);
     const [ownDialog, setOwnDialog] = useState<'role' | 'delete' | null>(null);
@@ -114,7 +114,7 @@ export default function UserDetail({ user, isSelf }: { user: AdminUserDetail; is
                 <HistoryPanel history={user.history} />
             </div>
 
-            <AccountDialogs user={user} dialog={dialog} onClose={() => setDialog(null)} />
+            <AccountDialogs suspendDays={suspendDays} user={user} dialog={dialog} onClose={() => setDialog(null)} />
 
             <AdminDialog
                 isOpen={ownDialog === 'role'}

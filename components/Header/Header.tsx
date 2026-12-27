@@ -39,7 +39,7 @@ function HeaderContent() {
     // En /admin el header es el del panel de admin
     // (a quien no lo es, ahí le sale un 404 con la cabecera normal)
     if (isAdminPath(pathname)) {
-        if (isAdmin) return <AdminHeader pathname={pathname} />;
+        if (user && isAdmin) return <AdminHeader userId={user.id} pathname={pathname} />;
         if (isPending) return <HeaderFallback />;
     }
 

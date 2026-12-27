@@ -10,8 +10,8 @@ import MoreMenu, { type MoreMenuItem } from '../../../../../components/MoreMenu/
 import { formatDate, timeAgo } from '@/app/lib/adminFilters';
 import { MAX_SANCTIONS } from '@/app/lib/adminModeration';
 import {
-    INBOX_NOTE_MAX, INBOX_REPLY_MAX, REPLY_SIGNATURE, REPLY_TEMPLATES, STATUSES, TYPE_LABEL, categoryLabel, greetingFor, statusAfterReply,
-    statusClass, statusLabel, type InboxStatus,
+    INBOX_NOTE_MAX, INBOX_REPLY_MAX, STATUSES, TYPE_LABEL, categoryLabel, greetingFor, statusAfterReply,
+    statusClass, statusLabel, type InboxStatus, type ReplySettings,
 } from '@/app/lib/inbox';
 import type { InboxDetail as Detail } from '@/lib/admin/inbox';
 import { refreshAdminBadges } from '@/lib/useAdminBadges';
@@ -48,7 +48,7 @@ function BackToInbox({ href, nextUnreadId }: { href: string; nextUnreadId?: stri
     );
 }
 
-export default function InboxDetail({ message }: { message: Detail }) {
+export default function InboxDetail({ message, replySettings }: { message: Detail; replySettings: ReplySettings }) {
     const router = useRouter();
     // Uno por zona: cada error sale donde se ha pulsado
     const changes = useAdminAction();
@@ -60,6 +60,7 @@ export default function InboxDetail({ message }: { message: Detail }) {
     const displayName = message.name ?? user?.username ?? message.email;
     const subline = message.name ? (user ? user.username : message.email) : user ? message.email : null;
     const statusOptions = STATUSES[type];
+    const templates = replySettings.templates.filter((template) => template.type === type);
 
     // Al abrirlo queda leído. Aquí y no al preparar la página, que también se hace sin abrirla
     useEffect(() => {
@@ -97,7 +98,7 @@ export default function InboxDetail({ message }: { message: Detail }) {
     };
 
     const applyTemplate = (value: string) => {
-        const template = REPLY_TEMPLATES[type].find((t) => t.value === value);
+        const template = templates.find((t) => t.id === value);
         if (!template) return;
         setReplyTemplate(value);
         setReplyText(`${greeting}\n\n${template.text}`);
@@ -221,14 +222,16 @@ export default function InboxDetail({ message }: { message: Detail }) {
                     <div className="inbox-reply" id="reply">
                         <div className="inbox-reply-head">
                             <h3 id={REPLY_TITLE_ID}>Responder a {message.email}</h3>
-                            <Select
-                                className="inbox-template-select"
-                                ariaLabel="Usar plantilla"
-                                options={REPLY_TEMPLATES[type].map(({ value, label }) => ({ value, label }))}
-                                value={replyTemplate}
-                                onChange={applyTemplate}
-                                placeholder="Usar plantilla"
-                            />
+                            {templates.length > 0 && (
+                                <Select
+                                    className="inbox-template-select"
+                                    ariaLabel="Usar plantilla"
+                                    options={templates.map((template) => ({ value: template.id, label: template.label }))}
+                                    value={replyTemplate}
+                                    onChange={applyTemplate}
+                                    placeholder="Usar plantilla"
+                                />
+                            )}
                         </div>
                         <TextArea
                             id={REPLY_BOX_ID}
@@ -244,7 +247,7 @@ export default function InboxDetail({ message }: { message: Detail }) {
                             placeholder="Escribe tu respuesta..."
                         />
                         <p className="inbox-reply-signature">
-                            Se añadirá la firma: <span>{REPLY_SIGNATURE.replace('\n', ' · ')}</span>
+                            Se añadirá la firma: <span>{replySettings.signature.replaceAll('\n', ' · ')}</span>
                         </p>
                         <div className="inbox-reply-footer">
                             <div className="inbox-reply-status">

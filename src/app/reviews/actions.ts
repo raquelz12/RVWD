@@ -8,6 +8,7 @@ import { db } from '@/db';
 import { album, artist, review, song } from '@/db/schema';
 import { toEditable } from '@/app/lib/reviewCard';
 import { parseReview, type EditableReview, type ReviewInput } from '@/app/lib/reviewRules';
+import { checkBannedWords } from '@/lib/autoModeration';
 import { copyCovers } from '@/lib/catalog/coverCopies';
 import { getMyReviewOf } from '@/lib/reviews';
 import { requireUser } from '@/lib/session';
@@ -70,6 +71,7 @@ export async function publishReview(type: MediaType, targetId: string, input: Re
         };
     }
 
+    after(() => checkBannedWords('rvw', created.id));
     if (coverAlbumId) {
         const id = coverAlbumId;
         after(() => copyCovers([id]));
@@ -94,6 +96,7 @@ export async function updateReview(reviewId: string, input: ReviewInput): Promis
         .where(isMine(reviewId, me.id))
         .returning({ id: review.id });
     if (updated.length === 0) return { error: GONE };
+    after(() => checkBannedWords('rvw', reviewId));
     refresh();
     return {};
 }

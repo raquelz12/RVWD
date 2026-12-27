@@ -32,6 +32,8 @@ export interface AdminReportDetail extends AdminReportRow {
     /** Ha cambiado desde entonces */
     changed: boolean;
     reporter: { id: string; username: string } | null;
+    /** La ha puesto la web, por una palabra prohibida */
+    automatic: boolean;
     reportsReceived: number;
     sanctionList: UserSanction[];
     history: ModerationEntry[];
@@ -106,10 +108,10 @@ export const snapshotOf = {
 
 export async function getAdminReport(id: string, adminId: string): Promise<AdminReportDetail | null> {
     const { rows } = await db.execute<ReportRow & {
-        details: string | null; snapshot: string | null; current: string | null; reporter_id: string | null; reporter: string | null;
+        details: string | null; snapshot: string | null; current: string | null; reporter_id: string | null; reporter: string | null; automatic: boolean;
         reports_received: number; next_id: string | null;
     }>(sql`
-        select ${columns}, rep.details, rep.snapshot,
+        select ${columns}, rep.details, rep.snapshot, rep.automatic,
             case rep.target_type when 'rvw' then ${snapshotOf.rvw} when 'comentario' then ${snapshotOf.comentario} else ${snapshotOf.perfil} end as current,
             reporter.id as reporter_id, reporter.username as reporter,
             (select count(*)::int from report o where o.reported_user_id = rep.reported_user_id) as reports_received,
@@ -131,6 +133,7 @@ export async function getAdminReport(id: string, adminId: string): Promise<Admin
         snapshot: row.snapshot,
         changed: row.snapshot !== null && row.current !== null && row.snapshot !== row.current,
         reporter: row.reporter_id !== null ? { id: row.reporter_id, username: `@${row.reporter}` } : null,
+        automatic: row.automatic,
         reportsReceived: row.reports_received,
         sanctionList,
         history,
