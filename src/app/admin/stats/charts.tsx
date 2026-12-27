@@ -9,20 +9,34 @@ export const formatNumber = (n: number, decimals = 0) => {
     return dec ? `${grouped},${dec}` : grouped;
 };
 
-const percentChange = (current: number, previous: number) =>
-    previous === 0 ? (current === 0 ? 0 : 100) : ((current - previous) / previous) * 100;
+/** Lo que no es 0 pero se queda en 0 al redondear: "< 0,1" */
+const formatStat = (n: number, decimals: number) => {
+    const smallest = 10 ** -decimals;
+    return n > 0 && n < smallest / 2 ? `< ${formatNumber(smallest, decimals)}` : formatNumber(n, decimals);
+};
+
+/** null si no se puede comparar: falta uno de los dos o antes no había nada */
+const percentChange = (current: number | null, previous: number | null | undefined) => {
+    if (current === null || previous === null || previous === undefined) return null;
+    if (previous === 0) return current === 0 ? 0 : null;
+    return ((current - previous) / previous) * 100;
+};
+
+const Empty = ({ children = 'No hay datos en este periodo.' }: { children?: string }) => <p className="admin-empty-message">{children}</p>;
 
 /* ---------- Tarjeta de número ---------- */
 
 interface StatCardProps {
     label: string;
-    value: number;
-    previous?: number;
+    /** null: no hay datos para calcularlo */
+    value: number | null;
+    previous?: number | null;
     decimals?: number;
     suffix?: string;
     /** Para métricas en las que bajar es bueno (denuncias, tiempo de respuesta...) */
     invert?: boolean;
-    trend?: number[];
+    /** Los puntos sin dato (null) se saltan */
+    trend?: (number | null)[];
     hint?: string;
     comparedTo?: string;
     /** Con href, toda la tarjeta es un enlace (p. ej. en el dashboard, a su listado) */
@@ -30,7 +44,8 @@ interface StatCardProps {
 }
 
 export function StatCard({ label, value, previous, decimals = 0, suffix = '', invert, trend, hint, comparedTo, href }: StatCardProps) {
-    const change = previous === undefined ? null : percentChange(value, previous);
+    const change = percentChange(value, previous);
+    const points = trend?.filter((v) => v !== null) ?? [];
     const rounded = change === null ? 0 : Math.round(change);
     const tone = rounded === 0 ? 'neutral' : (rounded > 0) !== Boolean(invert) ? 'good' : 'bad';
 
@@ -38,8 +53,8 @@ export function StatCard({ label, value, previous, decimals = 0, suffix = '', in
         <>
             <span className="stat-card-label">{label}</span>
             <span className="stat-card-value">
-                {formatNumber(value, decimals)}
-                {suffix && <span className="stat-card-suffix">{suffix}</span>}
+                {value === null ? <><span aria-hidden="true">–</span><span className="sr-only">Sin datos</span></> : formatStat(value, decimals)}
+                {value !== null && suffix && <span className="stat-card-suffix">{suffix}</span>}
             </span>
             <div className="stat-card-foot">
                 {change !== null && (
@@ -57,7 +72,7 @@ export function StatCard({ label, value, previous, decimals = 0, suffix = '', in
                     </span>
                 )}
                 {hint && <span className="stat-card-hint">{hint}</span>}
-                {trend && trend.length > 1 && <Sparkline values={trend} />}
+                {points.length > 1 && <Sparkline values={points} />}
             </div>
         </>
     );
@@ -98,6 +113,7 @@ interface BarChartProps {
 }
 
 export function BarChart({ data, labelEvery = 1, highlightMax = true, unit = '' }: BarChartProps) {
+    if (data.every((d) => d.value === 0)) return <Empty />;
     const max = Math.max(...data.map((d) => d.value), 1);
     const maxIndex = data.findIndex((d) => d.value === max);
     const tip = (d: { label: string; value: number }) => `${d.label}: ${formatNumber(d.value)}${unit}`;
@@ -130,18 +146,23 @@ interface LineChartProps {
     labels: string[];
     series: { name: string; values: number[]; tone: 'light' | 'red' }[];
     labelEvery?: number;
+    /** Los valores son medias: no se suman para el lector de pantalla */
+    average?: boolean;
 }
 
-export function LineChart({ labels, series, labelEvery = 1 }: LineChartProps) {
+export function LineChart({ labels, series, labelEvery = 1, average = false }: LineChartProps) {
+    if (series.every((s) => s.values.every((v) => v === 0))) return <Empty />;
     const W = 600;
     const H = 200;
-    const max = Math.max(...series.flatMap((s) => s.values), 1) * 1.1;
+    const highest = Math.max(...series.flatMap((s) => s.values));
+    // Al contar, un múltiplo de 4: así las cuatro líneas guía son números enteros
+    const max = average ? highest * 1.1 : Math.ceil(highest / 4) * 4;
     const x = (i: number) => (labels.length === 1 ? W / 2 : (i / (labels.length - 1)) * W);
     const y = (v: number) => H - (v / max) * H;
     // líneas guía al 25, 50, 75 y 100 % de la escala, cada una a su altura real
     const gridLines = [0.25, 0.5, 0.75, 1];
     const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
-    const label = series.map((s) => `${s.name}: ${formatNumber(sum(s.values))} en total`).join('; ');
+    const label = series.map((s) => average ? `${s.name}: ${formatNumber(sum(s.values) / s.values.length, 1)} de media` : `${s.name}: ${formatNumber(sum(s.values))} en total`).join('; ');
 
     return (
         <div className="stats-line">
@@ -156,7 +177,7 @@ export function LineChart({ labels, series, labelEvery = 1 }: LineChartProps) {
                 <div className="stats-line-grid" aria-hidden="true">
                     {gridLines.map((f) => (
                         <span key={f} style={{ bottom: `${f * 100}%` }}>
-                            {formatNumber(Math.round(max * f))}
+                            {formatNumber(max * f, average ? 1 : 0)}
                         </span>
                     ))}
                 </div>
@@ -199,9 +220,12 @@ interface RankListProps {
     /** Escala de las barras: por defecto, el valor más alto de la lista */
     max?: number;
     numbered?: boolean;
+    /** Lo que pone si la lista está vacía */
+    empty?: string;
 }
 
-export function RankList({ items, unit = '', decimals = 0, max, numbered }: RankListProps) {
+export function RankList({ items, unit = '', decimals = 0, max, numbered, empty }: RankListProps) {
+    if (items.length === 0) return <Empty>{empty}</Empty>;
     // nunca 0: con un máximo 0 las barras saldrían con ancho NaN
     const top = Math.max(max ?? Math.max(...items.map((i) => i.value)), 1);
     return (
@@ -223,7 +247,7 @@ export function RankList({ items, unit = '', decimals = 0, max, numbered }: Rank
                     </>
                 );
                 return (
-                    <li key={item.label}>
+                    <li key={item.href ?? item.label}>
                         {item.href ? (
                             <Link href={item.href} className="stats-rank-row">
                                 {content}
@@ -241,7 +265,8 @@ export function RankList({ items, unit = '', decimals = 0, max, numbered }: Rank
 /* ---------- Barra repartida (p. ej. aplicadas / descartadas) ---------- */
 
 export function SplitBar({ parts }: { parts: { label: string; value: number; tone: 'light' | 'red' | 'muted' }[] }) {
-    const total = parts.reduce((a, p) => a + p.value, 0) || 1;
+    const total = parts.reduce((a, p) => a + p.value, 0);
+    if (total === 0) return <Empty />;
     return (
         <div className="stats-split">
             <div className="stats-split-bar" role="img" aria-label={parts.map((p) => `${p.label}: ${p.value}`).join(', ')}>

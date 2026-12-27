@@ -7,10 +7,6 @@ export const DATE_OPTIONS = [
     { value: 'month', label: 'Último mes' },
 ];
 
-// Fecha de referencia de los datos de ejemplo (con datos reales será la fecha actual)
-export const MOCK_TODAY = new Date('2026-11-21T12:00:00');
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 export const formatDate = (iso: string) => {
     const [y, m, d] = iso.split('-');
     return `${d}/${m}/${y}`;
@@ -30,10 +26,3 @@ export const formatRelativeDate = (iso: string, now: number) => {
 };
 
 export const timeAgo =(days: number) => (days === 0 ? 'Hoy' : days === 1 ? 'Ayer' : `Hace ${days} días`);
-
-/** Fecha ISO (YYYY-MM-DD) a `days` días de MOCK_TODAY (negativo: hacia atrás) */
-export const addDays = (days: number) => {
-    const date = new Date(MOCK_TODAY.getTime() + days * DAY_MS);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-};
