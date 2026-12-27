@@ -5,6 +5,9 @@ import { getModerationRules } from '@/lib/admin/teamSettings';
 import { requireAdmin } from '@/lib/session';
 import NotFoundDetail from '../../NotFoundDetail';
 import ContentDetail from './ContentDetail';
+import { adminMetadata } from '@/lib/seo';
+
+export const generateMetadata = adminMetadata('Contenido');
 
 type Params = Promise<{ id: string }>;
 

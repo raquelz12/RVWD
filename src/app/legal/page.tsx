@@ -1,7 +1,13 @@
+import type { Metadata } from 'next';
 import '@/styles/text-page.css';
 import './legal.css';
 import LegalText, { LegalInline } from '../../../components/LegalText/LegalText';
 import { getLegalPage } from '@/lib/legal';
+
+export const metadata: Metadata = {
+    title: 'Aviso legal',
+    description: 'Condiciones de uso de RVWD: cuentas, contenido, moderación y responsabilidades.',
+};
 
 // El texto se edita desde Admin > Ajustes
 export default async function LegalPage() {

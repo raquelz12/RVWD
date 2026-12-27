@@ -7,6 +7,9 @@ import { toReviewCard } from '../../../lib/reviewCard';
 import { readReviewPage, REVIEWS_PER_PAGE, type ReviewSearchParams } from '../../../lib/reviewPages';
 import { userHref } from '../../../lib/users';
 import { loadVisibleProfile, type UserParams } from '../loadProfile';
+import { userMetadata } from '@/lib/seo';
+
+export const generateMetadata = userMetadata('RVWs de ');
 
 interface PageProps {
     params: UserParams;

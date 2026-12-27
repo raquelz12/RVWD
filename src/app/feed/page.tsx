@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { after } from 'next/server';
 import Link from 'next/link';
 import './feed.css';
@@ -26,6 +27,9 @@ import {
 } from '../lib/feedPages';
 import { authorHref, authorTarget, mediaHref, toReviewCard } from '../lib/reviewCard';
 import { userHref } from '../lib/users';
+import { NO_INDEX } from '@/lib/seo';
+
+export const metadata: Metadata = { title: 'Feed', robots: NO_INDEX };
 
 export const instant = false;
 

@@ -1,7 +1,11 @@
+import type { Metadata } from 'next';
 import '@/styles/status-page.css';
 import './maintenance.css';
 import { CONTACT_EMAIL } from '@/app/lib/siteSettings';
 import { getSiteSettings } from '@/lib/siteSettings';
+import { NO_INDEX } from '@/lib/seo';
+
+export const metadata: Metadata = { title: 'Estamos haciendo mejoras', robots: NO_INDEX };
 
 export default async function MaintenancePage() {
     const { message, returnTime } = (await getSiteSettings()).maintenance;

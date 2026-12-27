@@ -1,8 +1,12 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { requireMember } from '@/lib/session';
 import { getFollowing } from '@/lib/users';
 import { readFollowPage, type FollowSearchParams } from '../../lib/followPages';
 import FollowsView from '../followers/FollowsView';
+import { NO_INDEX } from '@/lib/seo';
+
+export const metadata: Metadata = { title: 'A quién sigues', robots: NO_INDEX };
 
 export default function FollowingPage({ searchParams }: { searchParams: FollowSearchParams }) {
     // Con cacheComponents, la sesión y la URL solo se conocen en runtime, así que van dentro de un Suspense

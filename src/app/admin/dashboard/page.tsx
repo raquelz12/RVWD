@@ -13,6 +13,9 @@ import { formatDate } from '@/app/lib/adminFilters';
 import '../admin-shared.css';
 import '../stats/stats.css';
 import './dashboard.css';
+import { adminMetadata } from '@/lib/seo';
+
+export const generateMetadata = adminMetadata('Dashboard');
 
 const MAX_ROWS = 5;
 

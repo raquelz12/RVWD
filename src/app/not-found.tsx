@@ -1,7 +1,10 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import '../../components/Button/Button.css';
 import '@/styles/status-page.css';
 import './not-found.css';
+
+export const metadata: Metadata = { title: 'Página no encontrada' };
 
 export default function NotFound() {
     return (

@@ -1,6 +1,10 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import AuthErrorContent from './AuthErrorContent';
 import '@/styles/status-page.css';
+import { NO_INDEX } from '@/lib/seo';
+
+export const metadata: Metadata = { title: 'No se ha podido entrar', robots: NO_INDEX };
 
 type SearchParams = Promise<{ error?: string | string[] }>;
 

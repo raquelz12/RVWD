@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Rvw from '../../../components/Rvw/Rvw';
 import { formatDate } from '../lib/adminFilters';
 import { getLatestNews } from '@/lib/news';
@@ -5,6 +6,11 @@ import SuggestionForm from './SuggestionForm';
 import '@/styles/text-page.css';
 import '@/styles/forms.css';
 import './suggestions.css';
+
+export const metadata: Metadata = {
+    title: 'Sugerencias',
+    description: 'Cuéntanos qué mejorarías de RVWD y mira lo último que hemos hecho gracias a vosotros.',
+};
 
 export default async function SugerenciasPage() {
     // Las novedades marcadas como «gracias a una sugerencia» en Admin > Ajustes

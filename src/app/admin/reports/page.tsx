@@ -4,6 +4,9 @@ import { REPORT_FILTERS, readFilter, readPageNumber, readSort, readText, type Ad
 import { REPORT_SORTS, countReports, listReports } from '@/lib/admin/reports';
 import { requireAdmin } from '@/lib/session';
 import ReportsView from './ReportsView';
+import { adminMetadata } from '@/lib/seo';
+
+export const generateMetadata = adminMetadata('Denuncias');
 
 /** ?q=@usuario (desde una ficha) busca por el denunciado; ?content=id (desde Contenido), solo las de ese contenido */
 export default function AdminReportsPage({ searchParams }: { searchParams: AdminSearchParams }) {

@@ -1,9 +1,13 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { getVerifyStatus } from '../lib/emailVerification';
 import VerifyEmailContent from './VerifyEmailContent';
 import '@/styles/status-page.css';
 import '@/styles/forms.css';
 import './verify-email.css';
+import { NO_INDEX } from '@/lib/seo';
+
+export const metadata: Metadata = { title: 'Confirma tu email', robots: NO_INDEX };
 
 type SearchParams = Promise<{ status?: string | string[]; error?: string | string[] }>;
 

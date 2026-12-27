@@ -5,6 +5,9 @@ import { categoryFilter, isInboxType, statusFilter } from '@/app/lib/inbox';
 import { countInbox, listInbox } from '@/lib/admin/inbox';
 import { requireAdmin } from '@/lib/session';
 import InboxView from './InboxView';
+import { adminMetadata } from '@/lib/seo';
+
+export const generateMetadata = adminMetadata('Bandeja');
 
 /** ?tab=sugerencia abre esa pestaña; ?q= precarga la búsqueda */
 export default function AdminInboxPage({ searchParams }: { searchParams: AdminSearchParams }) {

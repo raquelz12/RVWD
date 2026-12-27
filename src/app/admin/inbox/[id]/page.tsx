@@ -5,6 +5,9 @@ import { getReplySettings } from '@/lib/admin/teamSettings';
 import { requireAdmin } from '@/lib/session';
 import NotFoundDetail from '../../NotFoundDetail';
 import InboxDetail from './InboxDetail';
+import { adminMetadata } from '@/lib/seo';
+
+export const generateMetadata = adminMetadata('Mensaje');
 
 type Params = Promise<{ id: string }>;
 

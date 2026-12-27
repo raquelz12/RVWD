@@ -122,6 +122,24 @@ export async function findReviews(
     });
 }
 
+/** Las que ve cualquiera, con lo justo para el mapa del sitio (Google admite 50.000 direcciones) */
+export async function getPublicReviewLinks(): Promise<{ id: string; type: MediaType; targetId: string; changedAt: Date }[]> {
+    const rows = await db
+        .select({ id: review.id, artistId: review.artistId, albumId: review.albumId, songId: review.songId, createdAt: review.createdAt, editedAt: review.editedAt })
+        .from(review)
+        .leftJoin(user, eq(user.id, review.authorId))
+        .where(visibleTo(null))
+        .orderBy(desc(review.createdAt))
+        .limit(20_000);
+    return rows.map(({ id, artistId, albumId, songId, createdAt, editedAt }) => ({
+        id,
+        type: albumId ? 'album' : songId ? 'cancion' : 'artista',
+        // La base de datos asegura que hay una de las tres
+        targetId: (albumId ?? songId ?? artistId)!,
+        changedAt: editedAt ?? createdAt,
+    }));
+}
+
 export const toSummary = ({ text, ...rest }: Review): ReviewSummary => ({ ...rest, excerpt: text.slice(0, EXCERPT_LENGTH) });
 
 /** null si no existe, está retirada o esa persona no puede verla */

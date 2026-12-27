@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { connection } from 'next/server';
 import './page.css';
@@ -8,6 +9,9 @@ import Carousel from '../../components/Carousel/Carousel';
 import Rvw from '../../components/Rvw/Rvw';
 import LoginFromUrl from '../../components/LoginFromUrl/LoginFromUrl';
 import { getPublicReviews } from '@/lib/feed';
+
+// También se llega con ?login=1&next=...: para los buscadores es la misma página
+export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 export default function Home() {
   return (
