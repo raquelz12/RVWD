@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import Rvw from '../../../../components/Rvw/Rvw';
 import { countReviewsBy, getReviewsBy } from '@/lib/reviews';
-import { requireUser } from '@/lib/session';
+import { requireMember } from '@/lib/session';
 import { toReviewCard } from '../../lib/reviewCard';
 import { readReviewPage, REVIEWS_PER_PAGE, type ReviewSearchParams } from '../../lib/reviewPages';
 import ReviewsList from './ReviewsList';
@@ -21,7 +21,7 @@ export default function ReviewsPage({ searchParams }: { searchParams: ReviewSear
 }
 
 async function MyReviews({ searchParams }: { searchParams: ReviewSearchParams }) {
-    const me = await requireUser('/profile/reviews');
+    const me = await requireMember('/profile/reviews');
     const current = await readReviewPage(searchParams, await countReviewsBy(me.id));
     const reviews = await getReviewsBy(me.id, me.id, {
         sort: current.sort,

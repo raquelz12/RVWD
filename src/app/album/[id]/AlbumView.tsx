@@ -16,6 +16,7 @@ import FavButton from '../../../../components/FavButton/FavButton';
 import TrackList from '../../../../components/TrackList/TrackList';
 import Rvw from '../../../../components/Rvw/Rvw';
 import { useModal } from '@/context/ModalContext';
+import { useCurrentUser } from '@/lib/useCurrentUser';
 import { NO_RVWS, PRIVATE_RVWS } from '@/app/lib/reviewCard';
 
 interface CardSection {
@@ -32,6 +33,8 @@ const topTitle = (items: { score: number | null }[], top: string, plain: string)
 
 export default function AlbumView({ album }: { album: Album }) {
     const { openAdd } = useModal();
+    // Los admin no publican RVWs
+    const { isAdmin } = useCurrentUser();
 
     const breadcrumbs = generateBreadcrumbs('album', album);
 
@@ -104,7 +107,7 @@ export default function AlbumView({ album }: { album: Album }) {
         />
     );
 
-    const rvwButton = (
+    const rvwButton = !isAdmin && (
         <Button variant="primary" className="rvw-action-btn" onClick={() => openAdd({ type: 'album', id: album.id, title: album.name, subtitle: album.artist.name, imageUrl: album.coverUrl })}>
             <Rvw>RVW</Rvw>
         </Button>

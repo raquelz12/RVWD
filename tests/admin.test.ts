@@ -6,9 +6,11 @@ import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { GET as getBadges } from '@/app/api/admin/badges/route';
 import { setUserRole } from '@/app/admin/actions';
+import { publishReview } from '@/app/reviews/actions';
 import { db } from '@/db';
-import { user } from '@/db/schema';
-import { as, createUser, type TestUser } from './helpers';
+import { review, user } from '@/db/schema';
+import { requireMember, requireNotOnboarded, requireOnboarded } from '@/lib/session';
+import { as, createAlbum, createUser, type TestUser } from './helpers';
 import { NOT_FOUND, REDIRECT } from './stubs/next-navigation';
 
 type Action = (...args: unknown[]) => Promise<unknown>;
@@ -57,6 +59,26 @@ describe('acciones del panel', () => {
         expect((await setUserRole(normal.id, 'admin')).error).toBeUndefined();
         const [row] = await db.select({ role: user.role }).from(user).where(eq(user.id, normal.id));
         expect(row.role).toBe('admin');
+    });
+});
+
+describe('los admin solo usan el panel', () => {
+    it('las páginas personales les llevan allí, y no publican RVWs', async () => {
+        const admin = await createUser({ role: 'admin' });
+        as(admin);
+        await expect(requireMember('/profile')).rejects.toThrow(`${REDIRECT} /admin/dashboard`);
+        await expect(requireMember('/settings', '/admin/settings')).rejects.toThrow(`${REDIRECT} /admin/settings`);
+        await expect(requireOnboarded('/feed')).rejects.toThrow(`${REDIRECT} /admin/dashboard`);
+        await expect(requireNotOnboarded('/onboarding')).rejects.toThrow(`${REDIRECT} /admin/dashboard`);
+        expect((await publishReview('album', await createAlbum(), { score: '7', title: 'Título', text: 'Texto' })).error).toBeTruthy();
+        expect(await db.$count(review, eq(review.authorId, admin.id))).toBe(0);
+    });
+
+    it('las demás cuentas entran como siempre', async () => {
+        const who = await createUser();
+        as(who);
+        expect((await requireMember('/profile')).id).toBe(who.id);
+        expect((await requireOnboarded('/feed')).id).toBe(who.id);
     });
 });
 

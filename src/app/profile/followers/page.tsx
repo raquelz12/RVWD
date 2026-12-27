@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { requireUser } from '@/lib/session';
+import { requireMember } from '@/lib/session';
 import { getFollowers } from '@/lib/users';
 import { readFollowPage, type FollowSearchParams } from '../../lib/followPages';
 import FollowsView from './FollowsView';
@@ -14,7 +14,7 @@ export default function FollowersPage({ searchParams }: { searchParams: FollowSe
 }
 
 async function Followers({ searchParams }: { searchParams: FollowSearchParams }) {
-    const me = await requireUser('/profile/followers');
+    const me = await requireMember('/profile/followers');
     const { limit, slice } = await readFollowPage(searchParams, '/profile/followers');
     return (
         <FollowsView

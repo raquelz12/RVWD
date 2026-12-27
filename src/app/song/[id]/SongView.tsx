@@ -14,10 +14,13 @@ import type { Song } from '@/types/music';
 import FavButton from '../../../../components/FavButton/FavButton';
 import Rvw from '../../../../components/Rvw/Rvw';
 import { useModal } from '@/context/ModalContext';
+import { useCurrentUser } from '@/lib/useCurrentUser';
 import { NO_RVWS, PRIVATE_RVWS } from '@/app/lib/reviewCard';
 
 export default function SongView({ song }: { song: Song }) {
     const { openAdd } = useModal();
+    // Los admin no publican RVWs
+    const { isAdmin } = useCurrentUser();
 
     const breadcrumbs = generateBreadcrumbs('song', song);
 
@@ -52,7 +55,7 @@ export default function SongView({ song }: { song: Song }) {
         />
     );
 
-    const rvwButton = (
+    const rvwButton = !isAdmin && (
         <Button variant="primary" className="rvw-action-btn" onClick={() => openAdd({ type: 'cancion', id: song.id, title: song.name, subtitle: song.artist.name, imageUrl: song.coverUrl })}>
             <Rvw>RVW</Rvw>
         </Button>

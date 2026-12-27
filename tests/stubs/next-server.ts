@@ -1,3 +1,5 @@
+export const connection = async () => {};
+
 const pending: Promise<unknown>[] = [];
 
 export const after = (task: Promise<unknown> | (() => unknown)) => {

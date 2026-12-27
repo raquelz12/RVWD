@@ -32,6 +32,7 @@ export async function findMyReview(type: MediaType, targetId: string): Promise<E
 
 export async function publishReview(type: MediaType, targetId: string, input: ReviewInput): Promise<ActionResult & { id?: string }> {
     const me = await requireUser('/feed');
+    if (me.isAdmin) return { error: 'Con una cuenta de admin no se pueden publicar RVWs.' };
     const suspended = suspensionError(me);
     if (suspended) return { error: suspended };
     const content = parseReview(input);
