@@ -169,7 +169,7 @@ export default function SettingsView({ user }: { user: SettingsUser }) {
                     />
                     <OptionRow
                         label="Descargar mis datos"
-                        description="Un archivo con los datos de tu cuenta, tu perfil y tus preferencias."
+                        description="Un archivo con lo que guardamos de ti: cuenta, perfil, RVWs, comentarios, favs, seguidores, mensajes y sesiones."
                         actionLabel="Descargar"
                         // No es una página: el navegador lo descarga y se queda aquí
                         onClick={() => window.location.assign('/api/account/export')}
