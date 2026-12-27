@@ -8,23 +8,26 @@ import { tryAction, type ActionResult } from '@/lib/tryAction';
 import { useLogout } from '@/lib/useLogout';
 import { NAME_MAX_LENGTH } from '@/app/lib/accountRules';
 import { authErrorMessage } from '@/app/lib/authErrors';
+import { timeAgo } from '@/app/lib/adminFilters';
 import { newPasswordError, PASSWORD_MIN_LENGTH } from '@/app/lib/passwordReset';
 import Button from '../../../../components/Button/Button';
-import Toggle from '../../../../components/Toggle/Toggle';
-import Select from '../../../../components/Select/Select';
 import Input from '../../../../components/Input/Input';
-import TextArea from '../../../../components/TextArea/TextArea';
-import { REPLY_SIGNATURE, REPLY_TEMPLATES, TYPE_LABEL, type InboxType } from '@/app/lib/inbox';
-import { MAX_SANCTIONS } from '@/app/lib/adminModeration';
+import type { ReplySettings } from '@/app/lib/inbox';
+import type { AdminPrefs } from '@/app/lib/adminPrefs';
 import type { LegalDoc } from '@/app/lib/legalDocs';
+import type { ModerationRules } from '@/app/lib/moderationRules';
 import type { NewsItem } from '@/app/lib/news';
 import type { SiteSettings } from '@/app/lib/siteSettings';
 import { saveName } from '../../settings/actions';
 import OptionRow from '../../settings/OptionRow';
 import SettingsShell from '../../settings/SettingsShell';
 import AdminDialog from '../AdminDialog';
+import { closeOtherSessions } from './actions';
+import InboxSection from './InboxSection';
 import LegalSettings from './LegalSettings';
+import ModerationSection from './ModerationSection';
 import NewsSection from './NewsSection';
+import NotificationsSection from './NotificationsSection';
 import SiteSection from './SiteSection';
 import '../../settings/settings.css';
 import '../admin-shared.css';
@@ -53,14 +56,27 @@ interface AdminUser {
     passwordChangedOn: string | null;
 }
 
+export interface AdminSession {
+    id: string;
+    /** "Chrome en Windows" */
+    device: string;
+    /** Días desde la última vez */
+    daysAgo: number;
+    current: boolean;
+}
+
 interface AdminSettingsProps {
     user: AdminUser;
+    sessions: AdminSession[];
+    prefs: AdminPrefs;
+    rules: ModerationRules;
+    replies: ReplySettings;
     site: SiteSettings;
     news: NewsItem[];
     legalDocs: (LegalDoc & { updatedOn: string })[];
 }
 
-export default function AdminSettingsView({ user, site, news, legalDocs }: AdminSettingsProps) {
+export default function AdminSettingsView({ user, sessions, prefs, rules, replies, site, news, legalDocs }: AdminSettingsProps) {
     const [toast, setToast] = useState('');
 
     useEffect(() => {
@@ -70,10 +86,10 @@ export default function AdminSettingsView({ user, site, news, legalDocs }: Admin
     }, [toast]);
 
     const content: Record<SectionId, ReactNode> = {
-        account: <AccountSection user={user} notify={setToast} />,
-        notifications: <NotificationsSection notify={setToast} />,
-        moderation: <ModerationSection notify={setToast} />,
-        inbox: <InboxSection notify={setToast} />,
+        account: <AccountSection user={user} sessions={sessions} notify={setToast} />,
+        notifications: <NotificationsSection prefs={prefs} notify={setToast} />,
+        moderation: <ModerationSection rules={rules} notify={setToast} />,
+        inbox: <InboxSection replies={replies} notify={setToast} />,
         site: <SiteSection settings={site} notify={setToast} />,
         news: <NewsSection news={news} notify={setToast} />,
         legal: <LegalSettings docs={legalDocs} notify={setToast} />,
@@ -89,115 +105,8 @@ export default function AdminSettingsView({ user, site, news, legalDocs }: Admin
 }
 
 /* =========================================
-   PIEZAS COMUNES
-   (OptionRow es común con los ajustes de usuario: ../../settings/OptionRow;
-   los modales son AdminDialog, como en el resto de admin)
-   ========================================= */
-
-/** Lista de valores en "pastillas" con ✕ y un campo para añadir */
-function ChipEditor({
-    items,
-    onChange,
-    placeholder,
-    inputLabel,
-    format = (v) => v,
-    normalize = (v) => v.trim().toLowerCase(),
-    validate,
-    addLabel = 'Añadir',
-    emptyText,
-}: {
-    items: string[];
-    onChange: (items: string[]) => void;
-    placeholder: string;
-    /** Nombre del campo para lectores de pantalla (no tiene etiqueta visible) */
-    inputLabel: string;
-    format?: (value: string) => string;
-    normalize?: (value: string) => string;
-    validate?: (value: string) => string | null;
-    addLabel?: string;
-    emptyText?: string;
-}) {
-    const [draft, setDraft] = useState('');
-    const [error, setError] = useState('');
-
-    const add = () => {
-        if (!draft.trim()) return;
-        // normalize puede dejarlo vacío (p. ej. "abc" en días): lo dice validate
-        const value = normalize(draft);
-        const problem = validate?.(value) ?? (items.includes(value) ? 'Ya está en la lista.' : null);
-        if (problem) {
-            setError(problem);
-            return;
-        }
-        onChange([...items, value]);
-        setDraft('');
-        setError('');
-    };
-
-    return (
-        <div className="admin-chip-editor">
-            {items.length === 0 ? (
-                emptyText && <p className="admin-chip-empty">{emptyText}</p>
-            ) : (
-                <ul className="admin-chips">
-                    {items.map((item) => (
-                        <li key={item} className="admin-chip">
-                            {format(item)}
-                            <button type="button" onClick={() => onChange(items.filter((i) => i !== item))} aria-label={`Quitar ${format(item)}`}>
-                                ✕
-                            </button>
-                        </li>
-                    ))}
-                </ul>
-            )}
-            <form
-                className="admin-chip-add"
-                onSubmit={(e) => {
-                    e.preventDefault();
-                    add();
-                }}
-            >
-                <Input
-                    type="text"
-                    placeholder={placeholder}
-                    aria-label={inputLabel}
-                    aria-invalid={error ? true : undefined}
-                    value={draft}
-                    onChange={(e) => {
-                        setDraft(e.target.value);
-                        setError('');
-                    }}
-                />
-                <Button variant="outline" type="submit">
-                    {addLabel}
-                </Button>
-            </form>
-            {error && (
-                <p className="modal-error-text" role="alert">
-                    {error}
-                </p>
-            )}
-        </div>
-    );
-}
-
-/* =========================================
    CUENTA
    ========================================= */
-
-interface Session {
-    id: string;
-    device: string;
-    place: string;
-    lastActive: string;
-    current?: boolean;
-}
-
-const MOCK_SESSIONS: Session[] = [
-    { id: 'se1', device: 'Chrome en Windows', place: 'Madrid, España', lastActive: 'Ahora', current: true },
-    { id: 'se2', device: 'Safari en iPhone', place: 'Madrid, España', lastActive: 'Hace 2 horas' },
-    { id: 'se3', device: 'Firefox en macOS', place: 'Valencia, España', lastActive: 'Hace 5 días' },
-];
 
 type AccountModal = 'name' | 'email' | 'password' | 'sessions' | null;
 
@@ -207,13 +116,11 @@ const PASSWORD_FIELDS = [
     { field: 'repeat', label: 'Repite la nueva contraseña', autoComplete: 'new-password' },
 ] as const;
 
-// TODO: las sesiones reales y la verificación en dos pasos
-function AccountSection({ user, notify }: { user: AdminUser; notify: Notify }) {
+function AccountSection({ user, sessions, notify }: { user: AdminUser; sessions: AdminSession[]; notify: Notify }) {
     const router = useRouter();
     const { name, email, passwordChangedOn } = user;
     /** Email nuevo que falta por confirmar */
     const [pendingEmail, setPendingEmail] = useState('');
-    const [sessions, setSessions] = useState<Session[]>(MOCK_SESSIONS);
 
     const [modal, setModal] = useState<AccountModal>(null);
     const [draft, setDraft] = useState('');
@@ -286,11 +193,7 @@ function AccountSection({ user, notify }: { user: AdminUser; notify: Notify }) {
         });
     };
 
-    const closeOtherSessions = () => {
-        setSessions((prev) => prev.filter((s) => s.current));
-        close();
-        notify('Se han cerrado las demás sesiones');
-    };
+    const closeSessions = () => submit(() => tryAction(closeOtherSessions()), () => notify('Se han cerrado las demás sesiones'));
 
     return (
         <>
@@ -339,7 +242,7 @@ function AccountSection({ user, notify }: { user: AdminUser; notify: Notify }) {
                                 {s.current && <span className="admin-session-current">Este dispositivo</span>}
                             </span>
                             <span className="admin-session-meta">
-                                {s.place} · {s.lastActive}
+                                Última actividad: {timeAgo(s.daysAgo).toLowerCase()}
                             </span>
                         </li>
                     ))}
@@ -413,466 +316,14 @@ function AccountSection({ user, notify }: { user: AdminUser; notify: Notify }) {
             <AdminDialog
                 isOpen={modal === 'sessions'}
                 title="¿Cerrar las demás sesiones?"
-                text={`Se cerrará la sesión en ${sessions.length - 1} ${sessions.length - 1 === 1 ? 'dispositivo' : 'dispositivos'}. Este seguirá conectado.`}
+                text="En los demás dispositivos habrá que volver a entrar. Este seguirá conectado."
                 confirmLabel="Cerrar sesiones"
                 danger
+                error={error}
+                pending={pending}
                 onClose={close}
-                onConfirm={closeOtherSessions}
+                onConfirm={closeSessions}
             />
-        </>
-    );
-}
-
-/* =========================================
-   NOTIFICACIONES
-   ========================================= */
-
-type NotifKey = 'reports' | 'contact' | 'suggestions';
-
-const NOTIF_ROWS: { key: NotifKey; label: string }[] = [
-    { key: 'reports', label: 'Nueva denuncia' },
-    { key: 'contact', label: 'Mensaje de contacto' },
-    { key: 'suggestions', label: 'Nueva sugerencia' },
-];
-
-const URGENT_OPTIONS = [3, 5, 10].map((n) => ({ value: String(n), label: `${n} denuncias` }));
-const DIGEST_OPTIONS = ['08:00', '09:00', '14:00', '20:00'].map((h) => ({ value: h, label: `A las ${h}` }));
-
-function NotificationsSection({ notify }: { notify: Notify }) {
-    const [channels, setChannels] = useState<Record<NotifKey, { bell: boolean; email: boolean }>>({
-        reports: { bell: true, email: false },
-        contact: { bell: true, email: true },
-        suggestions: { bell: true, email: false },
-    });
-    const [urgent, setUrgent] = useState(true);
-    const [urgentThreshold, setUrgentThreshold] = useState('5');
-    const [digest, setDigest] = useState(true);
-    const [digestTime, setDigestTime] = useState('09:00');
-
-    const setChannel = (key: NotifKey, channel: 'bell' | 'email', on: boolean) => {
-        setChannels((prev) => ({ ...prev, [key]: { ...prev[key], [channel]: on } }));
-        notify('Guardado');
-    };
-
-    return (
-        <>
-            <div className="settings-block">
-                <div className="settings-block-head">
-                    <div>
-                        <span className="settings-option-label">Avisos</span>
-                        <span className="settings-option-description">Elige por dónde te llega cada aviso.</span>
-                    </div>
-                </div>
-                <table className="settings-notif-table">
-                    <thead>
-                        <tr>
-                            <th scope="col"><span className="sr-only">Aviso</span></th>
-                            <th scope="col">Campana</th>
-                            <th scope="col">Email</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {NOTIF_ROWS.map((row) => (
-                            <tr key={row.key}>
-                                <th scope="row">{row.label}</th>
-                                <td>
-                                    <Toggle checked={channels[row.key].bell} onChange={(on) => setChannel(row.key, 'bell', on)} label={`${row.label} en la campana`} />
-                                </td>
-                                <td>
-                                    <Toggle checked={channels[row.key].email} onChange={(on) => setChannel(row.key, 'email', on)} label={`${row.label} por email`} />
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
-
-            <OptionRow
-                label="Aviso urgente"
-                description="Si un contenido llega a este número de denuncias, te avisamos por la campana y por email aunque tengas el resto apagado."
-                control={
-                    <>
-                        {urgent && (
-                            <Select
-                                className="settings-inline-select"
-                                ariaLabel="Denuncias para el aviso urgente"
-                                options={URGENT_OPTIONS}
-                                value={urgentThreshold}
-                                onChange={(v) => {
-                                    setUrgentThreshold(v);
-                                    notify('Guardado');
-                                }}
-                            />
-                        )}
-                        <Toggle checked={urgent} onChange={(on) => { setUrgent(on); notify('Guardado'); }} label="Aviso urgente" />
-                    </>
-                }
-            />
-            <OptionRow
-                label="Resumen diario por email"
-                description="Un correo al día con lo pendiente: denuncias, mensajes y sugerencias."
-                control={
-                    <>
-                        {digest && (
-                            <Select
-                                className="settings-inline-select"
-                                ariaLabel="Hora del resumen diario"
-                                options={DIGEST_OPTIONS}
-                                value={digestTime}
-                                onChange={(v) => {
-                                    setDigestTime(v);
-                                    notify('Guardado');
-                                }}
-                            />
-                        )}
-                        <Toggle checked={digest} onChange={(on) => { setDigest(on); notify('Guardado'); }} label="Resumen diario por email" />
-                    </>
-                }
-            />
-        </>
-    );
-}
-
-/* =========================================
-   MODERACIÓN
-   ========================================= */
-
-const BAN_AT_OPTIONS = [2, 3, 4, 5].map((n) => ({ value: String(n), label: `${n} sanciones` }));
-const EXPIRY_OPTIONS = [
-    { value: '30', label: '30 días' },
-    { value: '60', label: '60 días' },
-    { value: '90', label: '90 días' },
-    { value: '180', label: '180 días' },
-    { value: 'never', label: 'No caducan' },
-];
-const AUTO_HIDE_OPTIONS = [3, 5, 10].map((n) => ({ value: String(n), label: `${n} denuncias` }));
-
-const daysLabel = (d: string) => `${d} ${d === '1' ? 'día' : 'días'}`;
-
-function ModerationSection({ notify }: { notify: Notify }) {
-    const [banAt, setBanAt] = useState(String(MAX_SANCTIONS));
-    const [banDraft, setBanDraft] = useState(banAt);
-    const [isBanModalOpen, setIsBanModalOpen] = useState(false);
-    const [expiry, setExpiry] = useState('90');
-    const [durations, setDurations] = useState(['3', '7', '15', '30']);
-    const [autoHide, setAutoHide] = useState(false);
-    const [autoHideAt, setAutoHideAt] = useState('5');
-    const [words, setWords] = useState(['compra seguidores', 'seguidores gratis', 'gana dinero']);
-
-    return (
-        <>
-            <OptionRow
-                label="Sanciones para banear"
-                value={`${banAt} sanciones activas`}
-                description="Al llegar a este número, la cuenta se banea automáticamente."
-                onClick={() => {
-                    setBanDraft(banAt);
-                    setIsBanModalOpen(true);
-                }}
-            />
-            <OptionRow
-                label="Caducidad de las sanciones"
-                description="Pasado este tiempo, una sanción deja de contar para el baneo."
-                control={
-                    <Select
-                        className="settings-inline-select"
-                        ariaLabel="Caducidad de las sanciones"
-                        options={EXPIRY_OPTIONS}
-                        value={expiry}
-                        onChange={(v) => {
-                            setExpiry(v);
-                            notify('Guardado');
-                        }}
-                    />
-                }
-            />
-
-            <div className="settings-block">
-                <div className="settings-block-head">
-                    <div>
-                        <span className="settings-option-label">Duraciones de suspensión</span>
-                        <span className="settings-option-description">Las opciones que salen al suspender una cuenta.</span>
-                    </div>
-                </div>
-                <ChipEditor
-                    items={durations}
-                    onChange={(list) => {
-                        setDurations([...list].sort((a, b) => Number(a) - Number(b)));
-                        notify('Guardado');
-                    }}
-                    placeholder="Días (p. ej. 14)"
-                    inputLabel="Añadir duración en días"
-                    format={daysLabel}
-                    normalize={(v) => String(parseInt(v, 10) || '')}
-                    validate={(v) =>
-                        Number(v) < 1 || Number(v) > 365
-                            ? 'Escribe un número de días entre 1 y 365.'
-                            : durations.includes(v)
-                              ? 'Esa duración ya está.'
-                              : null
-                    }
-                    emptyText="Sin duraciones: solo se podrá banear."
-                />
-            </div>
-
-            <OptionRow
-                label="Ocultar automáticamente"
-                description="Oculta un contenido cuando llega a este número de denuncias pendientes, hasta que lo revises."
-                control={
-                    <>
-                        {autoHide && (
-                            <Select
-                                className="settings-inline-select"
-                                ariaLabel="Denuncias para ocultar"
-                                options={AUTO_HIDE_OPTIONS}
-                                value={autoHideAt}
-                                onChange={(v) => {
-                                    setAutoHideAt(v);
-                                    notify('Guardado');
-                                }}
-                            />
-                        )}
-                        <Toggle checked={autoHide} onChange={(on) => { setAutoHide(on); notify('Guardado'); }} label="Ocultar automáticamente" />
-                    </>
-                }
-            />
-
-            <div className="settings-block">
-                <div className="settings-block-head">
-                    <div>
-                        <span className="settings-option-label">Palabras prohibidas</span>
-                        <span className="settings-option-description">
-                            El contenido que contenga alguna se marca para revisión. También sirven frases.
-                        </span>
-                    </div>
-                    <span className="admin-block-count">{words.length}</span>
-                </div>
-                <ChipEditor
-                    items={words}
-                    onChange={(list) => {
-                        setWords(list);
-                        notify('Guardado');
-                    }}
-                    placeholder="Añadir palabra o frase"
-                    inputLabel="Añadir palabra o frase prohibida"
-                    emptyText="No hay palabras prohibidas."
-                />
-            </div>
-
-            <AdminDialog
-                isOpen={isBanModalOpen}
-                title="Sanciones para banear"
-                text="Cambia la regla para todos los usuarios. Quien ya tenga ese número de sanciones se baneará con su próxima sanción, no ahora."
-                confirmLabel="Cambiar regla"
-                danger
-                onClose={() => setIsBanModalOpen(false)}
-                onConfirm={() => {
-                    setBanAt(banDraft);
-                    setIsBanModalOpen(false);
-                    notify('Regla de baneo cambiada');
-                }}
-            >
-                <div className="modal-field">
-                    <span id="admin-settings-ban-label" className="admin-dialog-label">Banear al llegar a</span>
-                    <Select labelledBy="admin-settings-ban-label" options={BAN_AT_OPTIONS} value={banDraft} onChange={setBanDraft} />
-                </div>
-            </AdminDialog>
-        </>
-    );
-}
-
-/* =========================================
-   BANDEJA
-   ========================================= */
-
-interface Template {
-    id: string;
-    type: InboxType;
-    label: string;
-    text: string;
-}
-
-const INITIAL_TEMPLATES: Template[] = (Object.keys(REPLY_TEMPLATES) as InboxType[]).flatMap((type) =>
-    REPLY_TEMPLATES[type].map((t) => ({ id: `${type}-${t.value}`, type, label: t.label, text: t.text }))
-);
-
-const TEMPLATE_TYPE_OPTIONS = (Object.keys(TYPE_LABEL) as InboxType[]).map((t) => ({ value: t, label: TYPE_LABEL[t] }));
-
-function InboxSection({ notify }: { notify: Notify }) {
-    const [templates, setTemplates] = useState<Template[]>(INITIAL_TEMPLATES);
-    const [editing, setEditing] = useState<Template | null>(null);
-    const [toDelete, setToDelete] = useState<Template | null>(null);
-    const [templateError, setTemplateError] = useState('');
-    const [signature, setSignature] = useState(REPLY_SIGNATURE);
-    const [signatureDraft, setSignatureDraft] = useState<string | null>(null);
-    const [signatureError, setSignatureError] = useState('');
-
-    const startNew = () => {
-        setEditing({ id: '', type: 'contacto', label: '', text: '' });
-        setTemplateError('');
-    };
-
-    const saveTemplate = () => {
-        if (!editing) return;
-        if (!editing.label.trim() || !editing.text.trim()) return setTemplateError('Pon un nombre y el texto de la plantilla.');
-        const clean = { ...editing, label: editing.label.trim(), text: editing.text.trim() };
-        setTemplates((prev) =>
-            clean.id ? prev.map((t) => (t.id === clean.id ? clean : t)) : [...prev, { ...clean, id: `tpl-${Date.now()}` }]
-        );
-        setEditing(null);
-        notify(clean.id ? 'Plantilla guardada' : 'Plantilla creada');
-    };
-
-    return (
-        <>
-            <div className="settings-block">
-                <div className="settings-block-head">
-                    <div>
-                        <span className="settings-option-label">Plantillas de respuesta</span>
-                        <span className="settings-option-description">
-                            Salen en «Usar plantilla» al responder. El saludo y la firma se añaden solos.
-                        </span>
-                    </div>
-                    <Button variant="outline" className="admin-block-btn" onClick={startNew}>
-                        Nueva plantilla
-                    </Button>
-                </div>
-                {TEMPLATE_TYPE_OPTIONS.map(({ value: type, label }) => {
-                    const list = templates.filter((t) => t.type === type);
-                    return (
-                        <div key={type} className="admin-template-group">
-                            <span className="admin-template-group-title">{label}</span>
-                            {list.length === 0 ? (
-                                <p className="admin-chip-empty">Sin plantillas.</p>
-                            ) : (
-                                <ul className="admin-templates">
-                                    {list.map((t) => (
-                                        <li key={t.id} className="admin-template">
-                                            <span className="admin-template-text">
-                                                <span className="admin-template-label">{t.label}</span>
-                                                <span className="admin-template-preview">{t.text}</span>
-                                            </span>
-                                            <span className="admin-template-actions">
-                                                <button
-                                                    type="button"
-                                                    className="admin-text-btn"
-                                                    onClick={() => { setEditing(t); setTemplateError(''); }}
-                                                    aria-label={`Editar la plantilla «${t.label}»`}
-                                                >
-                                                    Editar
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    className="admin-text-btn danger"
-                                                    onClick={() => setToDelete(t)}
-                                                    aria-label={`Borrar la plantilla «${t.label}»`}
-                                                >
-                                                    Borrar
-                                                </button>
-                                            </span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-
-            <OptionRow
-                label="Firma"
-                value={<span className="admin-signature-preview">{signature}</span>}
-                description="Se añade al final de cada respuesta."
-                onClick={() => {
-                    setSignatureDraft(signature);
-                    setSignatureError('');
-                }}
-            />
-
-            {/* Montados solo con datos: su contenido lee editing / toDelete / signatureDraft */}
-            {editing && (
-                <AdminDialog
-                    isOpen
-                    title={editing.id ? 'Editar plantilla' : 'Nueva plantilla'}
-                    confirmLabel="Guardar"
-                    error={templateError}
-                    onClose={() => setEditing(null)}
-                    onConfirm={saveTemplate}
-                >
-                    <div className="modal-field">
-                        <span id="admin-settings-template-type-label" className="admin-dialog-label">Para</span>
-                        <Select
-                            labelledBy="admin-settings-template-type-label"
-                            options={TEMPLATE_TYPE_OPTIONS}
-                            value={editing.type}
-                            onChange={(v) => setEditing({ ...editing, type: v as InboxType })}
-                        />
-                    </div>
-                    <div className="modal-field">
-                        <label htmlFor="admin-settings-template-label" className="admin-dialog-label">Nombre</label>
-                        <Input
-                            id="admin-settings-template-label"
-                            aria-invalid={templateError && !editing.label.trim() ? true : undefined}
-                            type="text"
-                            placeholder="p. ej. Gracias por escribir"
-                            value={editing.label}
-                            onChange={(e) => { setEditing({ ...editing, label: e.target.value }); setTemplateError(''); }}
-                        />
-                    </div>
-                    <div className="modal-field">
-                        <label htmlFor="admin-settings-template-text" className="admin-dialog-label">Texto</label>
-                        <TextArea
-                            id="admin-settings-template-text"
-                            aria-invalid={templateError && !editing.text.trim() ? true : undefined}
-                            value={editing.text}
-                            onChange={(e) => { setEditing({ ...editing, text: e.target.value }); setTemplateError(''); }}
-                            rows={5}
-                            placeholder="Escribe la respuesta, sin saludo ni firma..."
-                        />
-                    </div>
-                </AdminDialog>
-            )}
-            {toDelete && (
-                <AdminDialog
-                    isOpen
-                    title="¿Borrar esta plantilla?"
-                    text={<>Se borrará «{toDelete.label}». No afecta a las respuestas ya enviadas.</>}
-                    confirmLabel="Borrar"
-                    danger
-                    onClose={() => setToDelete(null)}
-                    onConfirm={() => {
-                        setTemplates((prev) => prev.filter((t) => t.id !== toDelete.id));
-                        setToDelete(null);
-                        notify('Plantilla borrada');
-                    }}
-                />
-            )}
-            {signatureDraft !== null && (
-                <AdminDialog
-                    isOpen
-                    title="Cambiar firma"
-                    confirmLabel="Guardar"
-                    error={signatureError}
-                    onClose={() => setSignatureDraft(null)}
-                    onConfirm={() => {
-                        if (!signatureDraft.trim()) return setSignatureError('La firma no puede estar vacía.');
-                        setSignature(signatureDraft.trim());
-                        setSignatureDraft(null);
-                        notify('Firma guardada');
-                    }}
-                >
-                    <div className="modal-field">
-                        <label htmlFor="admin-settings-signature" className="admin-dialog-label">Firma</label>
-                        <TextArea
-                            id="admin-settings-signature"
-                            aria-invalid={signatureError ? true : undefined}
-                            value={signatureDraft}
-                            onChange={(e) => { setSignatureDraft(e.target.value); setSignatureError(''); }}
-                            rows={3}
-                        />
-                    </div>
-                </AdminDialog>
-            )}
         </>
     );
 }

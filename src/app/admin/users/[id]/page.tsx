@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { slugFromParam } from '@/app/lib/users';
 import { getAdminUser } from '@/lib/admin/users';
+import { getModerationRules } from '@/lib/admin/teamSettings';
 import { requireAdmin } from '@/lib/session';
 import NotFoundDetail from '../../NotFoundDetail';
 import UserDetail from './UserDetail';
@@ -18,8 +19,8 @@ export default function AdminUserDetailPage({ params }: { params: Params }) {
 async function User({ params }: { params: Params }) {
     const admin = await requireAdmin();
     const { id } = await params;
-    const user = await getAdminUser(slugFromParam(id), admin.id);
+    const [user, { suspendDays }] = await Promise.all([getAdminUser(slugFromParam(id), admin.id), getModerationRules()]);
     if (!user) return <NotFoundDetail backHref="/admin/users" backLabel="Volver a usuarios" text="No se ha encontrado este usuario. Puede que ya no tenga cuenta." />;
     // key: al pasar a otro usuario, los modales empiezan de cero
-    return <UserDetail key={user.id} user={user} isSelf={user.id === admin.id} />;
+    return <UserDetail suspendDays={suspendDays} key={user.id} user={user} isSelf={user.id === admin.id} />;
 }

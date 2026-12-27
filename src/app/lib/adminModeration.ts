@@ -106,14 +106,7 @@ export const BAN_REASONS = [
     { value: 'Bots / Review bombing', label: 'Bots / Review bombing' },
 ];
 
-export const SUSPEND_DURATIONS = [
-    { value: '3', label: '3 días' },
-    { value: '7', label: '7 días' },
-    { value: '15', label: '15 días' },
-    { value: '30', label: '30 días' },
-];
-
-// Días que tarda en caducar una sanción (Ajustes de admin > Reglas de moderación)
+// Días que tarda en caducar una sanción. No se cambia desde el panel: lo prometen las normas (/rules), como las 3 sanciones
 export const SANCTION_EXPIRY_DAYS = 90;
 
 // Días de suspensión automática con la penúltima sanción

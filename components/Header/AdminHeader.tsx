@@ -1,17 +1,27 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useId, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { useAdminBadges } from '@/lib/useAdminBadges';
 import { useLogout } from '@/lib/useLogout';
 import { ADMIN_LINKS, ADMIN_SETTINGS_LINK, getBadge, isActivePath } from '@/app/lib/adminNav';
+import { useNotifications } from '@/lib/useNotifications';
+import NotificationDropdown from '../NotificationDropdown/NotificationDropdown';
+import UnreadBadge, { bellLabel } from '../NotificationDropdown/UnreadBadge';
 import './Header.css';
 
 interface Props {
+    userId: string;
     pathname: string | null;
 }
 
-export default function AdminHeader({ pathname }: Props) {
+export default function AdminHeader({ userId, pathname }: Props) {
+    const { unread } = useNotifications(userId);
+    // La ruta en la que se abrió: al cambiar de página deja de coincidir y queda cerrada
+    const [notifOpenOn, setNotifOpenOn] = useState<string | null>(null);
+    const isNotifOpen = notifOpenOn !== null && notifOpenOn === pathname;
+    const notifButtonRef = useRef<HTMLButtonElement>(null);
+    const notifMenuId = useId();
     const { logout, label: logoutLabel } = useLogout();
     const badges = useAdminBadges();
     const [isAccountOpen, setIsAccountOpen] = useState(false);
@@ -53,8 +63,24 @@ export default function AdminHeader({ pathname }: Props) {
                 })}
             </nav>
 
-            {/* Sin campana: lo que el admin tiene que atender ya lo marcan Denuncias y Bandeja */}
             <div className="admin-header-actions">
+                <div className="admin-bell">
+                    <button
+                        type="button"
+                        ref={notifButtonRef}
+                        className={`nav-button ${isNotifOpen ? 'active' : ''}`}
+                        aria-label={bellLabel(unread)}
+                        aria-expanded={isNotifOpen}
+                        aria-controls={notifMenuId}
+                        onClick={() => setNotifOpenOn(isNotifOpen ? null : pathname)}
+                    >
+                        <span className="icon-bell"></span>
+                        <UnreadBadge unread={unread} />
+                    </button>
+                    {isNotifOpen && (
+                        <NotificationDropdown userId={userId} id={notifMenuId} triggerRef={notifButtonRef} onClose={() => setNotifOpenOn(null)} />
+                    )}
+                </div>
                 <div className="admin-account" ref={accountRef}>
                     <button
                         className={`nav-button ${isActivePath(pathname, ADMIN_SETTINGS_LINK.href) ? 'active' : ''}`}

@@ -1,20 +1,26 @@
 'use server';
 
 // Lo que se guarda desde Admin > Ajustes. Cada acción pone al día las páginas que lo enseñan (updateTag) y el panel (refresh)
-import { eq } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { eq, sql } from 'drizzle-orm';
 import { refresh, updateTag } from 'next/cache';
 import { after } from 'next/server';
 import { db } from '@/db';
-import { newsItem } from '@/db/schema';
+import { newsItem, user } from '@/db/schema';
+import { ADMIN_NOTICE_KINDS, REPORT_THRESHOLDS, type AdminPrefs } from '@/app/lib/adminPrefs';
+import { SIGNATURE_MAX, TEMPLATES_MAX, TEMPLATE_LABEL_MAX, TEMPLATE_TEXT_MAX, isInboxType, type ReplyTemplate } from '@/app/lib/inbox';
 import {
     LEGAL_BODY_MAX, LEGAL_DOCS, LEGAL_INTRO_MAX, LEGAL_SECTIONS_MAX, LEGAL_TITLE_MAX, type LegalDoc,
 } from '@/app/lib/legalDocs';
+import { SUSPEND_DAYS_MAX, SUSPEND_OPTIONS_MAX, WORDS_MAX, WORD_MAX, type ModerationRules } from '@/app/lib/moderationRules';
 import { NEWS_BODY_MAX, NEWS_TITLE_MAX } from '@/app/lib/news';
 import { MAINTENANCE_MESSAGE_MAX, NOTICE_MAX, type Maintenance, type SiteNotice } from '@/app/lib/siteSettings';
+import { getReplySettings, saveModerationRules, saveReplySettings } from '@/lib/admin/teamSettings';
 import { legalTag, saveLegalDoc } from '@/lib/legal';
 import { NEWS_TAG } from '@/lib/news';
 import { notifyEveryone } from '@/lib/notifications';
 import { requireAdmin } from '@/lib/session';
+import { deleteOtherSessions } from '@/lib/sessions';
 import { SITE_SETTINGS_TAG, saveSiteSetting } from '@/lib/siteSettings';
 import { ACTION_FAILED, type ActionResult } from '@/lib/tryAction';
 
@@ -115,6 +121,95 @@ export async function deleteNews(id: string): Promise<ActionResult> {
     await requireAdmin();
     await db.delete(newsItem).where(eq(newsItem.id, String(id)));
     updateTag(NEWS_TAG);
+    refresh();
+    return {};
+}
+
+// ---------- Moderación, Bandeja, avisos y sesiones ----------
+
+const isThreshold = (value: unknown) => value === null || REPORT_THRESHOLDS.includes(value as number);
+
+/** Solo lo que cambia. Sin refresh: la página ya enseña lo nuevo */
+export async function saveRules(changes: Partial<ModerationRules>): Promise<ActionResult> {
+    const admin = await requireAdmin();
+    const { suspendDays, autoHideAt, words } = changes ?? {};
+    const clean: Partial<ModerationRules> = {};
+    if (suspendDays !== undefined) {
+        const isDays = (value: unknown) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= SUSPEND_DAYS_MAX;
+        if (!Array.isArray(suspendDays) || suspendDays.length === 0 || !suspendDays.every(isDays)) return { error: ACTION_FAILED };
+        if (suspendDays.length > SUSPEND_OPTIONS_MAX) return { error: `Como mucho puede haber ${SUSPEND_OPTIONS_MAX} duraciones.` };
+        clean.suspendDays = [...new Set(suspendDays)].sort((a, b) => a - b);
+    }
+    if (autoHideAt !== undefined) {
+        if (!isThreshold(autoHideAt)) return { error: ACTION_FAILED };
+        clean.autoHideAt = autoHideAt;
+    }
+    if (words !== undefined) {
+        if (!Array.isArray(words) || !words.every((word) => isText(word, WORD_MAX))) return { error: ACTION_FAILED };
+        if (words.length > WORDS_MAX) return { error: `Como mucho puede haber ${WORDS_MAX} palabras.` };
+        clean.words = [...new Set(words.map((word) => word.trim().toLowerCase()))];
+    }
+    if (Object.keys(clean).length === 0) return { error: ACTION_FAILED };
+    await saveModerationRules(clean, admin.id);
+    return {};
+}
+
+/** Los avisos de quien los cambia, no los de los demás admin */
+export async function saveAdminPrefs(changes: Partial<AdminPrefs>): Promise<ActionResult> {
+    const admin = await requireAdmin();
+    const clean: Partial<AdminPrefs> = {};
+    for (const kind of ADMIN_NOTICE_KINDS) {
+        const channels = changes?.[kind];
+        if (channels === undefined) continue;
+        if (typeof channels?.bell !== 'boolean' || typeof channels.email !== 'boolean') return { error: ACTION_FAILED };
+        clean[kind] = { bell: channels.bell, email: channels.email };
+    }
+    if (changes?.urgentAt !== undefined) {
+        if (!isThreshold(changes.urgentAt)) return { error: ACTION_FAILED };
+        clean.urgentAt = changes.urgentAt;
+    }
+    if (changes?.digest !== undefined) {
+        if (typeof changes.digest !== 'boolean') return { error: ACTION_FAILED };
+        clean.digest = changes.digest;
+    }
+    await db.update(user).set({ adminPrefs: sql`coalesce(${user.adminPrefs}, '{}'::jsonb) || ${JSON.stringify(clean)}::jsonb` }).where(eq(user.id, admin.id));
+    return {};
+}
+
+/** Sin id crea una nueva */
+export async function saveTemplate(template: ReplyTemplate): Promise<ActionResult> {
+    const admin = await requireAdmin();
+    if (!isInboxType(template?.type) || typeof template.id !== 'string') return { error: ACTION_FAILED };
+    if (!isText(template.label, TEMPLATE_LABEL_MAX)) return { error: `Pon un nombre de hasta ${TEMPLATE_LABEL_MAX} caracteres.` };
+    if (!isText(template.text, TEMPLATE_TEXT_MAX)) return { error: tooLong(TEMPLATE_TEXT_MAX) };
+    const { templates } = await getReplySettings();
+    const clean = { id: template.id || randomUUID(), type: template.type, label: template.label.trim(), text: template.text.trim() };
+    if (template.id && !templates.some((t) => t.id === template.id)) return { error: 'Esta plantilla ya no existe. Vuelve a cargar la página.' };
+    if (!template.id && templates.length >= TEMPLATES_MAX) return { error: `Como mucho puede haber ${TEMPLATES_MAX} plantillas.` };
+    await saveReplySettings({ templates: template.id ? templates.map((t) => (t.id === clean.id ? clean : t)) : [...templates, clean] }, admin.id);
+    refresh();
+    return {};
+}
+
+export async function deleteTemplate(id: string): Promise<ActionResult> {
+    const admin = await requireAdmin();
+    const { templates } = await getReplySettings();
+    await saveReplySettings({ templates: templates.filter((t) => t.id !== id) }, admin.id);
+    refresh();
+    return {};
+}
+
+export async function saveSignature(signature: string): Promise<ActionResult> {
+    const admin = await requireAdmin();
+    if (!isText(signature, SIGNATURE_MAX)) return { error: tooLong(SIGNATURE_MAX) };
+    await saveReplySettings({ signature: signature.trim() }, admin.id);
+    refresh();
+    return {};
+}
+
+export async function closeOtherSessions(): Promise<ActionResult> {
+    const admin = await requireAdmin();
+    await deleteOtherSessions(admin.id);
     refresh();
     return {};
 }

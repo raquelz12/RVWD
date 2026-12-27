@@ -121,7 +121,7 @@ export async function getHistory(where: SQL, adminId: string): Promise<Moderatio
     return rows.map((row) => ({
         id: row.id,
         daysAgo: -daysUntil(row.day),
-        admin: row.admin_id === adminId ? 'Tú' : row.username ? `@${row.username}` : 'Admin',
+        admin: row.admin_id === adminId ? 'Tú' : row.username ? `@${row.username}` : row.action.startsWith('Automático') ? 'RVWD' : 'Admin',
         action: row.action,
         note: row.note,
     }));

@@ -6,8 +6,9 @@ import { refresh } from 'next/cache';
 import { db } from '@/db';
 import { inboxActivity, inboxMessage, notification } from '@/db/schema';
 import { formatDate } from '@/app/lib/adminFilters';
-import { INBOX_NOTE_MAX, INBOX_REPLY_MAX, REPLY_SIGNATURE, STATUSES, statusLabel, type InboxStatus, type InboxType } from '@/app/lib/inbox';
+import { INBOX_NOTE_MAX, INBOX_REPLY_MAX, STATUSES, statusLabel, type InboxStatus, type InboxType } from '@/app/lib/inbox';
 import { runAll, type Statement } from '@/lib/admin/moderate';
+import { getReplySettings } from '@/lib/admin/teamSettings';
 import { toDay } from '@/lib/dates';
 import { sendEmail } from '@/lib/email';
 import { requireAdmin } from '@/lib/session';
@@ -95,7 +96,7 @@ export async function replyToInbox(id: string, rawText: string, status: InboxSta
     const [message] = await db.select().from(inboxMessage).where(eq(inboxMessage.id, id));
     if (!message) return { error: GONE };
     if (!isStatusOf(message.type, status)) return { error: ACTION_FAILED };
-    const text = `${body}\n\n${REPLY_SIGNATURE}`;
+    const text = `${body}\n\n${(await getReplySettings()).signature}`;
     // Primero el correo: si no sale, no se guarda como enviada
     try {
         await sendEmail({

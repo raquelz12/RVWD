@@ -6,14 +6,16 @@ import { refresh } from 'next/cache';
 import { db } from '@/db';
 import { comment, report, review, sanction, user } from '@/db/schema';
 import {
-    AUTO_SUSPEND_DAYS, BAN_REASONS, MAX_SANCTIONS, NOTE_MAX, SANCTION_EXPIRY_DAYS, SANCTION_REASONS, SANCTION_TYPE_LABEL, SUSPEND_DURATIONS,
+    AUTO_SUSPEND_DAYS, BAN_REASONS, MAX_SANCTIONS, NOTE_MAX, SANCTION_EXPIRY_DAYS, SANCTION_REASONS, SANCTION_TYPE_LABEL,
     TARGET_LABEL, nextSanction, sanctionReasonLabel, type ContentType, type UserRole,
 } from '@/app/lib/adminModeration';
+import { daysLabel } from '@/app/lib/moderationRules';
 import { deleteAccountNow } from '@/lib/accountDeletion';
 import {
     REPORT_APPLIED, REPORT_DISMISSED, applyPendingReports, banStatements, countPending, emailAccountNotice, isDuplicate, logAction, notice, runAll,
     type Statement,
 } from '@/lib/admin/moderate';
+import { getModerationRules } from '@/lib/admin/teamSettings';
 import { formatDay } from '@/lib/dates';
 import { requireAdmin } from '@/lib/session';
 import { ACTION_FAILED, type ActionResult } from '@/lib/tryAction';
@@ -165,15 +167,15 @@ export async function removeSanction(sanctionId: string, notify: boolean): Promi
     return {};
 }
 
-export async function suspendUser(userId: string, days: string, notify: boolean): Promise<ActionResult> {
+export async function suspendUser(userId: string, days: number, notify: boolean): Promise<ActionResult> {
     const admin = await requireAdmin();
     const { target, error } = await findTarget(userId, admin.id);
     if (!target) return { error };
-    if (!SUSPEND_DURATIONS.some((option) => option.value === days)) return { error: ACTION_FAILED };
+    if (!(await getModerationRules()).suspendDays.includes(days)) return { error: 'Esa duración ya no está en los ajustes. Vuelve a cargar la página.' };
     if (target.banned) return { error: GONE };
-    const until = inDays(Number(days));
+    const until = inDays(days);
     const message = `Hemos suspendido tu cuenta: no puedes publicar ni comentar hasta el ${formatDay(until)}. ${RULES}`;
-    const log = logAction({ adminId: admin.id, userId, action: `Cuenta suspendida ${days} días` });
+    const log = logAction({ adminId: admin.id, userId, action: `Cuenta suspendida ${daysLabel(days)}` });
     await runAll([
         log.statement,
         db.update(user).set({ suspendedUntil: until }).where(eq(user.id, userId)),

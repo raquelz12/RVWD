@@ -6,9 +6,10 @@ import Select from '../../../components/Select/Select';
 import TextArea from '../../../components/TextArea/TextArea';
 import type { MoreMenuItem } from '../../../components/MoreMenu/MoreMenu';
 import {
-    AUTO_SUSPEND_DAYS, BAN_REASONS, MAX_SANCTIONS, NOTE_MAX, SANCTION_REASONS, SUSPEND_DURATIONS, nextSanction, sanctionHint,
+    AUTO_SUSPEND_DAYS, BAN_REASONS, MAX_SANCTIONS, NOTE_MAX, SANCTION_REASONS, nextSanction, sanctionHint,
     type AdminPerson, type ContentType, type UserSanction,
 } from '@/app/lib/adminModeration';
+import { daysLabel } from '@/app/lib/moderationRules';
 import AdminDialog, { NotifyCheckbox } from './AdminDialog';
 import { addSanction, banUser, reactivateUser, removeSanction, suspendUser } from './actions';
 import { useAdminAction } from './useAdminAction';
@@ -22,6 +23,8 @@ interface AccountDialogsProps {
     /** El abierto, o null */
     dialog: AccountDialog | null;
     onClose: () => void;
+    /** Las duraciones que se pueden elegir al suspender (Admin > Ajustes) */
+    suspendDays: number[];
     /** Motivo de sanción ya elegido, según la denuncia */
     presetReason?: string;
     /** Se sanciona desde una denuncia sin resolver o ya resuelta */
@@ -127,10 +130,15 @@ export function NoteField({ id, value, invalid, placeholder, label = 'Nota inter
     );
 }
 
-function OtherDialog({ user, dialog, onClose }: { user: AdminPerson; dialog: Exclude<AccountDialog, { kind: 'sanction' }>; onClose: () => void }) {
+function OtherDialog({ user, dialog, suspendDays, onClose }: {
+    user: AdminPerson;
+    dialog: Exclude<AccountDialog, { kind: 'sanction' }>;
+    suspendDays: number[];
+    onClose: () => void;
+}) {
     const { run, pending, error, setError } = useAdminAction();
     const [notify, setNotify] = useState(true);
-    const [days, setDays] = useState(String(AUTO_SUSPEND_DAYS));
+    const [days, setDays] = useState(suspendDays.includes(AUTO_SUSPEND_DAYS) ? AUTO_SUSPEND_DAYS : suspendDays[0]);
     const [banReason, setBanReason] = useState('');
     const firstName = user.name.split(' ')[0];
     const common = { isOpen: true, error, pending, onClose };
@@ -167,7 +175,7 @@ function OtherDialog({ user, dialog, onClose }: { user: AdminPerson; dialog: Exc
             >
                 <div className="modal-field">
                     <span id="suspend-days-label" className="admin-dialog-label">Duración</span>
-                    <Select labelledBy="suspend-days-label" options={SUSPEND_DURATIONS} value={days} onChange={setDays} placeholder="Seleccionar duración" />
+                    <Select labelledBy="suspend-days-label" options={suspendDays.map((n) => ({ value: String(n), label: daysLabel(n) }))} value={String(days)} onChange={(value) => setDays(Number(value))} placeholder="Seleccionar duración" />
                 </div>
                 {notifyBox}
             </AdminDialog>
