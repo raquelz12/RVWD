@@ -21,6 +21,7 @@ import { PASSWORD_MIN_LENGTH } from '@/app/lib/passwordReset';
 import { CONTACT_EMAIL } from '@/app/lib/siteSettings';
 import { sendEmail } from './email';
 import { hello } from './emailTemplate';
+import { AUTH_LIMITS, authRateLimitStorage } from './rateLimit';
 import { readSiteSettings } from './siteSettings';
 import { generateUsername } from './username';
 
@@ -109,6 +110,9 @@ export const auth = betterAuth({
 
     // Los correos se mandan ya con la respuesta enviada: lo que tarda no dice si un email tiene cuenta
     advanced: { backgroundTasks: { handler: (task) => after(() => task) } },
+
+    // También en desarrollo, para que se comporte como la web publicada
+    rateLimit: { enabled: true, customStorage: authRateLimitStorage, customRules: AUTH_LIMITS },
 
     // Errores al volver de Google que no traen su propia página
     onAPIError: { errorURL: '/auth-error' },

@@ -13,8 +13,9 @@ export async function GET(request: NextRequest) {
 
     let outside: Awaited<ReturnType<typeof importFromMusicBrainz>> | undefined;
     if (params.has('fuera')) {
-        if (!(await getSessionUser())) return new Response(null, { status: 401 });
-        outside = await importFromMusicBrainz(query, [type]);
+        const me = await getSessionUser();
+        if (!me) return new Response(null, { status: 401 });
+        outside = await importFromMusicBrainz(query, me.id, [type]);
     }
     const { hits } = await searchMusic(query, PICKER_LIMIT, outside?.found);
     const body: MusicSearchResponse = {

@@ -14,6 +14,7 @@ import { getPasswordChangedOn, usernameCooldownLimit } from '@/lib/account';
 import { closeAccount } from '@/lib/accountDeletion';
 import { auth } from '@/lib/auth';
 import { canStoreAvatars, deleteAvatar, isValidAvatar, uploadAvatar } from '@/lib/avatars';
+import { canUserDo } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/session';
 import { copyTopCovers, parseTopSongs, replaceTopSongs } from '@/lib/topSongs';
 import { ACTION_FAILED, type ActionResult } from '@/lib/tryAction';
@@ -167,6 +168,7 @@ export async function deleteAccount(confirmation: string, deleteContent: boolean
 
     if ((await getPasswordChangedOn(me.id)) !== null) {
         if (!confirmation) return { error: 'Escribe tu contraseña.' };
+        if (!(await canUserDo('deleteAccount', me.id))) return { error: 'Has hecho demasiados intentos. Espera unos minutos y vuelve a probar.' };
         try {
             await auth.api.verifyPassword({ body: { password: confirmation }, headers: await headers() });
         } catch (error) {
