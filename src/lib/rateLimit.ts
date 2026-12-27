@@ -10,6 +10,7 @@ import { rateLimit } from '@/db/schema';
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 
 /** window: en segundos, desde el primer intento */
 export interface Rule { window: number; max: number }
@@ -84,6 +85,22 @@ export const canUserDo = async (action: keyof typeof ACTION_LIMITS, userId: stri
 export async function canConnectionDo(action: keyof typeof ACTION_LIMITS): Promise<boolean> {
     const ip = getIP(await headers(), {});
     return ip === null || (await consume(`${action} ip ${ip}`, ACTION_LIMITS[action])).allowed;
+}
+
+/** Avisos por correo al día. Gmail solo deja mandar unos 500, y ahí van también los de confirmar el email o cambiar la contraseña */
+const NOTICE_EMAILS = { perReceiver: 5, perActor: 20, total: 200 };
+
+/** false si ya se le ha avisado hoy de lo mismo (poner y quitar un fav) o si se ha llegado a alguno de los máximos */
+export async function canEmailNotice(userId: string, actorId: string, what: string): Promise<boolean> {
+    const limits: [string, number][] = [
+        [`aviso ${userId} ${actorId} ${what}`, 1],
+        [`avisos de ${actorId}`, NOTICE_EMAILS.perActor],
+        [`avisos para ${userId}`, NOTICE_EMAILS.perReceiver],
+        ['avisos', NOTICE_EMAILS.total],
+    ];
+    // En orden: lo que se para en uno no gasta los siguientes
+    for (const [key, max] of limits) if (!(await consume(key, { window: DAY, max })).allowed) return false;
+    return true;
 }
 
 /** Tarea diaria: los que ya no cuentan */

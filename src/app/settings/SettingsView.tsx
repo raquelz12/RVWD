@@ -239,7 +239,7 @@ export default function SettingsView({ user }: { user: SettingsUser }) {
                     <div className="settings-block-head">
                         <div>
                             <span className="settings-option-label">Avisos</span>
-                            <span className="settings-option-description">Elige por dónde te llega cada aviso.</span>
+                            <span className="settings-option-description">Elige por dónde te llega cada aviso. Por email, como mucho 5 al día.</span>
                         </div>
                     </div>
                     <table className="settings-notif-table">
