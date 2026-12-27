@@ -30,14 +30,21 @@ interface NewNotification {
 export async function notify({ userId, actorId, type, reviewId, commentId }: NewNotification): Promise<void> {
     if (!userId || userId === actorId) return;
     try {
-        await db.execute(sql`
-            insert into notification (id, user_id, actor_id, type, review_id, comment_id)
-            select gen_random_uuid()::text, u.id, ${actorId}, ${type}::notification_type, ${reviewId ?? null}::text, ${commentId ?? null}::text
-            from "user" u
-            where u.id = ${userId} and u.deactivated_at is null
-                and coalesce((u.notification_prefs -> ${PREFERENCE[type]}::text ->> 'bell')::boolean, true)
-            on conflict do nothing
+        const { rows } = await db.execute<{ repeated: boolean }>(sql`
+            with receiver as (
+                select u.id, coalesce((u.notification_prefs -> ${PREFERENCE[type]}::text ->> 'bell')::boolean, true) as bell
+                from "user" u where u.id = ${userId} and u.deactivated_at is null
+            ), created as (
+                insert into notification (id, user_id, actor_id, type, review_id, comment_id)
+                select gen_random_uuid()::text, id, ${actorId}, ${type}::notification_type, ${reviewId ?? null}::text, ${commentId ?? null}::text
+                from receiver where bell
+                on conflict do nothing
+                returning id
+            )
+            select bell and not exists (select 1 from created) as repeated from receiver
         `);
+        // La campana ya avisó de esto mismo (dejar de seguir y volver a seguir): por correo tampoco se repite
+        if (rows[0]?.repeated) return;
     } catch (error) {
         console.error('No se ha podido crear un aviso', error);
     }
