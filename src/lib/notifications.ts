@@ -3,7 +3,6 @@ import 'server-only';
 import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { notification } from '@/db/schema';
-import type { NotificationPrefs } from '@/db/schema/auth';
 import { commentHref } from '@/app/lib/commentRules';
 import { isFromSite, type NotificationItem, type NotificationKind } from '@/app/lib/notifications';
 import { mediaHref } from '@/app/lib/reviewCard';
@@ -11,23 +10,12 @@ import { userHref } from '@/app/lib/users';
 import { artistPicture, toArtistPictureUrl } from './catalog/artistPicture';
 import { toCoverUrl } from './catalog/coverUrl';
 import { isUniqueAlbum } from './catalog/uniqueAlbum';
+import { emailNotice, PREFERENCE, type PersonKind } from './emailNotices';
 import { isActive } from './users';
 
 const DELETE_AFTER_DAYS = 30;
 /** Discos que han salido hace menos de estos días. No más que DELETE_AFTER_DAYS: un aviso ya leído y borrado se repetiría */
 const NEW_ALBUM_DAYS = 30;
-
-type PersonKind = Exclude<NotificationKind, 'nuevo_disco' | 'moderacion' | 'sugerencia' | 'legal' | 'admin'>;
-
-/** Qué casilla de Ajustes manda en cada aviso */
-const PREFERENCE: Record<PersonKind, keyof NotificationPrefs> = {
-    comentario: 'comments',
-    respuesta: 'comments',
-    fav_review: 'favs',
-    fav_comentario: 'favs',
-    solicitud: 'follows',
-    nuevo_seguidor: 'follows',
-};
 
 interface NewNotification {
     /** Quien lo recibe; sin él (cuenta cerrada) no se hace nada */
@@ -38,7 +26,7 @@ interface NewNotification {
     commentId?: string;
 }
 
-/** Avisa, si esa persona tiene activada la campana para eso. Se llama dentro de after(): si falla, lo demás ya está guardado */
+/** Avisa por la campana y por correo, según lo que esa persona tenga activado. Se llama dentro de after(): si falla, lo demás ya está guardado */
 export async function notify({ userId, actorId, type, reviewId, commentId }: NewNotification): Promise<void> {
     if (!userId || userId === actorId) return;
     try {
@@ -53,6 +41,8 @@ export async function notify({ userId, actorId, type, reviewId, commentId }: New
     } catch (error) {
         console.error('No se ha podido crear un aviso', error);
     }
+    // Aparte: si falla uno, el otro sale igual
+    await emailNotice({ userId, actorId, type, reviewId, commentId }).catch((error) => console.error('No se ha podido mandar un aviso por correo', error));
 }
 
 /** Quita el aviso de algo que se ha deshecho. Los ya leídos se quedan, menos las solicitudes: así no se repiten al volver a hacerlo */

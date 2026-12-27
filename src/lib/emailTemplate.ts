@@ -13,6 +13,8 @@ export interface EmailContent {
     quote?: { label: string; text: string };
     /** Por qué le llega. Va al pie */
     reason: string;
+    /** En los que se pueden desactivar: enlace a Ajustes en el pie */
+    settingsLink?: boolean;
 }
 
 /** La imagen adjunta de la cabecera (ver sendEmail) */
@@ -56,7 +58,7 @@ const renderQuote = ({ label, text }: { label: string; text: string }) =>
 <p style="margin:0;font-size:15px;line-height:1.6;color:${COLOR.text};word-break:break-word">${withBreaks(text)}</p></td></tr>`);
 
 /** Las dos versiones de un correo: con formato y solo texto. siteUrl: la dirección de la web, para los enlaces del pie */
-export function renderEmail({ subject, title, text, action, quote, reason }: EmailContent, siteUrl: string): { text: string; html: string } {
+export function renderEmail({ subject, title, text, action, quote, reason, settingsLink }: EmailContent, siteUrl: string): { text: string; html: string } {
     const paragraphs = text.trim().split(/\n{2,}/);
     const footerLink = (path: string, label: string) => `<a href="${escapeHtml(siteUrl + path)}" style="color:${COLOR.soft}">${label}</a>`;
     const content = [
@@ -69,13 +71,13 @@ export function renderEmail({ subject, title, text, action, quote, reason }: Ema
 <tr><td bgcolor="${COLOR.card}" style="background:${COLOR.card};border:1px solid ${COLOR.border};border-top:4px solid ${COLOR.red};border-radius:16px;padding:32px;${FONT};color:${COLOR.text}">
 ${content}
 </td></tr>
-<tr><td align="center" style="padding:20px 12px 0;${FONT};font-size:12px;line-height:1.7;color:${COLOR.soft}">${withBreaks(reason)}<br>${footerLink('/rules', 'Normas')} · ${footerLink('/privacy', 'Privacidad')} · ${footerLink('/contact', 'Contacto')}</td></tr>`;
+<tr><td align="center" style="padding:20px 12px 0;${FONT};font-size:12px;line-height:1.7;color:${COLOR.soft}">${withBreaks(reason)}<br>${settingsLink ? `${footerLink('/settings', 'Ajustes')} · ` : ''}${footerLink('/rules', 'Normas')} · ${footerLink('/privacy', 'Privacidad')} · ${footerLink('/contact', 'Contacto')}</td></tr>`;
     return {
         text: [
             text.trim(),
             action && `${action.label}: ${action.url}`,
             quote && `———\n${quote.label}:\n${quote.text}`,
-            `———\n${reason}`,
+            `———\n${reason}${settingsLink ? `\n${siteUrl}/settings` : ''}`,
         ].filter(Boolean).join('\n\n'),
         // El primer texto, oculto, es el que enseña la lista de correos junto al asunto
         html: `<!DOCTYPE html>
