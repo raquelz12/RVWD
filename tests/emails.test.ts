@@ -89,6 +89,20 @@ describe('avisos por correo', () => {
         expect(await sentTo(author)).toHaveLength(1);
     });
 
+    it('si la campana ya avisó de lo mismo otro día, tampoco se manda', async () => {
+        const [withBell, withoutBell, other] = await Promise.all([
+            createUser({ notificationPrefs: ALL }), createUser({ notificationPrefs: { ...ALL, follows: { bell: false, email: true } } }), createUser(),
+        ]);
+        const old = { actorId: other.id, type: 'nuevo_seguidor' as const, read: true, readAt: new Date(), createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000) };
+        await db.insert(notification).values([{ ...old, userId: withBell.id }, { ...old, userId: withoutBell.id }]);
+        as(other);
+        await followUser(withBell.id);
+        await followUser(withoutBell.id);
+        expect(await sentTo(withBell)).toHaveLength(0);
+        // Con la campana apagada solo cuenta el máximo de uno al día
+        expect(await sentTo(withoutBell)).toHaveLength(1);
+    });
+
     it('como mucho 5 al día por persona', async () => {
         const [author, other] = await Promise.all([createUser({ notificationPrefs: ALL }), createUser()]);
         const id = await publish(author);
