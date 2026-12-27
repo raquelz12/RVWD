@@ -5,6 +5,9 @@ import { getSongDetails } from '@/lib/api';
 import { copyCovers } from '@/lib/catalog/coverCopies';
 import '@/styles/media-detail.css';
 import SongView from './SongView';
+import { mediaMetadata } from '@/lib/seo';
+
+export const generateMetadata = async ({ params }: { params: Promise<{ id: string }> }) => mediaMetadata('cancion', (await params).id);
 
 export default function SongPage({ params }: { params: Promise<{ id: string }> }) {
     // Con cacheComponents, los params solo se conocen en runtime, así que van dentro de un Suspense

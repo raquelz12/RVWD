@@ -7,6 +7,9 @@ import { requireAdmin } from '@/lib/session';
 import { BarChart, LineChart, RankList, SplitBar, StatCard } from './charts';
 import '../admin-shared.css';
 import './stats.css';
+import { adminMetadata } from '@/lib/seo';
+
+export const generateMetadata = adminMetadata('Estadísticas');
 
 interface SectionProps {
     period: Period;

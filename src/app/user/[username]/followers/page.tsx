@@ -4,6 +4,9 @@ import FollowsView from '../../../profile/followers/FollowsView';
 import { readFollowPage, type FollowSearchParams } from '../../../lib/followPages';
 import { followersHref, followingHref } from '../../../lib/users';
 import { loadVisibleProfile, type UserParams } from '../loadProfile';
+import { userMetadata } from '@/lib/seo';
+
+export const generateMetadata = userMetadata('Seguidores de ');
 
 interface PageProps {
     params: UserParams;

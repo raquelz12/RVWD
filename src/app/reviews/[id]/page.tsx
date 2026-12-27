@@ -4,6 +4,9 @@ import { getComments } from '@/lib/comments';
 import { getReview } from '@/lib/reviews';
 import { getSessionUser } from '@/lib/session';
 import ReviewView from './ReviewView';
+import { reviewMetadata } from '@/lib/seo';
+
+export const generateMetadata = async ({ params }: { params: Promise<{ id: string }> }) => reviewMetadata((await params).id);
 
 interface ReviewPageProps {
     params: Promise<{ id: string }>;

@@ -7,7 +7,7 @@ import '@/styles/status-page.css';
 import '@/styles/forms.css';
 
 // El enlace lleva el token: que no se lo lleven otras webs ni los buscadores
-export const metadata: Metadata = { referrer: 'no-referrer', robots: { index: false } };
+export const metadata: Metadata = { title: 'Recupera tu cuenta', referrer: 'no-referrer', robots: { index: false } };
 
 type SearchParams = Promise<{ token?: string | string[] }>;
 

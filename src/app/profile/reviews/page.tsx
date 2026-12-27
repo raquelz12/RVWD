@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import './reviews.css';
 import { Suspense } from 'react';
 import Link from 'next/link';
@@ -7,6 +8,9 @@ import { requireMember } from '@/lib/session';
 import { toReviewCard } from '../../lib/reviewCard';
 import { readReviewPage, REVIEWS_PER_PAGE, type ReviewSearchParams } from '../../lib/reviewPages';
 import ReviewsList from './ReviewsList';
+import { NO_INDEX } from '@/lib/seo';
+
+export const metadata: Metadata = { title: 'Tus RVWs', robots: NO_INDEX };
 
 export default function ReviewsPage({ searchParams }: { searchParams: ReviewSearchParams }) {
     // Con cacheComponents, la sesión y la URL solo se conocen en runtime, así que van dentro de un Suspense

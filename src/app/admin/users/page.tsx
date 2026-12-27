@@ -3,6 +3,9 @@ import { USER_FILTERS, readFilter, readPageNumber, readSort, readText, type Admi
 import { USER_SORTS, countUsers, listUsers } from '@/lib/admin/users';
 import { requireAdmin } from '@/lib/session';
 import UsersView from './UsersView';
+import { adminMetadata } from '@/lib/seo';
+
+export const generateMetadata = adminMetadata('Usuarios');
 
 /** ?q=, ?estado=, ?rol=, ?sancion=, ?orden=reports-desc, ?page= */
 export default function AdminUsersPage({ searchParams }: { searchParams: AdminSearchParams }) {

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import MediaCard from '../../../components/MediaCard/MediaCard';
@@ -19,6 +20,9 @@ import { importFromMusicBrainz, searchMusic } from '@/lib/catalog/search';
 import { getSessionUser } from '@/lib/session';
 import { searchUsers } from '@/lib/users';
 import './search.css';
+import { NO_INDEX } from '@/lib/seo';
+
+export const metadata: Metadata = { title: 'Buscar', robots: NO_INDEX };
 
 type SearchParams = Promise<{ q?: string | string[]; tipo?: string | string[] }>;
 

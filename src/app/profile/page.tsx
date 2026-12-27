@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { canStoreAvatars } from '@/lib/avatars';
 import { requireMember } from '@/lib/session';
@@ -6,6 +7,9 @@ import { getTopSongs } from '@/lib/topSongs';
 import { getFollowCounts } from '@/lib/users';
 import { toReviewCard } from '../lib/reviewCard';
 import ProfileView from './ProfileView';
+import { NO_INDEX } from '@/lib/seo';
+
+export const metadata: Metadata = { title: 'Tu perfil', robots: NO_INDEX };
 
 /** Las RVWs que se enseñan aquí; el resto, en /profile/reviews */
 const PROFILE_REVIEWS = 2;

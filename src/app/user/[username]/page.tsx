@@ -3,6 +3,9 @@ import { getReviewsBy } from '@/lib/reviews';
 import { toReviewCard } from '../../lib/reviewCard';
 import { loadProfile, type UserParams } from './loadProfile';
 import UserProfile from './UserProfile';
+import { userMetadata } from '@/lib/seo';
+
+export const generateMetadata = userMetadata();
 
 /** Las RVWs que se enseñan aquí; el resto, en "Ver todas" */
 const PROFILE_REVIEWS = 2;

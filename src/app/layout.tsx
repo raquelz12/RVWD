@@ -8,11 +8,16 @@ import GlobalModals from "../../components/GlobalModal";
 import { ModalProvider } from "@/context/ModalContext";
 import RButton from "../../components/RButton/RButton";
 import SiteNotice from "../../components/SiteNotice/SiteNotice";
+import { SITE_URL } from "@/lib/seo";
 import { getSiteSettings } from "@/lib/siteSettings";
 
 export const metadata: Metadata = {
-  title: "RVWD",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "RVWD: reseña y descubre música", template: "%s · RVWD" },
   description: "Red social para compartir tus gustos musicales y descubrir nueva música",
+  // El título y la descripción de las vistas previas son los de cada página
+  openGraph: { siteName: "RVWD", locale: "es_ES", type: "website" },
+  twitter: { card: "summary_large_image" },
 };
 
 // El botón «Continuar con Google» solo sale si están sus claves (ver .env.example)

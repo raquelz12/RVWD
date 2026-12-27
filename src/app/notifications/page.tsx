@@ -1,8 +1,12 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { getNotifications } from '@/lib/notifications';
 import { requireUser } from '@/lib/session';
 import { getFollowRequests } from '@/lib/users';
 import NotificationsView from './NotificationsView';
+import { NO_INDEX } from '@/lib/seo';
+
+export const metadata: Metadata = { title: 'Notificaciones', robots: NO_INDEX };
 
 const PER_BATCH = 30;
 const RECENT_MS = 30 * 24 * 60 * 60 * 1000;

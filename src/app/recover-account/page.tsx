@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { deletionDate } from '@/lib/accountDeletion';
@@ -8,6 +9,9 @@ import RecoverAccount from './RecoverAccount';
 import '@/styles/status-page.css';
 import '@/styles/forms.css';
 import './recover-account.css';
+import { NO_INDEX } from '@/lib/seo';
+
+export const metadata: Metadata = { title: 'Recupera tu cuenta', robots: NO_INDEX };
 
 /** A donde llega quien inicia sesión con una cuenta que ha eliminado hace menos de 30 días */
 export default function RecoverAccountPage() {

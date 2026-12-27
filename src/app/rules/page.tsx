@@ -1,9 +1,15 @@
+import type { Metadata } from 'next';
 import '@/styles/text-page.css';
 import './rules.css';
 import LegalText, { LegalInline } from '../../../components/LegalText/LegalText';
 import { AUTO_SUSPEND_DAYS, SANCTION_EXPIRY_DAYS } from '@/app/lib/adminModeration';
 import { getLegalPage } from '@/lib/legal';
 import RulesAccordion from './RulesAccordion';
+
+export const metadata: Metadata = {
+    title: 'Normas de la comunidad',
+    description: 'Qué se puede y qué no se puede hacer en RVWD, y qué pasa si alguien no cumple las normas.',
+};
 
 // Las normas y la información extra se editan desde Admin > Ajustes. Las sanciones no: son las reglas de src/app/lib/adminModeration.ts
 export default async function NormasPage() {

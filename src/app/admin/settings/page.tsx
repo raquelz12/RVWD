@@ -9,6 +9,9 @@ import { requireAdmin } from '@/lib/session';
 import { getSessions } from '@/lib/sessions';
 import { readSiteSettings } from '@/lib/siteSettings';
 import AdminSettingsView from './AdminSettingsView';
+import { adminMetadata } from '@/lib/seo';
+
+export const generateMetadata = adminMetadata('Ajustes');
 
 export default function AdminSettingsPage() {
     // Con cacheComponents, la sesión solo se conoce en runtime, así que va dentro de un Suspense

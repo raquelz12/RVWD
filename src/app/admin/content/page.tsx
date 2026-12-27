@@ -4,6 +4,9 @@ import { CONTENT_FILTERS, readFilter, readPageNumber, readSort, readText, type A
 import { CONTENT_SORTS, countContent, listContent } from '@/lib/admin/content';
 import { requireAdmin } from '@/lib/session';
 import ContentView from './ContentView';
+import { adminMetadata } from '@/lib/seo';
+
+export const generateMetadata = adminMetadata('Contenido');
 
 /** ?q= busca por autor, texto o música; ?review=id (desde la ficha de una RVW), solo sus comentarios */
 export default function AdminContentPage({ searchParams }: { searchParams: AdminSearchParams }) {
