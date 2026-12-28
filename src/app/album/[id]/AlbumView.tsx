@@ -2,6 +2,7 @@
 
 import { Fragment, ReactNode } from 'react';
 import Link from 'next/link';
+import ArtistNames from '../../../../components/ArtistNames/ArtistNames';
 import Button from '../../../../components/Button/Button';
 import Score from '../../../../components/Score/Score';
 import './album.css';
@@ -67,7 +68,7 @@ export default function AlbumView({ album }: { album: Album }) {
                         href={`/song/${song.id}`}
                         type="cancion"
                         title={song.name}
-                        artist={song.artist.name}
+                        artist={song.artistNames}
                         imageUrl={album.coverUrl}
                         score={song.score ?? undefined}
                         forceShowInfo={true}
@@ -88,7 +89,7 @@ export default function AlbumView({ album }: { album: Album }) {
     );
 
     const artistLink = (
-        <Link href={`/artist/${album.artist.id}`} className="album-artist">{album.artist.name}</Link>
+        <ArtistNames names={album.artistNames} artists={[album.artist, ...album.guests]} linkClassName="album-artist" className="album-artists" />
     );
 
     const scoreBlock = (
@@ -108,7 +109,7 @@ export default function AlbumView({ album }: { album: Album }) {
     );
 
     const rvwButton = !isAdmin && (
-        <Button variant="primary" className="rvw-action-btn" onClick={() => openAdd({ type: 'album', id: album.id, title: album.name, subtitle: album.artist.name, imageUrl: album.coverUrl })}>
+        <Button variant="primary" className="rvw-action-btn" onClick={() => openAdd({ type: 'album', id: album.id, title: album.name, subtitle: album.artistNames, imageUrl: album.coverUrl })}>
             <Rvw>RVW</Rvw>
         </Button>
     );

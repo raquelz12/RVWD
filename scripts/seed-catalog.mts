@@ -3,7 +3,7 @@
 // En seed-artists.json, "photo" es un archivo de Wikimedia Commons elegido a mano (en vez de la foto de Wikidata) y
 // "useCover" es no usar foto: se ve la portada de su último disco. Se aplican siempre.
 // Para volver a mirar los discos de todos (los nuevos que hayan salido): npm run catalog:seed -- --refresh
-import { and, inArray, isNull } from 'drizzle-orm';
+import { and, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { artist } from '@/db/schema';
 import { chunk, sleep } from '@/lib/catalog/http';
@@ -39,7 +39,7 @@ const missing = await setArtistPictures(choices);
 console.log(`Fotos elegidas: ${choices.size - missing.length} de ${choices.size}`, missing);
 
 const pending = await db
-    .select({ id: artist.id, mbid: artist.mbid, name: artist.name })
+    .select({ id: artist.id, mbid: sql<string>`${artist.mbid}`, name: artist.name })
     .from(artist)
     .where(and(inArray(artist.mbid, mbids), refresh ? undefined : isNull(artist.albumsSyncedAt)));
 let done = 0;

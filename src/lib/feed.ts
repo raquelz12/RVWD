@@ -134,6 +134,7 @@ export async function getNewReleases(userId: string): Promise<AlbumSummary[]> {
             name: album.name,
             coverUrl: album.coverUrl,
             releaseDate: album.releaseDate,
+            artistNames: sql<string>`coalesce(${album.credit}, ${artist.name})`,
             artistId: artist.id,
             artistName: artist.name,
             artistPicture,

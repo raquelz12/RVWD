@@ -78,7 +78,7 @@ export default function ArtistView({ artist }: { artist: Artist }) {
                         href={`/album/${album.id}`}
                         type={album.type}
                         title={album.name}
-                        artist={artist.name}
+                        artist={album.artistNames}
                         imageUrl={album.coverUrl}
                         score={album.score ?? undefined}
                         forceShowInfo={true}
@@ -97,7 +97,7 @@ export default function ArtistView({ artist }: { artist: Artist }) {
                         href={`/album/${single.id}`}
                         type={single.type}
                         title={single.name}
-                        artist={artist.name}
+                        artist={single.artistNames}
                         imageUrl={single.coverUrl}
                         score={single.score ?? undefined}
                         forceShowInfo={true}
@@ -116,9 +116,28 @@ export default function ArtistView({ artist }: { artist: Artist }) {
                         href={`/song/${song.id}`}
                         type="cancion"
                         title={song.name}
-                        artist={artist.name}
+                        artist={song.artistNames}
                         imageUrl={song.coverUrl}
                         score={song.score ?? undefined}
+                        forceShowInfo={true}
+                        scoreType="white"
+                    />
+                ),
+            })),
+        },
+        {
+            key: 'collaborations',
+            title: 'Colaboraciones',
+            cards: artist.collaborations.map((item) => ({
+                key: item.id,
+                node: (
+                    <MediaCard
+                        href={item.type === 'cancion' ? `/song/${item.id}` : `/album/${item.id}`}
+                        type={item.type}
+                        title={item.name}
+                        artist={item.artistNames}
+                        imageUrl={item.coverUrl}
+                        score={item.score ?? undefined}
                         forceShowInfo={true}
                         scoreType="white"
                     />

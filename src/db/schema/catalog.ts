@@ -18,8 +18,8 @@ export const albumType = pgEnum('album_type', ['album', 'ep', 'single']);
 
 export const artist = pgTable('artist', {
     id: id(),
-    /** Id de MusicBrainz */
-    mbid: text().notNull().unique(),
+    /** Id de MusicBrainz; null = solo está en iTunes */
+    mbid: text().unique(),
     name: text().notNull(),
     /** Para distinguir a los que se llaman igual ("Spanish singer"). Lo escribe MusicBrainz, en inglés */
     disambiguation: text(),
@@ -35,14 +35,17 @@ export const artist = pgTable('artist', {
     createdAt: createdAt(),
     /** Última vez que se refrescó desde MusicBrainz */
     updatedAt: updatedAt(),
-}, (t) => [index().on(t.name)]);
+}, (t) => [index().on(t.name), check('artist_source', sql`${t.mbid} is not null or ${t.itunesId} is not null`)]);
 
 export const album = pgTable('album', {
     id: id(),
     /** Id del release group de MusicBrainz; null = solo está en iTunes */
     mbid: text().unique(),
     itunesId: text().unique(),
+    /** El principal. Los demás, en albumArtist */
     artistId: text().notNull().references(() => artist.id, { onDelete: 'cascade' }),
+    /** Los nombres de todos ("CA7RIEL & Paco Amoroso"); null = solo el principal */
+    credit: text(),
     name: text().notNull(),
     type: albumType().notNull().default('album'),
     coverUrl: text(),
@@ -63,8 +66,10 @@ export const song = pgTable('song', {
     /** Id de la grabación (recording) de MusicBrainz; null = solo está en iTunes */
     mbid: text().unique(),
     itunesId: text().unique(),
-    /** Solo el artista principal (los feat. no se guardan de momento) */
+    /** El principal. Los demás, en songArtist */
     artistId: text().notNull().references(() => artist.id, { onDelete: 'cascade' }),
+    /** Los nombres de todos ("Jon Z & FANTA ROSARIO"); null = solo el principal */
+    credit: text(),
     /** El disco con el que se enseña. Puede estar en más: ver albumSong */
     albumId: text().references(() => album.id, { onDelete: 'set null' }),
     name: text().notNull(),
@@ -85,6 +90,19 @@ export const albumSong = pgTable('album_song', {
     songId: text().notNull().references(() => song.id, { onDelete: 'cascade' }),
     position: integer().notNull(),
 }, (t) => [primaryKey({ columns: [t.albumId, t.songId] }), index().on(t.songId)]);
+
+// Los otros artistas de un disco o de una canción, sin el principal. Solo los que se sabe seguro quiénes son:
+// los demás están únicamente en el texto de credit
+
+export const albumArtist = pgTable('album_artist', {
+    albumId: text().notNull().references(() => album.id, { onDelete: 'cascade' }),
+    artistId: text().notNull().references(() => artist.id, { onDelete: 'cascade' }),
+}, (t) => [primaryKey({ columns: [t.albumId, t.artistId] }), index().on(t.artistId)]);
+
+export const songArtist = pgTable('song_artist', {
+    songId: text().notNull().references(() => song.id, { onDelete: 'cascade' }),
+    artistId: text().notNull().references(() => artist.id, { onDelete: 'cascade' }),
+}, (t) => [primaryKey({ columns: [t.songId, t.artistId] }), index().on(t.artistId)]);
 
 /** Turno para llamar a una API externa con límite: así lo comparten todas las copias de la web */
 export const apiSlot = pgTable('api_slot', {

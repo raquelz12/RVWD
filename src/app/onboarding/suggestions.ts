@@ -35,7 +35,7 @@ export async function getSuggestions(): Promise<{ artists: MusicPick[]; songs: M
     ]);
     return {
         artists: artists
-            .sort((a, b) => SUGGESTED_ARTISTS.indexOf(a.mbid) - SUGGESTED_ARTISTS.indexOf(b.mbid))
+            .sort((a, b) => SUGGESTED_ARTISTS.indexOf(a.mbid ?? '') - SUGGESTED_ARTISTS.indexOf(b.mbid ?? ''))
             .map(({ id, title, imageUrl }) => ({ id, title, subtitle: 'Artista', imageUrl: toArtistPictureUrl(imageUrl) })),
         songs: songs.map((s) => ({ ...s, imageUrl: toCoverUrl(s.imageUrl) })),
     };

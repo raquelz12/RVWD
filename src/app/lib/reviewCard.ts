@@ -84,7 +84,7 @@ export const toEditable = (review: Review): EditableReview => ({
         type: review.target.type,
         id: review.target.id,
         title: review.target.name,
-        subtitle: review.target.artist?.name ?? 'Artista',
+        subtitle: review.target.artistNames ?? 'Artista',
         imageUrl: review.target.imageUrl,
     },
 });

@@ -4,8 +4,8 @@ import 'server-only';
 import { cache } from 'react';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { album, albumSong, artist, artistFollow, song } from '@/db/schema';
-import type { Album, AlbumSummary, Artist, ArtistSummary, MediaType, Song, SongSummary } from '@/types/music';
+import { album, albumArtist, albumSong, artist, artistFollow, song, songArtist } from '@/db/schema';
+import type { Album, AlbumSummary, Artist, ArtistSummary, Collaboration, MediaType, Song, SongSummary } from '@/types/music';
 import { artistPicture, toArtistPictureUrl } from './catalog/artistPicture';
 import { toCoverUrl } from './catalog/coverUrl';
 import { BusyError } from './catalog/http';
@@ -33,6 +33,10 @@ const countIn = (table: string, column: string, owner: string) => sql<number>`(
 
 const albumScore = average('album_id', 'album');
 const songScore = average('song_id', 'song');
+
+/** Los nombres de todos sus artistas */
+const albumArtists = sql<string>`coalesce(${album.credit}, ${artist.name})`;
+const songArtists = sql<string>`coalesce(${song.credit}, ${artist.name})`;
 
 const toArtistSummary = (row: { id: string; name: string; pictureUrl: string | null }): ArtistSummary => ({
     id: row.id,
@@ -77,25 +81,59 @@ async function getTopAlbums(owner: ArtistSummary, types: ('album' | 'ep' | 'sing
             name: album.name,
             coverUrl: album.coverUrl,
             releaseDate: album.releaseDate,
+            credit: album.credit,
             score: albumScore,
         })
         .from(album)
         .where(and(eq(album.artistId, owner.id), inArray(album.type, types), isUniqueAlbum))
         .orderBy(sql`${albumScore} desc nulls last`, sql`${album.releaseDate} desc nulls last`)
         .limit(TOP);
-    return rows.map((row) => ({ ...row, coverUrl: toCoverUrl(row.coverUrl), artist: owner }));
+    return rows.map(({ credit, ...row }) => ({ ...row, coverUrl: toCoverUrl(row.coverUrl), artist: owner, artistNames: credit ?? owner.name }));
+}
+
+/** Lo que hace con otros. Un single solo sale si no tenemos su canción */
+async function getCollaborations(artistId: string): Promise<Collaboration[]> {
+    const [songs, albums] = await Promise.all([
+        db
+            .select({ id: song.id, type: sql<'cancion'>`'cancion'`, name: song.name, coverUrl: album.coverUrl, score: songScore, artistNames: songArtists, day: song.releaseDate })
+            .from(songArtist)
+            .innerJoin(song, eq(song.id, songArtist.songId))
+            .innerJoin(artist, eq(artist.id, song.artistId))
+            .leftJoin(album, eq(album.id, song.albumId))
+            .where(eq(songArtist.artistId, artistId))
+            .orderBy(sql`${songScore} desc nulls last`, sql`${song.releaseDate} desc nulls last`, song.id)
+            .limit(TOP),
+        db
+            .select({ id: album.id, type: album.type, name: album.name, coverUrl: album.coverUrl, score: albumScore, artistNames: albumArtists, day: album.releaseDate })
+            .from(albumArtist)
+            .innerJoin(album, eq(album.id, albumArtist.albumId))
+            .innerJoin(artist, eq(artist.id, album.artistId))
+            .where(and(
+                eq(albumArtist.artistId, artistId),
+                isUniqueAlbum,
+                sql`(album.type <> 'single' or not exists (
+                    select 1 from song s where s.artist_id = album.artist_id and (s.album_id = album.id or lower(s.name) = lower(album.name))
+                ))`,
+            ))
+            .orderBy(sql`${albumScore} desc nulls last`, sql`${album.releaseDate} desc nulls last`, album.id)
+            .limit(TOP),
+    ]);
+    return [...songs, ...albums]
+        .sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || (b.day ?? '').localeCompare(a.day ?? ''))
+        .slice(0, TOP)
+        .map(({ id, type, name, coverUrl, score, artistNames }) => ({ id, type, name, coverUrl: toCoverUrl(coverUrl), score, artistNames }));
 }
 
 async function getTopSongs(owner: ArtistSummary): Promise<SongSummary[]> {
     const rows = await db
-        .select({ id: song.id, name: song.name, coverUrl: album.coverUrl, score: songScore })
+        .select({ id: song.id, name: song.name, credit: song.credit, coverUrl: album.coverUrl, score: songScore })
         .from(song)
         .leftJoin(album, eq(album.id, song.albumId))
         .leftJoin(albumSong, and(eq(albumSong.albumId, song.albumId), eq(albumSong.songId, song.id)))
         .where(eq(song.artistId, owner.id))
         .orderBy(sql`${songScore} desc nulls last`, sql`${song.releaseDate} desc nulls last`, asc(albumSong.position))
         .limit(TOP);
-    return rows.map((row) => ({ ...row, coverUrl: toCoverUrl(row.coverUrl), artist: owner }));
+    return rows.map(({ credit, ...row }) => ({ ...row, coverUrl: toCoverUrl(row.coverUrl), artist: owner, artistNames: credit ?? owner.name }));
 }
 
 export const getArtistDetails = cache(async (id: string): Promise<Artist | null> => {
@@ -116,13 +154,14 @@ export const getArtistDetails = cache(async (id: string): Promise<Artist | null>
         .from(artist)
         .where(eq(artist.id, id));
     if (!row) return null;
-    if (!row.albumsSyncedAt || !row.itunesSyncedAt) await trySync(() => completeArtist(row));
+    if ((row.mbid && !row.albumsSyncedAt) || !row.itunesSyncedAt) await trySync(() => completeArtist(row));
 
     const summary = toArtistSummary(row);
-    const [albums, singles, songs, [picture], topRvws, isFaved, follow] = await Promise.all([
+    const [albums, singles, songs, collaborations, [picture], topRvws, isFaved, follow] = await Promise.all([
         getTopAlbums(summary, ['album', 'ep']),
         getTopAlbums(summary, ['single']),
         getTopSongs(summary),
+        getCollaborations(id),
         // Aparte y no arriba: sin foto se enseña una portada, y sus discos pueden acabar de llegar
         db.select({ url: artistPicture }).from(artist).where(eq(artist.id, id)),
         getTopRvws('artista', id),
@@ -139,6 +178,7 @@ export const getArtistDetails = cache(async (id: string): Promise<Artist | null>
         albums,
         singles,
         songs,
+        collaborations,
         viewer: { isFaved, ...follow },
         topRvws,
     };
@@ -163,6 +203,7 @@ export const getAlbumDetails = cache(async (id: string): Promise<Album | null> =
             name: album.name,
             coverUrl: album.coverUrl,
             songsSyncedAt: album.songsSyncedAt,
+            artistNames: albumArtists,
             score: albumScore,
             favs: countIn('fav_album', 'album_id', 'album'),
             rvws: reviewCount('album_id', 'album'),
@@ -179,6 +220,7 @@ export const getAlbumDetails = cache(async (id: string): Promise<Album | null> =
             id: song.id,
             name: song.name,
             durationMs: song.durationMs,
+            artistNames: songArtists,
             score: songScore,
             artist: { id: artist.id, name: artist.name, pictureUrl: artistPicture },
         })
@@ -200,7 +242,13 @@ export const getAlbumDetails = cache(async (id: string): Promise<Album | null> =
             rvws: row.rvws,
         },
         artist: toArtistSummary(row.artist),
-        songs: songs.map((s) => ({ id: s.id, name: s.name, coverUrl, score: s.score, durationMs: s.durationMs, artist: toArtistSummary(s.artist) })),
+        artistNames: row.artistNames,
+        guests: await db
+            .select({ id: artist.id, name: artist.name })
+            .from(albumArtist)
+            .innerJoin(artist, eq(artist.id, albumArtist.artistId))
+            .where(eq(albumArtist.albumId, id)),
+        songs: songs.map((s) => ({ id: s.id, name: s.name, coverUrl, score: s.score, durationMs: s.durationMs, artist: toArtistSummary(s.artist), artistNames: s.artistNames })),
         songsUnavailable: !hasSongs,
         viewer: { isFaved: await getIsFaved('album', id) },
         topRvws: await getTopRvws('album', id),
@@ -214,11 +262,12 @@ export const getSongDetails = cache(async (id: string): Promise<Song | null> => 
             name: song.name,
             durationMs: song.durationMs,
             releaseDate: song.releaseDate,
+            artistNames: songArtists,
             score: songScore,
             favs: countIn('fav_song', 'song_id', 'song'),
             rvws: reviewCount('song_id', 'song'),
             artist: { id: artist.id, name: artist.name, pictureUrl: artistPicture },
-            album: { id: album.id, type: album.type, name: album.name, coverUrl: album.coverUrl, releaseDate: album.releaseDate },
+            album: { id: album.id, type: album.type, name: album.name, coverUrl: album.coverUrl, releaseDate: album.releaseDate, credit: album.credit },
             albumScore,
         })
         .from(song)
@@ -236,7 +285,16 @@ export const getSongDetails = cache(async (id: string): Promise<Song | null> => 
         score: row.score,
         stats: { minutes: Math.round((row.durationMs ?? 0) / 6_000) / 10, favs: row.favs, rvws: row.rvws },
         artist: summary,
-        album: row.album && { ...row.album, coverUrl, score: row.albumScore, artist: summary },
+        artistNames: row.artistNames,
+        guests: await db
+            .select({ id: artist.id, name: artist.name })
+            .from(songArtist)
+            .innerJoin(artist, eq(artist.id, songArtist.artistId))
+            .where(eq(songArtist.songId, id)),
+        album: row.album && {
+            id: row.album.id, type: row.album.type, name: row.album.name, releaseDate: row.album.releaseDate,
+            coverUrl, score: row.albumScore, artist: summary, artistNames: row.album.credit ?? summary.name,
+        },
         viewer: { isFaved: await getIsFaved('cancion', id) },
         topRvws: await getTopRvws('cancion', id),
     };

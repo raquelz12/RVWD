@@ -15,7 +15,7 @@ import { artistPicture, toArtistPictureUrl } from './artistPicture';
 import { toCoverUrl } from './coverUrl';
 import { BusyError, sleep } from './http';
 import { searchAlbums, searchArtists, searchSongs } from './musicbrainz';
-import { completeArtist, saveFoundAlbums, saveFoundArtists, saveFoundSongs } from './store';
+import { completeArtist, saveFoundAlbums, saveFoundArtists, saveFoundSongs, syncArtistAlbums } from './store';
 import { isUniqueAlbum } from './uniqueAlbum';
 
 export type MusicType = 'canciones' | 'albumes' | 'artistas';
@@ -34,7 +34,7 @@ const NOTHING: FoundIds = { canciones: [], albumes: [], artistas: [] };
 const MAX_WORDS = 8;
 
 /** Pasado este tiempo, al buscar a un artista se vuelve a mirar si tiene algo nuevo */
-const isOutdated = sql<boolean>`(${artist.albumsSyncedAt} is null or ${artist.itunesSyncedAt} is null or ${artist.itunesSyncedAt} < now() - interval '7 days')`;
+const isOutdated = sql<boolean>`((${artist.mbid} is not null and ${artist.albumsSyncedAt} is null) or ${artist.itunesSyncedAt} is null or ${artist.itunesSyncedAt} < now() - interval '7 days')`;
 
 const hasWords = (text: SQL, words: string[]) => and(...words.map((word) => sql`strpos(${text}, ${word}) > 0`));
 
@@ -67,13 +67,16 @@ export async function searchMusic(rawQuery: string, limit: number, found: FoundI
     const artistName = foldedText(artist.name);
     const albumName = foldedText(album.name);
     const songName = foldedText(song.name);
+    // Los nombres de todos, no solo el del principal
+    const songArtists = sql<string>`coalesce(${song.credit}, ${artist.name})`;
+    const albumArtists = sql<string>`coalesce(${album.credit}, ${artist.name})`;
     const artistRank = rankOf(artistName, query);
     const albumRank = rankOf(albumName, query);
     const songRank = rankOf(songName, query);
 
-    const matchesAlbum = or(hasWords(sql`(${albumName} || ' ' || ${artistName})`, words), isFound(album.id, found.albumes));
+    const matchesAlbum = or(hasWords(sql`(${albumName} || ' ' || ${artistName} || ' ' || ${foldedText(albumArtists)})`, words), isFound(album.id, found.albumes));
     const findAlbums = (where: SQL | undefined) => db
-        .select({ id: album.id, name: album.name, type: album.type, artist: artist.name, imageUrl: album.coverUrl, rank: albumRank })
+        .select({ id: album.id, name: album.name, type: album.type, artist: albumArtists, imageUrl: album.coverUrl, rank: albumRank })
         .from(album)
         .innerJoin(artist, eq(artist.id, album.artistId))
         .where(and(matchesAlbum, isUniqueAlbum, where))
@@ -86,11 +89,11 @@ export async function searchMusic(rawQuery: string, limit: number, found: FoundI
 
     const [songs, albums, singles, artists] = await Promise.all([
         db
-            .select({ id: song.id, name: song.name, artist: artist.name, imageUrl: album.coverUrl, rank: songRank })
+            .select({ id: song.id, name: song.name, artist: songArtists, imageUrl: album.coverUrl, rank: songRank })
             .from(song)
             .innerJoin(artist, eq(artist.id, song.artistId))
             .leftJoin(album, eq(album.id, song.albumId))
-            .where(or(hasWords(sql`(${songName} || ' ' || ${artistName})`, words), isFound(song.id, found.canciones)))
+            .where(or(hasWords(sql`(${songName} || ' ' || ${artistName} || ' ' || ${foldedText(songArtists)})`, words), isFound(song.id, found.canciones)))
             .orderBy(songRank, ...foundFirst(song.id, found.canciones), sql`${song.releaseDate} desc nulls last`, song.id)
             .limit(limit),
         findAlbums(ne(album.type, 'single')),
@@ -169,6 +172,14 @@ function importOnce(type: MusicType, words: string): Promise<string[]> {
     return task;
 }
 
+/** Uno que solo estaba en iTunes: se mira si ya está en MusicBrainz, y entonces se trae también lo de allí */
+async function completeItunesOnly(id: string, rawQuery: string): Promise<void> {
+    await completeArtist({ id, mbid: null, albumsSyncedAt: null });
+    await importOnce('artistas', toWords(rawQuery).slice(0, MAX_WORDS).join(' '));
+    const [target] = await db.select({ mbid: artist.mbid }).from(artist).where(eq(artist.id, id));
+    if (target?.mbid) await syncArtistAlbums([{ id, mbid: target.mbid }]);
+}
+
 /** Trae la discografía de los artistas que se llaman justo como lo buscado */
 async function completeSearched(rawQuery: string): Promise<void> {
     const query = fold(rawQuery.trim()).replace(/\s+/g, ' ');
@@ -180,7 +191,7 @@ async function completeSearched(rawQuery: string): Promise<void> {
         .orderBy(sql`${artist.itunesSyncedAt} asc nulls first`, artist.id)
         .limit(MAX_COMPLETED);
     for (const target of targets) {
-        const task = completing.get(target.id) ?? completeArtist(target).finally(() => completing.delete(target.id));
+        const task = completing.get(target.id) ?? (target.mbid ? completeArtist(target) : completeItunesOnly(target.id, rawQuery)).finally(() => completing.delete(target.id));
         completing.set(target.id, task);
         await task;
     }

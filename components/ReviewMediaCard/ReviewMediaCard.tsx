@@ -10,7 +10,7 @@ export default function ReviewMediaCard({ review }: { review: ReviewSummary }) {
             href={`/reviews/${review.id}`}
             type={target.type}
             title={target.name}
-            artist={target.artist?.name ?? target.name}
+            artist={target.artistNames ?? target.name}
             imageUrl={target.imageUrl}
             userName={authorName(review.author)}
             userPicture={review.author?.pictureUrl ?? '/default-avatar.svg'}
