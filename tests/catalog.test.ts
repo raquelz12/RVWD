@@ -138,6 +138,25 @@ describe('completar con iTunes', () => {
         expect(saved.itunesSyncedAt).not.toBeNull();
     });
 
+    it('reconoce los singles y EPs con algo detrás, y corrige los ya guardados sin cambiar su id', async () => {
+        const id = newId();
+        const who = await createArtist({ itunesId: String(id) });
+        const single = release(id, 'COMBI CHINA - Single (On The Radar)', ['COMBI CHINA - On The Radar']);
+        const [old] = await db.insert(album).values({ itunesId: String(single.collectionId), artistId: who.id, name: 'COMBI CHINA - Single (On The Radar)', type: 'album' }).returning();
+        fakeOutside({ releases: [
+            single,
+            release(id, 'Verano - EP [Volumen 1]', ['Uno']),
+            // No es el tipo: es parte del nombre
+            release(id, 'Vida - Single Malt', ['Dos']),
+        ] });
+        await syncItunes(who.id);
+        const saved = await albumsOf(who.id);
+        expect(saved.map((a) => [a.name, a.type])).toEqual([
+            ['COMBI CHINA (On The Radar)', 'single'], ['Verano [Volumen 1]', 'ep'], ['Vida - Single Malt', 'album'],
+        ]);
+        expect(saved[0].id).toBe(old.id);
+    });
+
     it('las canciones de un disco que solo está en iTunes, en orden', async () => {
         const who = await createArtist();
         const id = newId();
