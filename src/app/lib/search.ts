@@ -61,7 +61,7 @@ export const SHORT_QUERY_HINT = `Escribe al menos ${MIN_QUERY_LENGTH} letras`;
 /** Lo que contesta /api/search/music */
 export interface MusicSearchResponse {
     items: MusicPick[];
-    /** false si MusicBrainz no ha contestado a tiempo */
+    /** false si MusicBrainz o iTunes no han contestado a tiempo */
     isComplete: boolean;
 }
 

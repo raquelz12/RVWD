@@ -9,6 +9,9 @@ const TIMEOUT_MS = 10_000;
 export const apiFetch = (url: string, init: RequestInit = {}, timeoutMs = TIMEOUT_MS) =>
     fetch(url, { ...init, headers: { 'User-Agent': USER_AGENT, ...init.headers }, signal: AbortSignal.timeout(timeoutMs) });
 
+/** La fuente no contesta o ya se le ha preguntado demasiado. Se puede volver a intentar más tarde */
+export class BusyError extends Error {}
+
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function chunk<T>(items: T[], size: number): T[][] {

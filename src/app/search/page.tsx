@@ -16,7 +16,7 @@ import {
     type SearchResultsByType,
     type SearchType,
 } from '../lib/search';
-import { importFromMusicBrainz, searchMusic } from '@/lib/catalog/search';
+import { importMusic, searchMusic } from '@/lib/catalog/search';
 import { getSessionUser } from '@/lib/session';
 import { searchUsers } from '@/lib/users';
 import './search.css';
@@ -32,7 +32,7 @@ const SECTION_LIMIT = 4;
 /** Resultados como mucho de cada tipo: si hay más, se afina escribiendo más palabras */
 const MAX_RESULTS = 48;
 
-/** Cómo va la búsqueda en MusicBrainz */
+/** Cómo va la búsqueda en MusicBrainz e iTunes */
 type OutsideSearch = 'buscando' | 'terminada' | 'fallida';
 
 export default function SearchPage({ searchParams }: { searchParams: SearchParams }) {
@@ -65,26 +65,34 @@ async function SearchContent({ searchParams }: { searchParams: SearchParams }) {
         );
     }
 
-    const [{ hits, isExact }, users] = await Promise.all([
+    const [{ hits, isExact, isIncomplete }, users] = await Promise.all([
         searchMusic(query, MAX_RESULTS + 1),
         searchUsers(query, MAX_RESULTS + 1),
     ]);
     const results = { ...hits, usuarios: users };
-    if (isExact) return <Results query={query} type={type} results={results} outside="terminada" />;
-    // Primero lo que ya tenemos; cuando contesta MusicBrainz se cambia por la lista completa
+    if (isExact && !isIncomplete) return <Results query={query} type={type} results={results} outside="terminada" />;
+    // Primero lo que ya tenemos; cuando contestan fuera se cambia por la lista completa
     return (
         <Suspense
             key={`${type}-${query}`}
             fallback={<Results query={query} type={type} results={results} outside="buscando" />}
         >
-            <OutsideResults query={query} type={type} users={users} />
+            <OutsideResults query={query} type={type} users={users} hasArtist={isExact} />
         </Suspense>
     );
 }
 
-async function OutsideResults({ query, type, users }: { query: string; type: SearchType | null; users: SearchHit[] }) {
+interface OutsideResultsProps {
+    query: string;
+    type: SearchType | null;
+    users: SearchHit[];
+    /** Ya está el artista buscado: solo falta completar su discografía */
+    hasArtist: boolean;
+}
+
+async function OutsideResults({ query, type, users, hasArtist }: OutsideResultsProps) {
     const me = await getSessionUser();
-    const { found, isComplete } = await importFromMusicBrainz(query, me?.id ?? null);
+    const { found, isComplete } = await importMusic(query, me?.id ?? null, hasArtist ? [] : undefined);
     const { hits } = await searchMusic(query, MAX_RESULTS + 1, found);
     return <Results query={query} type={type} results={{ ...hits, usuarios: users }} outside={isComplete ? 'terminada' : 'fallida'} />;
 }

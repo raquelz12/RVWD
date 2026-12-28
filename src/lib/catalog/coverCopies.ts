@@ -40,8 +40,8 @@ export async function copyCovers(albumIds: string[]): Promise<void> {
     }
 }
 
-async function copyCover({ id, mbid, coverUrl }: { id: string; mbid: string; coverUrl: string | null }, folder: string): Promise<void> {
-    if (!coverUrl) return;
+async function copyCover({ id, mbid, coverUrl }: { id: string; mbid: string | null; coverUrl: string | null }, folder: string): Promise<void> {
+    if (!coverUrl || !mbid) return;
     try {
         const response = await apiFetch(coverUrl);
         const type = response.headers.get('content-type') ?? '';
