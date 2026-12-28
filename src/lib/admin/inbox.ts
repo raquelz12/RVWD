@@ -1,6 +1,6 @@
 // Leer la Bandeja para el panel de admin. Quien llama comprueba que es admin. Solo para el servidor.
 import 'server-only';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import type { AdminPage, Sort } from '@/app/lib/adminLists';
 import type { AdminPerson } from '@/app/lib/adminModeration';
@@ -53,7 +53,8 @@ const toRow = (row: MessageRow): InboxRow => ({
     createdAt: row.created, user: toPerson(row),
 });
 
-const isOpen = sql`m.status not in ('resuelto', 'implementado', 'descartado')`;
+const isOpenStatus = (status: SQL) => sql`${status} not in ('resuelto', 'implementado', 'descartado')`;
+const isOpen = isOpenStatus(sql`m.status`);
 
 export interface InboxFilters {
     q: string;
@@ -87,22 +88,17 @@ export const listInbox = ({ q, type, estado, categoria, fecha, sort, page }: Inb
             categoria ? sql`m.category = ${categoria}` : null,
             dateFilter(sql`m.created_at`, fecha),
         ]),
+        marked: sql`not m.read`,
         orderBy: sql`m.created_at ${direction(sort.dir)}, m.id`,
         page,
     }, toRow);
 
-export interface InboxCounts {
-    total: number;
-    unread: Record<InboxType, number>;
-}
-
-export async function countInbox(): Promise<InboxCounts> {
-    const { rows } = await db.execute<{ total: number; contact: number; suggestion: number }>(sql`
-        select count(*)::int as total,
-            (count(*) filter (where not read and type = 'contacto'))::int as contact,
-            (count(*) filter (where not read and type = 'sugerencia'))::int as suggestion
-        from inbox_message`);
-    return { total: rows[0].total, unread: { contacto: rows[0].contact, sugerencia: rows[0].suggestion } };
+/** Los abiertos sin leer: lo que queda pendiente, con cualquier filtro */
+export async function countUnreadInbox(): Promise<Record<InboxType, number>> {
+    const { rows } = await db.execute<Record<InboxType, number>>(sql`
+        select (count(*) filter (where m.type = 'contacto'))::int as contacto, (count(*) filter (where m.type = 'sugerencia'))::int as sugerencia
+        from inbox_message m where not m.read and ${isOpen}`);
+    return rows[0];
 }
 
 /** Las últimas sin terminar, para el dashboard */
@@ -116,8 +112,8 @@ export async function getInboxMessage(id: string, adminId: string): Promise<Inbo
     const [found, entries] = await Promise.all([
         db.execute<MessageRow & { next_id: string | null }>(sql`
             select ${columns},
-                -- El siguiente sin leer más antiguo y, si no quedan, vuelta a empezar
-                (select o.id from inbox_message o where not o.read and o.id <> m.id
+                -- El siguiente abierto sin leer más antiguo y, si no quedan, vuelta a empezar
+                (select o.id from inbox_message o where not o.read and ${isOpenStatus(sql`o.status`)} and o.id <> m.id
                     order by (o.created_at, o.id) < (m.created_at, m.id) desc, o.created_at desc, o.id desc limit 1) as next_id
             from ${from} where m.id = ${id}`),
         db.execute<{ id: string; kind: InboxEntry['kind']; admin_id: string | null; username: string | null; text: string; day: string }>(sql`

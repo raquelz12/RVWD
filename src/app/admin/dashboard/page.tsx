@@ -2,8 +2,8 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/session';
 import { BarChart, StatCard } from '../stats/charts';
-import { countInbox, getOpenSuggestions } from '@/lib/admin/inbox';
-import { countReports, getPendingReports } from '@/lib/admin/reports';
+import { countUnreadInbox, getOpenSuggestions } from '@/lib/admin/inbox';
+import { countPendingReports, getPendingReports } from '@/lib/admin/reports';
 import { getNewUsers } from '@/lib/admin/stats';
 import { PERIODS } from '@/app/lib/stats';
 import { REASON_LABEL, TARGET_LABEL } from '@/app/lib/adminModeration';
@@ -31,8 +31,8 @@ export default function AdminDashboard() {
 async function Dashboard() {
     // Además del layout: sin esto, el contenido llegaría en el HTML aunque se viera el 404
     const admin = await requireAdmin();
-    const [{ pending }, pendingReports, { unread }, openSuggestions, newUsers] = await Promise.all([
-        countReports(), getPendingReports(MAX_ROWS), countInbox(), getOpenSuggestions(MAX_ROWS), getNewUsers('7d'),
+    const [pending, pendingReports, unread, openSuggestions, newUsers] = await Promise.all([
+        countPendingReports(), getPendingReports(MAX_ROWS), countUnreadInbox(), getOpenSuggestions(MAX_ROWS), getNewUsers('7d'),
     ]);
 
     const comparedTo = PERIODS.find((p) => p.value === '7d')!.previous;

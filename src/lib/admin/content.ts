@@ -141,16 +141,10 @@ export const listContent = ({ q, estado, denuncias, tipo, fecha, review, sort, p
             review ? sql`item.review_id = ${review}` : null,
             dateFilter(sql`item.created_at`, fecha),
         ]),
+        marked: REPORTS_FILTER.pendientes,
         orderBy: sql`${SORT_COLUMN[sort.key]} ${direction(sort.dir)}, item.created_at desc, item.id`,
         page,
     }, toRow);
-
-export async function countContent(): Promise<{ total: number; withPending: number }> {
-    const { rows } = await db.execute<{ total: number; with_pending: number }>(sql`
-        select (select count(*) from review)::int + (select count(*) from comment where text <> '')::int as total,
-            (select count(distinct coalesce(review_id, comment_id))::int from report where status = 'en_revision') as with_pending`);
-    return { total: rows[0].total, withPending: rows[0].with_pending };
-}
 
 export async function getAdminContent(id: string, adminId: string): Promise<AdminContentDetail | null> {
     const { rows } = await db.execute<ItemRow & {

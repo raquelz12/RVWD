@@ -68,8 +68,10 @@ export const readPageNumber = (value: string | string[] | undefined) =>
 /** Una página de un listado */
 export interface AdminPage<T> {
     rows: T[];
-    /** Con los filtros puestos */
+    /** Con los filtros puestos, contando todas las páginas */
     count: number;
+    /** De esos, los que hay que mirar: sin leer, nuevas o con denuncias pendientes. En usuarios no hay */
+    marked: number;
     page: number;
     totalPages: number;
 }

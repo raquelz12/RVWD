@@ -31,8 +31,8 @@ const EMPTY = (
 
 const nameOf = (report: AdminReportRow) => report.user?.name ?? DELETED_USER;
 
-export default function ReportsView({ rows, count, page, totalPages, filters, total, unseen }: AdminPage<AdminReportRow> & {
-    filters: ReportFilters; total: number; unseen: number;
+export default function ReportsView({ rows, count, marked, page, totalPages, filters }: AdminPage<AdminReportRow> & {
+    filters: ReportFilters;
 }) {
     const { run, error } = useAdminAction();
     const { sort } = filters;
@@ -69,8 +69,8 @@ export default function ReportsView({ rows, count, page, totalPages, filters, to
             <header className="admin-list-header">
                 <h1 className="page-title">Denuncias</h1>
                 <p>
-                    {total} {total === 1 ? 'denuncia' : 'denuncias'} en total
-                    {unseen > 0 && ` · ${unseen} ${unseen === 1 ? 'nueva' : 'nuevas'}`}
+                    {count} {count === 1 ? 'denuncia' : 'denuncias'} en total
+                    {marked > 0 && ` · ${marked} ${marked === 1 ? 'nueva' : 'nuevas'}`}
                 </p>
             </header>
             <ListToolbar

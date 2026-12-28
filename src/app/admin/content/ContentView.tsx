@@ -40,8 +40,8 @@ const EMPTY = (
 const hrefOf = (item: AdminContentRow) => `/admin/content/${encodeURIComponent(item.id)}`;
 const authorOf = (item: AdminContentRow) => item.author?.username ?? DELETED_USER;
 
-export default function ContentView({ rows, count, page, totalPages, filters, total, withPending }: AdminPage<AdminContentRow> & {
-    filters: ContentFilters; total: number; withPending: number;
+export default function ContentView({ rows, count, marked, page, totalPages, filters }: AdminPage<AdminContentRow> & {
+    filters: ContentFilters;
 }) {
     const { run, error } = useAdminAction();
     const [modal, setModal] = useState<{ action: ModerationAction; item: AdminContentRow } | null>(null);
@@ -94,8 +94,8 @@ export default function ContentView({ rows, count, page, totalPages, filters, to
             <header className="admin-list-header">
                 <h1 className="page-title">Contenido</h1>
                 <p>
-                    {total} {total === 1 ? 'publicación' : 'publicaciones'} en total
-                    {withPending > 0 && ` · ${withPending} con denuncias pendientes`}
+                    {count} {count === 1 ? 'publicación' : 'publicaciones'} en total
+                    {marked > 0 && ` · ${marked} con denuncias pendientes`}
                 </p>
             </header>
             <ListToolbar

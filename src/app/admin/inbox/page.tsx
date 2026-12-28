@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { DATE_OPTIONS } from '@/app/lib/adminFilters';
 import { readFilter, readPageNumber, readSort, readText, type AdminSearchParams } from '@/app/lib/adminLists';
 import { categoryFilter, isInboxType, statusFilter } from '@/app/lib/inbox';
-import { countInbox, listInbox } from '@/lib/admin/inbox';
+import { countUnreadInbox, listInbox } from '@/lib/admin/inbox';
 import { requireAdmin } from '@/lib/session';
 import InboxView from './InboxView';
 import { adminMetadata } from '@/lib/seo';
@@ -32,7 +32,7 @@ async function Inbox({ searchParams }: { searchParams: AdminSearchParams }) {
         sort: readSort(params.orden, ['date']),
         page: readPageNumber(params.page),
     };
-    const [list, counts] = await Promise.all([listInbox(filters), countInbox()]);
+    const [list, unread] = await Promise.all([listInbox(filters), countUnreadInbox()]);
     // key: al cambiar de pestaña se quita la selección
-    return <InboxView key={type ?? 'todo'} {...list} filters={filters} counts={counts} />;
+    return <InboxView key={type ?? 'todo'} {...list} filters={filters} unread={unread} />;
 }

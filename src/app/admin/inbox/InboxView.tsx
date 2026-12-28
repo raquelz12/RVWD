@@ -9,7 +9,7 @@ import type { AdminPage } from '@/app/lib/adminLists';
 import {
     OPEN, STATUSES, TYPE_LABEL, categoryFilter, categoryLabel, statusClass, statusFilter, statusLabel, type InboxStatus, type InboxType,
 } from '@/app/lib/inbox';
-import type { InboxCounts, InboxFilters, InboxRow } from '@/lib/admin/inbox';
+import type { InboxFilters, InboxRow } from '@/lib/admin/inbox';
 import ListToolbar from '../ListToolbar';
 import Pagination from '../Pagination';
 import SortHeader from '../SortHeader';
@@ -32,7 +32,11 @@ const SORT_OPTIONS = [
 
 const LONG_PRESS_MS = 500;
 
-export default function InboxView({ rows, count, page, totalPages, filters, counts }: AdminPage<InboxRow> & { filters: InboxFilters; counts: InboxCounts }) {
+export default function InboxView({ rows, count, marked, page, totalPages, filters, unread }: AdminPage<InboxRow> & {
+    filters: InboxFilters;
+    /** Los abiertos sin leer, con cualquier filtro */
+    unread: Record<InboxType, number>;
+}) {
     const { run, pending, error } = useAdminAction();
     const { setParams } = useListParams();
     const { type, sort } = filters;
@@ -54,7 +58,7 @@ export default function InboxView({ rows, count, page, totalPages, filters, coun
         if (longPressTimer.current) clearTimeout(longPressTimer.current);
     }, []);
 
-    const unreadCount = (tab: InboxType | null) => (tab ? counts.unread[tab] : counts.unread.contacto + counts.unread.sugerencia);
+    const unreadCount = (tab: InboxType | null) => (tab ? unread[tab] : unread.contacto + unread.sugerencia);
 
     // Solo cuenta lo que se ve: si un filtro oculta un mensaje marcado, no se le aplican las acciones
     const selectedVisible = rows.filter((m) => selectedIds.has(m.id));
@@ -178,15 +182,14 @@ export default function InboxView({ rows, count, page, totalPages, filters, coun
 
     const showType = type === null;
     const gridClass = `inbox-grid ${showType ? 'with-type' : ''}`;
-    const totalUnread = unreadCount(null);
 
     return (
         <div className="admin-list-container">
             <header className="admin-list-header">
                 <h1 className="page-title">Bandeja</h1>
                 <p>
-                    {counts.total} {counts.total === 1 ? 'mensaje' : 'mensajes'} en total
-                    {totalUnread > 0 && ` · ${totalUnread} sin leer`}
+                    {count} {count === 1 ? 'mensaje' : 'mensajes'} en total
+                    {marked > 0 && ` · ${marked} sin leer`}
                 </p>
             </header>
 

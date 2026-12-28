@@ -80,16 +80,14 @@ export const listReports = ({ q, estado, motivo, sancion, tipo, fecha, content, 
             content ? sql`(rep.review_id = ${content} or rep.comment_id = ${content})` : null,
             dateFilter(sql`rep.created_at`, fecha),
         ]),
+        marked: sql`rep.seen_at is null`,
         orderBy: sql`${SORT_COLUMN[sort.key]} ${direction(sort.dir)}, rep.created_at desc, rep.id`,
         page,
     }, toRow);
 
-export async function countReports(): Promise<{ total: number; unseen: number; pending: number }> {
-    const { rows } = await db.execute<{ total: number; unseen: number; pending: number }>(sql`
-        select count(*)::int as total, (count(*) filter (where seen_at is null))::int as unseen,
-            (count(*) filter (where status = 'en_revision'))::int as pending
-        from report`);
-    return rows[0];
+export async function countPendingReports(): Promise<number> {
+    const { rows } = await db.execute<{ count: number }>(sql`select count(*)::int as count from report where status = 'en_revision'`);
+    return rows[0].count;
 }
 
 /** Las últimas sin resolver, para el dashboard */
