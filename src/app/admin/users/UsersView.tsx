@@ -31,7 +31,7 @@ const EMPTY = (
     </div>
 );
 
-export default function UsersView({ rows, count, page, totalPages, filters, total }: AdminPage<AdminUserRow> & { filters: UserFilters; total: number }) {
+export default function UsersView({ rows, count, page, totalPages, filters }: AdminPage<AdminUserRow> & { filters: UserFilters }) {
     const { sort } = filters;
     const status = (user: AdminUserRow, className: string) => (
         <span className={`${className} user-status ${USER_STATUS[user.status].className}`}>{USER_STATUS[user.status].label}</span>
@@ -50,7 +50,7 @@ export default function UsersView({ rows, count, page, totalPages, filters, tota
         <div className="admin-list-container">
             <header className="admin-list-header">
                 <h1 className="page-title">Usuarios</h1>
-                <p>{total} {total === 1 ? 'usuario' : 'usuarios'} en total</p>
+                <p>{count} {count === 1 ? 'usuario' : 'usuarios'} en total</p>
             </header>
             <ListToolbar
                 placeholder="Busca por usuario, email o nombre..."

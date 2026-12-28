@@ -49,11 +49,6 @@ export const listUsers = ({ q, estado, rol, sancion, sort, page }: UserFilters):
         page,
     }, toRow);
 
-export async function countUsers(): Promise<number> {
-    const { rows } = await db.execute<{ count: number }>(sql`select count(*)::int as count from "user"`);
-    return rows[0].count;
-}
-
 export async function getAdminUser(id: string, adminId: string): Promise<AdminUserDetail | null> {
     const { rows } = await db.execute<UserRow & { email: string; last_login: string | null; rvws: number; reports_made: number }>(sql`
         select ${columns}, u.email, ${dayOf(sql`u.last_login_at`)} as last_login,

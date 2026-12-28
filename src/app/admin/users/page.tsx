@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { USER_FILTERS, readFilter, readPageNumber, readSort, readText, type AdminSearchParams } from '@/app/lib/adminLists';
-import { USER_SORTS, countUsers, listUsers } from '@/lib/admin/users';
+import { USER_SORTS, listUsers } from '@/lib/admin/users';
 import { requireAdmin } from '@/lib/session';
 import UsersView from './UsersView';
 import { adminMetadata } from '@/lib/seo';
@@ -28,6 +28,5 @@ async function Users({ searchParams }: { searchParams: AdminSearchParams }) {
         sort: readSort(params.orden, USER_SORTS),
         page: readPageNumber(params.page),
     };
-    const [list, total] = await Promise.all([listUsers(filters), countUsers()]);
-    return <UsersView {...list} filters={filters} total={total} />;
+    return <UsersView {...(await listUsers(filters))} filters={filters} />;
 }

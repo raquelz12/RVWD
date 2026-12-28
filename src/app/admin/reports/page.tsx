@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { DATE_OPTIONS } from '@/app/lib/adminFilters';
 import { REPORT_FILTERS, readFilter, readPageNumber, readSort, readText, type AdminSearchParams } from '@/app/lib/adminLists';
-import { REPORT_SORTS, countReports, listReports } from '@/lib/admin/reports';
+import { REPORT_SORTS, listReports } from '@/lib/admin/reports';
 import { requireAdmin } from '@/lib/session';
 import ReportsView from './ReportsView';
 import { adminMetadata } from '@/lib/seo';
@@ -32,6 +32,5 @@ async function Reports({ searchParams }: { searchParams: AdminSearchParams }) {
         sort: readSort(params.orden, REPORT_SORTS),
         page: readPageNumber(params.page),
     };
-    const [list, counts] = await Promise.all([listReports(filters), countReports()]);
-    return <ReportsView {...list} filters={filters} total={counts.total} unseen={counts.unseen} />;
+    return <ReportsView {...(await listReports(filters))} filters={filters} />;
 }

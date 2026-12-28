@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import { DATE_OPTIONS } from '@/app/lib/adminFilters';
 import { CONTENT_FILTERS, readFilter, readPageNumber, readSort, readText, type AdminSearchParams } from '@/app/lib/adminLists';
-import { CONTENT_SORTS, countContent, listContent } from '@/lib/admin/content';
+import { CONTENT_SORTS, listContent } from '@/lib/admin/content';
 import { requireAdmin } from '@/lib/session';
 import ContentView from './ContentView';
 import { adminMetadata } from '@/lib/seo';
@@ -31,6 +31,5 @@ async function Content({ searchParams }: { searchParams: AdminSearchParams }) {
         sort: readSort(params.orden, CONTENT_SORTS),
         page: readPageNumber(params.page),
     };
-    const [list, counts] = await Promise.all([listContent(filters), countContent()]);
-    return <ContentView {...list} filters={filters} total={counts.total} withPending={counts.withPending} />;
+    return <ContentView {...(await listContent(filters))} filters={filters} />;
 }

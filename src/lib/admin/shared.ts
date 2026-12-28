@@ -78,18 +78,19 @@ export const matchesText = (column: SQL, query: string): SQL => sql`strpos(${fol
 
 // ---------- Páginas ----------
 
-/** Si se pide una página que ya no existe, la última */
+/** Si se pide una página que ya no existe, la última. marked: cuáles se cuentan aparte */
 export async function readRows<Row extends Record<string, unknown>, Item>(
-    { select, from, where, orderBy, page }: { select: SQL; from: SQL; where: SQL; orderBy: SQL; page: number },
+    { select, from, where, marked = sql`false`, orderBy, page }: { select: SQL; from: SQL; where: SQL; marked?: SQL; orderBy: SQL; page: number },
     toItem: (row: Row) => Item,
 ): Promise<AdminPage<Item>> {
-    const counted = await db.execute<{ count: number }>(sql`select count(*)::int as count from ${from} where ${where}`);
-    const { count } = counted.rows[0];
+    const counted = await db.execute<{ count: number; marked: number }>(sql`
+        select count(*)::int as count, (count(*) filter (where ${marked}))::int as marked from ${from} where ${where}`);
+    const { count, marked: markedCount } = counted.rows[0];
     const totalPages = Math.max(1, Math.ceil(count / PER_PAGE));
     const shown = Math.min(page, totalPages);
     const { rows } = await db.execute<Row>(sql`
         select ${select} from ${from} where ${where} order by ${orderBy} limit ${PER_PAGE} offset ${(shown - 1) * PER_PAGE}`);
-    return { rows: rows.map(toItem), count, page: shown, totalPages };
+    return { rows: rows.map(toItem), count, marked: markedCount, page: shown, totalPages };
 }
 
 // ---------- Sanciones e historial ----------
