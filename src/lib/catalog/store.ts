@@ -366,10 +366,18 @@ async function saveItunesAlbums(albums: NewAlbum[]): Promise<Map<string, { id: s
     if (albums.length === 0) return new Map();
     const key = (a: { artistId: string; name: string; type: ItunesAlbum['type'] }) => `${a.artistId} ${albumKey(a.name, a.type)}`;
     const findSaved = () => db
-        .select({ id: album.id, artistId: album.artistId, name: album.name, type: album.type, itunesId: album.itunesId, releaseDate: album.releaseDate })
+        .select({ id: album.id, artistId: album.artistId, name: album.name, type: album.type, mbid: album.mbid, itunesId: album.itunesId, releaseDate: album.releaseDate })
         .from(album)
         .where(inArray(album.artistId, [...new Set(albums.map((a) => a.artistId))]));
     const before = await findSaved();
+    // Los que solo están en iTunes se ponen al día: el nombre o el tipo pueden haber cambiado
+    const current = new Map(albums.map((a) => [a.itunesId, a]));
+    for (const row of before) {
+        const now = row.mbid === null && row.itunesId ? current.get(row.itunesId) : undefined;
+        if (!now || (now.name === row.name && now.type === row.type)) continue;
+        await db.update(album).set({ name: now.name, type: now.type }).where(eq(album.id, row.id));
+        Object.assign(row, { name: now.name, type: now.type });
+    }
     const known = new Set(before.map(key));
     const knownIds = new Set(before.map((a) => a.itunesId));
     // De las ediciones repetidas, la del nombre más corto (sin "Deluxe") y la más antigua

@@ -106,11 +106,14 @@ function creditOf(artistName: string, title: string): string {
 
 export const isNamedIn = (credit: string, name: string) => ` ${toWords(credit).join(' ')} `.includes(` ${toWords(name).join(' ')} `);
 
+/** Al final del nombre, aunque a veces con un paréntesis detrás: "COMBI CHINA - Single (On The Radar)" */
+const TYPE_SUFFIX = / - (Single|EP)(?=\s*(?:[([].*)?$)/i;
+
 function toAlbum(item: ApiItem): ItunesAlbum | null {
     const raw = item.collectionName ?? '';
-    const suffix = / - (Single|EP)$/i.exec(raw);
+    const suffix = TYPE_SUFFIX.exec(raw);
     const type = suffix ? (suffix[1].toLowerCase() as 'single' | 'ep') : 'album';
-    const name = cleanTitle(suffix ? raw.slice(0, suffix.index) : raw);
+    const name = cleanTitle(raw.replace(TYPE_SUFFIX, ''));
     // Como con MusicBrainz: ni directos ni recopilatorios. Aquí solo se sabe por el nombre
     if (!item.collectionId || !name || LIVE.test(name) || (type !== 'single' && NOT_AN_ALBUM.test(name))) return null;
     return { itunesId: String(item.collectionId), credit: item.wrapperType === 'collection' ? creditOf(item.artistName, raw) : null, name, type, releaseDate: /^\d{4}-\d{2}-\d{2}/.exec(item.releaseDate ?? '')?.[0] ?? null };
