@@ -171,6 +171,19 @@ export async function getNotifications(userId: string, limit: number, { withRequ
     });
 }
 
+/** Todos hasta esa fecha (la del último que ha visto): los que lleguen mientras tanto siguen sin leer */
+export async function markAllRead(userId: string, until: Date): Promise<void> {
+    await db
+        .update(notification)
+        .set({ read: true, readAt: new Date() })
+        .where(and(
+            eq(notification.userId, userId),
+            eq(notification.read, false),
+            // La fecha que tiene el navegador va sin microsegundos
+            sql`date_trunc('milliseconds', ${notification.createdAt}) <= ${until.toISOString()}::timestamptz`,
+        ));
+}
+
 /** ids: los que ha visto. withRequests: también todas las solicitudes */
 export async function markRead(userId: string, ids: string[], withRequests: boolean): Promise<void> {
     const seen = ids.length > 0 ? inArray(notification.id, ids) : sql`false`;
