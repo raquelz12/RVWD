@@ -17,6 +17,7 @@ import {
     type SearchType,
 } from '../lib/search';
 import { importMusic, searchMusic } from '@/lib/catalog/search';
+import { canConnectionDo, TOO_MANY } from '@/lib/rateLimit';
 import { getSessionUser } from '@/lib/session';
 import { searchUsers } from '@/lib/users';
 import './search.css';
@@ -61,6 +62,15 @@ async function SearchContent({ searchParams }: { searchParams: SearchParams }) {
                         ? 'Escribe en el buscador para encontrar canciones, álbumes, artistas o usuarios.'
                         : `Escribe al menos ${MIN_QUERY_LENGTH} letras para buscar.`}
                 </p>
+            </>
+        );
+    }
+
+    if (!(await canConnectionDo('search'))) {
+        return (
+            <>
+                <h1 className="page-title search-page-title">Buscar</h1>
+                <p className="search-page-message" role="status">{TOO_MANY}</p>
             </>
         );
     }

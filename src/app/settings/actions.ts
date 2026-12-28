@@ -13,8 +13,8 @@ import { DEFAULT_NOTIFICATION_PREFS, type NotificationPrefs } from '@/db/schema/
 import { getPasswordChangedOn, usernameCooldownLimit } from '@/lib/account';
 import { closeAccount } from '@/lib/accountDeletion';
 import { auth } from '@/lib/auth';
-import { canStoreAvatars, deleteAvatar, isValidAvatar, uploadAvatar } from '@/lib/avatars';
-import { canUserDo } from '@/lib/rateLimit';
+import { canStoreAvatars, cleanAvatar, deleteAvatar, uploadAvatar } from '@/lib/avatars';
+import { canStoreMoreAvatars, canUserDo } from '@/lib/rateLimit';
 import { requireUser } from '@/lib/session';
 import { copyTopCovers, parseTopSongs, replaceTopSongs } from '@/lib/topSongs';
 import { ACTION_FAILED, type ActionResult } from '@/lib/tryAction';
@@ -59,9 +59,12 @@ export async function saveProfile(data: FormData): Promise<ActionResult> {
     let image: string | undefined;
     if (photo instanceof File) {
         if (!canStoreAvatars()) return { error: 'Ahora mismo no se puede cambiar la foto.' };
-        if (!(await isValidAvatar(photo))) return { error: 'Esa foto no vale. Prueba con otra.' };
+        if (!(await canUserDo('avatar', me.id))) return { error: 'Has cambiado la foto demasiadas veces. Vuelve a probar mañana.' };
+        const cleaned = await cleanAvatar(photo);
+        if (!cleaned) return { error: 'Esa foto no vale. Prueba con otra.' };
+        if (!(await canStoreMoreAvatars())) return { error: 'Ahora mismo no se puede cambiar la foto.' };
         try {
-            image = await uploadAvatar(photo);
+            image = await uploadAvatar(cleaned);
         } catch (error) {
             console.error('No se ha podido subir la foto de perfil', error);
             return { error: 'No se ha podido subir la foto. Vuelve a intentarlo en un momento.' };

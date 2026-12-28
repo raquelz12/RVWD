@@ -2,6 +2,7 @@
 // lo que encuentran se guarda en el catálogo. Solo para el servidor.
 import 'server-only';
 import { unstable_cache } from 'next/cache';
+import { headers } from 'next/headers';
 import { after } from 'next/server';
 import { and, desc, eq, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
@@ -181,7 +182,7 @@ async function completeItunesOnly(id: string, rawQuery: string): Promise<void> {
 }
 
 /** Trae la discografía de los artistas que se llaman justo como lo buscado */
-async function completeSearched(rawQuery: string): Promise<void> {
+async function completeSearched(rawQuery: string, from: Headers): Promise<void> {
     const query = fold(rawQuery.trim()).replace(/\s+/g, ' ');
     const targets = await db
         .select({ id: artist.id, mbid: artist.mbid, albumsSyncedAt: artist.albumsSyncedAt })
@@ -190,6 +191,8 @@ async function completeSearched(rawQuery: string): Promise<void> {
         // Con el mismo nombre, primero el que nunca se ha completado
         .orderBy(sql`${artist.itunesSyncedAt} asc nulls first`, artist.id)
         .limit(MAX_COMPLETED);
+    // Cuenta con las páginas de artista y de disco (src/lib/api.ts)
+    if (targets.length > 0 && !(await canConnectionDo('catalogLoad', from))) throw new BusyError('Demasiados artistas sin completar');
     for (const target of targets) {
         const task = completing.get(target.id) ?? (target.mbid ? completeArtist(target) : completeItunesOnly(target.id, rawQuery)).finally(() => completing.delete(target.id));
         completing.set(target.id, task);
@@ -205,6 +208,7 @@ export async function importMusic(query: string, userId: string | null, types: M
     if (!words) return { found, isComplete: true };
     const isAllowed = await (userId ? canUserDo('musicSearch', userId) : canConnectionDo('musicSearch'));
     if (!isAllowed) return { found, isComplete: false };
+    const from = await headers();
     let isComplete = true;
     const tooLate = sleep(MAX_WAIT_MS).then((): never => {
         throw new BusyError('Tarda demasiado');
@@ -223,6 +227,6 @@ export async function importMusic(query: string, userId: string | null, types: M
         found[type] = (await waitFor(importOnce(type, words))) ?? [];
     }));
     // Después: el artista puede acabar de llegar
-    await waitFor(completeSearched(query));
+    await waitFor(completeSearched(query, from));
     return { found, isComplete };
 }

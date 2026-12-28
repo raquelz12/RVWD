@@ -12,6 +12,7 @@ import { BusyError } from './catalog/http';
 import { ALBUM_TARGET, completeArtist, syncAlbumSongs } from './catalog/store';
 import { isUniqueAlbum } from './catalog/uniqueAlbum';
 import { hasFav } from './favs';
+import { canConnectionDo } from './rateLimit';
 import { COUNTED, getTopReviews } from './reviews';
 import { getSessionUser } from './session';
 
@@ -72,6 +73,9 @@ async function trySync(sync: () => Promise<unknown>): Promise<boolean> {
         return false;
     }
 }
+
+/** Lo mismo al abrir una página, con un máximo por conexión: si se pasa, se enseña lo que haya */
+const loadMissing = async (sync: () => Promise<unknown>): Promise<boolean> => (await canConnectionDo('catalogLoad')) && trySync(sync);
 
 async function getTopAlbums(owner: ArtistSummary, types: ('album' | 'ep' | 'single')[]): Promise<AlbumSummary[]> {
     const rows = await db
@@ -154,7 +158,7 @@ export const getArtistDetails = cache(async (id: string): Promise<Artist | null>
         .from(artist)
         .where(eq(artist.id, id));
     if (!row) return null;
-    if ((row.mbid && !row.albumsSyncedAt) || !row.itunesSyncedAt) await trySync(() => completeArtist(row));
+    if ((row.mbid && !row.albumsSyncedAt) || !row.itunesSyncedAt) await loadMissing(() => completeArtist(row));
 
     const summary = toArtistSummary(row);
     const [albums, singles, songs, collaborations, [picture], topRvws, isFaved, follow] = await Promise.all([
@@ -213,7 +217,7 @@ export const getAlbumDetails = cache(async (id: string): Promise<Album | null> =
         .innerJoin(artist, eq(artist.id, album.artistId))
         .where(eq(album.id, id));
     if (!row) return null;
-    const hasSongs = !!row.songsSyncedAt || (await trySync(() => syncAlbumSongs(row)));
+    const hasSongs = !!row.songsSyncedAt || (await loadMissing(() => syncAlbumSongs(row)));
 
     const songs = await db
         .select({
