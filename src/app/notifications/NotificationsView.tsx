@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useLayoutEffect, useState, useTransition } from 'react';
 import Link from 'next/link';
 import Dot from '../../../components/Dot/Dot';
 import Button from '../../../components/Button/Button';
@@ -134,10 +134,16 @@ export default function NotificationsView({ recent, older, requests, moreHref }:
     const nowMinute = useNowMinute();
     const unreadIds = [...recent, ...older].filter((notif) => !notif.read).map((notif) => notif.id).join(' ');
 
-    // Las que se enseñan se dan por leídas (y las solicitudes, que van al lado). Su punto se queda en esta visita
+    // Las que se enseñan se dan por leídas (y las solicitudes, que van al lado). Su punto se queda mientras se miran
     useEffect(() => {
         seeNotifications(unreadIds ? unreadIds.split(' ') : [], true);
     }, [unreadIds]);
+
+    // Al salir se quita: Next guarda la página como estaba, y al volver atrás seguiría ahí
+    const [seenIds, setSeenIds] = useState('');
+    useLayoutEffect(() => () => setSeenIds(unreadIds), [unreadIds]);
+    const seen = new Set(seenIds.split(' '));
+    const withoutSeenDots = (items: Notification[]) => items.map((item) => (seen.has(item.id) ? { ...item, read: true } : item));
 
     return (
         <div className="notifications-container">
@@ -147,8 +153,8 @@ export default function NotificationsView({ recent, older, requests, moreHref }:
             </div>
             <div className="notifications-columns-wrapper">
                 <div className="notifications-main-column">
-                    {recent.length > 0 && <NotificationSection id="notifications-recent-title" title="Últimos 30 días" notifications={recent} nowMinute={nowMinute} />}
-                    {older.length > 0 && <NotificationSection id="notifications-older-title" title="Anteriores" notifications={older} nowMinute={nowMinute} />}
+                    {recent.length > 0 && <NotificationSection id="notifications-recent-title" title="Últimos 30 días" notifications={withoutSeenDots(recent)} nowMinute={nowMinute} />}
+                    {older.length > 0 && <NotificationSection id="notifications-older-title" title="Anteriores" notifications={withoutSeenDots(older)} nowMinute={nowMinute} />}
                     {recent.length + older.length === 0 && <p className="notifications-description">No tienes notificaciones todavía.</p>}
                     {moreHref && <Link href={moreHref} scroll={false} className="custom-button outline notifications-more">Ver más</Link>}
                 </div>

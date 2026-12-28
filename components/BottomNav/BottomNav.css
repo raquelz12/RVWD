@@ -58,15 +58,16 @@
   color: var(--primary-red);
 }
 
+/* Dónde estás. Una raya y no un punto: el punto rojo es que hay avisos sin leer */
 .bottom-item.active::after {
   content: '';
   position: absolute;
   bottom: 0.2rem;
   left: 50%;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-left: -0.25rem;
-  border-radius: 50%;
+  width: 1.6rem;
+  height: 0.3rem;
+  margin-left: -0.8rem;
+  border-radius: 0.15rem;
   background-color: var(--primary-red);
 }
 

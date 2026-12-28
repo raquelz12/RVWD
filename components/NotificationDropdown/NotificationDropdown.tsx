@@ -5,7 +5,7 @@ import Link from 'next/link';
 import './NotificationDropdown.css';
 import Dot from '../Dot/Dot';
 import NotificationText from './NotificationText';
-import { openNotifications, useNotifications } from '@/lib/useNotifications';
+import { closeNotifications, openNotifications, useNotifications } from '@/lib/useNotifications';
 import { formatRelativeDate } from '@/app/lib/adminFilters';
 import { useNowMinute } from '@/app/lib/useNowMinute';
 
@@ -27,6 +27,7 @@ export default function NotificationDropdown({ userId, id, triggerRef, onClose }
 
     useEffect(() => {
         openNotifications();
+        return closeNotifications;
     }, []);
 
     // Se cierra al pulsar fuera (la campana ya lo abre y cierra con su clic) o con Escape
