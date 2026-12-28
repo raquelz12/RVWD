@@ -1,5 +1,5 @@
 // Lo que enseñan las páginas de artista, álbum y canción. Sale de nuestra base de datos; lo que falta se trae
-// de MusicBrainz la primera vez que se abre. Solo para el servidor.
+// de MusicBrainz y de iTunes la primera vez que se abre. Solo para el servidor.
 import 'server-only';
 import { cache } from 'react';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -8,8 +8,8 @@ import { album, albumSong, artist, artistFollow, song } from '@/db/schema';
 import type { Album, AlbumSummary, Artist, ArtistSummary, MediaType, Song, SongSummary } from '@/types/music';
 import { artistPicture, toArtistPictureUrl } from './catalog/artistPicture';
 import { toCoverUrl } from './catalog/coverUrl';
-import { MusicBrainzBusyError } from './catalog/musicbrainz';
-import { syncAlbumSongs, syncArtistAlbums } from './catalog/store';
+import { BusyError } from './catalog/http';
+import { ALBUM_TARGET, completeArtist, syncAlbumSongs } from './catalog/store';
 import { isUniqueAlbum } from './catalog/uniqueAlbum';
 import { hasFav } from './favs';
 import { COUNTED, getTopReviews } from './reviews';
@@ -58,13 +58,13 @@ async function getArtistFollow(artistId: string) {
     return { isFollowed: !!row, notify: row?.notify ?? false };
 }
 
-/** Si MusicBrainz no contesta, se enseña lo que haya y se volverá a intentar en la próxima visita */
+/** Si no contestan, se enseña lo que haya y se volverá a intentar en la próxima visita */
 async function trySync(sync: () => Promise<unknown>): Promise<boolean> {
     try {
         await sync();
         return true;
     } catch (error) {
-        if (!(error instanceof MusicBrainzBusyError)) console.error('No se ha podido completar el catálogo', error);
+        if (!(error instanceof BusyError)) console.error('No se ha podido completar el catálogo', error);
         return false;
     }
 }
@@ -107,6 +107,7 @@ export const getArtistDetails = cache(async (id: string): Promise<Artist | null>
             pictureUrl: artistPicture,
             pictureCredit: artist.pictureCredit,
             albumsSyncedAt: artist.albumsSyncedAt,
+            itunesSyncedAt: artist.itunesSyncedAt,
             score: average('artist_id', 'artist'),
             followers: countIn('artist_follow', 'artist_id', 'artist'),
             favs: countIn('fav_artist', 'artist_id', 'artist'),
@@ -115,7 +116,7 @@ export const getArtistDetails = cache(async (id: string): Promise<Artist | null>
         .from(artist)
         .where(eq(artist.id, id));
     if (!row) return null;
-    if (!row.albumsSyncedAt) await trySync(() => syncArtistAlbums([row]));
+    if (!row.albumsSyncedAt || !row.itunesSyncedAt) await trySync(() => completeArtist(row));
 
     const summary = toArtistSummary(row);
     const [albums, singles, songs, [picture], topRvws, isFaved, follow] = await Promise.all([
@@ -146,7 +147,7 @@ export const getArtistDetails = cache(async (id: string): Promise<Artist | null>
 /** Trae las canciones del último disco de un artista del que todavía no hay ninguna. Para después de contestar */
 export async function warmArtistSongs(artistId: string): Promise<void> {
     const [latest] = await db
-        .select({ id: album.id, mbid: album.mbid, releaseDate: album.releaseDate })
+        .select(ALBUM_TARGET)
         .from(album)
         .where(and(eq(album.artistId, artistId), isNull(album.songsSyncedAt)))
         // Un single solo si no tiene discos
@@ -158,11 +159,9 @@ export async function warmArtistSongs(artistId: string): Promise<void> {
 export const getAlbumDetails = cache(async (id: string): Promise<Album | null> => {
     const [row] = await db
         .select({
-            id: album.id,
-            mbid: album.mbid,
+            ...ALBUM_TARGET,
             name: album.name,
             coverUrl: album.coverUrl,
-            releaseDate: album.releaseDate,
             songsSyncedAt: album.songsSyncedAt,
             score: albumScore,
             favs: countIn('fav_album', 'album_id', 'album'),

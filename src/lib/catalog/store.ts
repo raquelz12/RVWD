@@ -1,13 +1,14 @@
-// Guarda en nuestra base de datos lo que llega de MusicBrainz. Lo que ya está se actualiza, sin cambiar su id:
+// Guarda en nuestra base de datos lo que llega de MusicBrainz y de iTunes. Lo que ya está se actualiza, sin cambiar su id:
 // las RVWs, favs y tops apuntan a él. Solo para el servidor.
 import 'server-only';
-import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { album, albumSong, artist, song } from '@/db/schema';
-import { fold } from '@/utils/fold';
-import { chunk } from './http';
+import { BusyError, chunk } from './http';
 import { fetchArtistPictures, fetchCommonsPictures, fetchCoverUrls, type ArtistPicture } from './images';
-import { fetchAlbums, fetchAlbumSongs, fetchArtists, MusicBrainzBusyError, type MbAlbum, type MbArtist, type MbFoundSong } from './musicbrainz';
+import { fetchItunesAlbumSongs, fetchItunesCatalogs, type ItunesCatalog, type ItunesSong } from './itunes';
+import { fetchAlbums, fetchAlbumSongs, fetchArtists, type MbAlbum, type MbArtist, type MbFoundSong } from './musicbrainz';
+import { albumKey, titleKey } from './titles';
 
 const ROWS_PER_INSERT = 200;
 
@@ -63,6 +64,25 @@ export async function setArtistPictures(choices: Map<string, string | null>): Pr
     return missing;
 }
 
+/** Un disco que solo estaba en iTunes y ahora llega de MusicBrainz sigue siendo el mismo, con el mismo id nuestro */
+async function adoptItunesAlbums(albums: { mbid: string; name: string; type: MbAlbum['type']; artistId: string }[]): Promise<void> {
+    if (albums.length === 0) return;
+    const [old, saved] = await Promise.all([
+        db
+            .select({ id: album.id, name: album.name, type: album.type, artistId: album.artistId })
+            .from(album)
+            .where(and(isNull(album.mbid), inArray(album.artistId, [...new Set(albums.map((a) => a.artistId))]))),
+        db.select({ mbid: album.mbid }).from(album).where(inArray(album.mbid, albums.map((a) => a.mbid))),
+    ]);
+    const taken = new Set(saved.map((a) => a.mbid));
+    for (const row of old) {
+        const match = albums.find((a) => !taken.has(a.mbid) && a.artistId === row.artistId && albumKey(a.name, a.type) === albumKey(row.name, row.type));
+        if (!match) continue;
+        taken.add(match.mbid);
+        await db.update(album).set({ mbid: match.mbid }).where(eq(album.id, row.id));
+    }
+}
+
 /** Trae los discos de esos artistas (que ya tienen que estar guardados). Devuelve cuántos */
 export async function syncArtistAlbums(artists: { id: string; mbid: string }[]): Promise<number> {
     const idOf = new Map(artists.map((a) => [a.mbid, a.id]));
@@ -73,7 +93,7 @@ export async function syncArtistAlbums(artists: { id: string; mbid: string }[]):
             .select({ mbid: album.mbid })
             .from(album)
             .where(and(inArray(album.mbid, group.map((a) => a.mbid)), isNotNull(album.coverUrl)));
-        rows.forEach((row) => withCover.add(row.mbid));
+        rows.forEach((row) => row.mbid && withCover.add(row.mbid));
     }
     const covers = await fetchCoverUrls(albums.map((a) => a.mbid).filter((mbid) => !withCover.has(mbid)));
     const rows = albums.map(({ artist: main, ...rest }) => ({
@@ -81,6 +101,7 @@ export async function syncArtistAlbums(artists: { id: string; mbid: string }[]):
         artistId: idOf.get(main.mbid)!,
         coverUrl: covers.get(rest.mbid) ?? null,
     }));
+    await adoptItunesAlbums(rows);
     for (const values of chunk(rows, ROWS_PER_INSERT)) {
         await db.insert(album).values(values).onConflictDoUpdate({
             target: album.mbid,
@@ -113,19 +134,23 @@ async function ensureArtists(artists: MbArtist[]): Promise<Map<string, string>> 
 }
 
 /**
- * El buscador puede haber guardado una canción de este disco con otra de sus grabaciones: pasa a ser la del disco,
- * con el mismo id nuestro, para que no salga dos veces
+ * El buscador puede haber guardado una canción de este disco con otra de sus grabaciones, o puede haber llegado antes de
+ * iTunes: pasa a ser la del disco, con el mismo id nuestro, para que no salga dos veces
  */
 async function adoptFoundSongs(albumId: string, songs: { mbid: string; name: string; artistId: string }[]): Promise<void> {
     const saved = await db
         .select({ id: song.id, mbid: song.mbid, name: song.name, artistId: song.artistId })
         .from(song)
-        .where(or(eq(song.albumId, albumId), inArray(song.mbid, songs.map((s) => s.mbid))));
+        .where(or(
+            eq(song.albumId, albumId),
+            inArray(song.mbid, songs.map((s) => s.mbid)),
+            and(isNull(song.mbid), inArray(song.artistId, songs.map((s) => s.artistId))),
+        ));
     const taken = new Set(saved.map((s) => s.mbid));
     const wanted = new Set(songs.map((s) => s.mbid));
     for (const old of saved) {
-        if (wanted.has(old.mbid)) continue;
-        const match = songs.find((s) => !taken.has(s.mbid) && s.artistId === old.artistId && fold(s.name) === fold(old.name));
+        if (old.mbid && wanted.has(old.mbid)) continue;
+        const match = songs.find((s) => !taken.has(s.mbid) && s.artistId === old.artistId && titleKey(s.name) === titleKey(old.name));
         if (!match) continue;
         taken.add(match.mbid);
         await db.update(song).set({ mbid: match.mbid }).where(eq(song.id, old.id));
@@ -147,8 +172,13 @@ async function deleteDroppedSongs(previous: string[], current: string[]): Promis
     ));
 }
 
+/** Lo que hace falta saber de un disco para traer sus canciones */
+export const ALBUM_TARGET = { id: album.id, mbid: album.mbid, itunesId: album.itunesId, artistId: album.artistId, releaseDate: album.releaseDate };
+interface AlbumTarget { id: string; mbid: string | null; itunesId: string | null; artistId: string; releaseDate: string | null }
+
 /** Trae las canciones de un disco. Devuelve cuántas */
-export async function syncAlbumSongs(target: { id: string; mbid: string; releaseDate: string | null }): Promise<number> {
+export async function syncAlbumSongs(target: AlbumTarget): Promise<number> {
+    if (!target.mbid) return syncItunesAlbumSongs(target);
     const { songs, isProvisional, releaseDate: realDate } = await fetchAlbumSongs(target.mbid);
     const releaseDate = realDate ?? target.releaseDate;
     const markSynced = db.update(album).set({ songsSyncedAt: new Date(), releaseDate }).where(eq(album.id, target.id));
@@ -187,7 +217,7 @@ export async function syncAlbumSongs(target: { id: string; mbid: string; release
             },
         })
         .returning({ id: song.id, mbid: song.mbid });
-    const songIds = new Map(saved.map((row) => [row.mbid, row.id]));
+    const songIds = new Map(saved.map((row) => [row.mbid!, row.id]));
     await db.batch([
         db.delete(albumSong).where(eq(albumSong.albumId, target.id)),
         // onConflict: por si dos visitas abren el disco a la vez
@@ -218,13 +248,141 @@ export async function recheckAlbumSongs(albumId: string): Promise<void> {
                 sql`not exists (select 1 from album_song x where x.album_id = ${album.id})`,
             ),
         ))
-        .returning({ id: album.id, mbid: album.mbid, releaseDate: album.releaseDate });
+        .returning(ALBUM_TARGET);
     if (!target) return;
     try {
         await syncAlbumSongs(target);
     } catch (error) {
-        if (!(error instanceof MusicBrainzBusyError)) console.error('No se han podido revisar las canciones de un disco', error);
+        if (!(error instanceof BusyError)) console.error('No se han podido revisar las canciones de un disco', error);
     }
+}
+
+// ---------- Lo que falta en MusicBrainz ----------
+
+/** Guarda las que falten de ese artista. Devuelve los ids nuestros, en el mismo orden */
+async function saveItunesSongs(artistId: string, songs: (ItunesSong & { albumId: string; releaseDate: string | null })[]): Promise<string[]> {
+    if (songs.length === 0) return [];
+    const savedIds = async () => {
+        const rows = await db
+            .select({ id: song.id, name: song.name })
+            .from(song)
+            .where(eq(song.artistId, artistId))
+            .orderBy(song.createdAt, song.id);
+        // Del revés, para que con repetidas gane la primera que se guardó
+        return new Map(rows.reverse().map((row) => [titleKey(row.name), row.id]));
+    };
+    const known = await savedIds();
+    // La misma canción sale en un single y en su disco: se queda la primera
+    const fresh = new Map<string, typeof song.$inferInsert>();
+    for (const { itunesId, name, durationMs, albumId, releaseDate } of songs) {
+        const key = titleKey(name);
+        if (!known.has(key) && !fresh.has(key)) fresh.set(key, { itunesId, name, durationMs, artistId, albumId, releaseDate });
+    }
+    for (const values of chunk([...fresh.values()], ROWS_PER_INSERT)) {
+        await db.insert(song).values(values).onConflictDoNothing({ target: song.itunesId });
+    }
+    const saved = fresh.size > 0 ? await savedIds() : known;
+    return songs.flatMap((s) => saved.get(titleKey(s.name)) ?? []);
+}
+
+async function syncItunesAlbumSongs({ id, itunesId, artistId, releaseDate }: AlbumTarget): Promise<number> {
+    const found = await fetchItunesAlbumSongs(itunesId!);
+    const markSynced = db.update(album).set({ songsSyncedAt: new Date() }).where(eq(album.id, id));
+    if (found.length === 0) {
+        await markSynced;
+        return 0;
+    }
+    const songIds = [...new Set(await saveItunesSongs(artistId, found.map((s) => ({ ...s, albumId: id, releaseDate }))))];
+    await db.batch([
+        db.delete(albumSong).where(eq(albumSong.albumId, id)),
+        db.insert(albumSong).values(songIds.map((songId, i) => ({ albumId: id, songId, position: i + 1 }))).onConflictDoNothing(),
+        markSynced,
+    ]);
+    return songIds.length;
+}
+
+/** Cuál es, de los que se llaman igual: el que tenga más títulos de los que ya conocemos */
+function pickNamesake(catalogs: ItunesCatalog[], known: Set<string>, isOnlyOne: boolean): ItunesCatalog | undefined {
+    // Sin ningún título con el que comparar, solo si no hay duda
+    if (known.size === 0) return isOnlyOne && catalogs.length === 1 ? catalogs[0] : undefined;
+    const inCommon = ({ albums, songs }: ItunesCatalog) =>
+        new Set([...albums, ...songs].map((item) => titleKey(item.name)).filter((key) => known.has(key))).size;
+    return catalogs
+        .map((catalog) => ({ catalog, count: inCommon(catalog) }))
+        .filter(({ count }) => count > 0)
+        .sort((a, b) => b.count - a.count)[0]?.catalog;
+}
+
+/**
+ * Añade los discos y canciones de un artista que están en iTunes y no tenemos. Se le reconoce por los títulos que ya
+ * conocemos. Devuelve si se ha encontrado
+ */
+export async function syncItunes(artistId: string): Promise<boolean> {
+    const [target] = await db
+        .select({ name: artist.name, itunesId: artist.itunesId, disambiguation: artist.disambiguation })
+        .from(artist)
+        .where(eq(artist.id, artistId));
+    if (!target) return false;
+    const found = await fetchItunesCatalogs(target);
+    const [savedAlbums, savedSongs, others] = await Promise.all([
+        db
+            .select({ id: album.id, name: album.name, type: album.type, itunesId: album.itunesId, releaseDate: album.releaseDate })
+            .from(album)
+            .where(eq(album.artistId, artistId)),
+        db.select({ name: song.name }).from(song).where(eq(song.artistId, artistId)),
+        found.length === 0 ? [] : db
+            .select({ itunesId: artist.itunesId })
+            .from(artist)
+            .where(and(ne(artist.id, artistId), inArray(artist.itunesId, found.map((c) => c.itunesId)))),
+    ]);
+    const free = found.filter((catalog) => !others.some((o) => o.itunesId === catalog.itunesId));
+    const chosen = target.itunesId
+        ? free[0]
+        : pickNamesake(free, new Set([...savedAlbums, ...savedSongs].map((item) => titleKey(item.name))), !target.disambiguation && others.length === 0);
+    if (chosen) {
+        // Cada disco de iTunes, con el nuestro
+        const known = new Map(savedAlbums.map((a) => [albumKey(a.name, a.type), a.itunesId]));
+        const knownIds = new Set(savedAlbums.map((a) => a.itunesId));
+        // De las ediciones repetidas, la del nombre más corto (sin "Deluxe") y la más antigua
+        const albums = [...chosen.albums].sort((a, b) => a.name.length - b.name.length || Number(a.itunesId) - Number(b.itunesId));
+        const fresh = albums.filter((a) => {
+            const key = albumKey(a.name, a.type);
+            if (known.has(key) || knownIds.has(a.itunesId)) return false;
+            known.set(key, a.itunesId);
+            return true;
+        });
+        for (const values of chunk(fresh, ROWS_PER_INSERT)) {
+            await db.insert(album).values(values.map((a) => ({ ...a, artistId }))).onConflictDoNothing({ target: album.itunesId });
+        }
+        const rows = await db
+            .select({ id: album.id, name: album.name, type: album.type, releaseDate: album.releaseDate })
+            .from(album)
+            .where(eq(album.artistId, artistId));
+        const ours = new Map(rows.map((row) => [albumKey(row.name, row.type), row]));
+        const albumOf = new Map(chosen.albums.map((a) => [a.itunesId, ours.get(albumKey(a.name, a.type))]));
+        const songs = chosen.songs.flatMap((s) => {
+            const owner = albumOf.get(s.albumItunesId);
+            return owner ? [{ ...s, albumId: owner.id, releaseDate: owner.releaseDate, isSingle: owner.type === 'single' }] : [];
+        });
+        // Se enseñan con su disco, mejor que con el single
+        songs.sort((a, b) => Number(a.isSingle) - Number(b.isSingle));
+        await saveItunesSongs(artistId, songs);
+    }
+    await db.update(artist).set({ itunesSyncedAt: new Date(), ...(chosen && { itunesId: chosen.itunesId }) }).where(eq(artist.id, artistId));
+    return !!chosen;
+}
+
+/** La discografía entera: la de MusicBrainz, si aún no está, y lo que falte de iTunes */
+export async function completeArtist(target: { id: string; mbid: string; albumsSyncedAt: Date | null }): Promise<void> {
+    if (target.albumsSyncedAt) {
+        await syncItunes(target.id);
+        return;
+    }
+    // MusicBrainz falla a menudo: si ya se conoce algún disco, iTunes no le espera
+    const hasTitles = (await db.$count(album, eq(album.artistId, target.id))) > 0;
+    const isDone = hasTitles && (await syncItunes(target.id));
+    await syncArtistAlbums([target]);
+    if (!isDone) await syncItunes(target.id);
 }
 
 // ---------- Lo que encuentra el buscador ----------
@@ -269,14 +427,17 @@ export async function saveFoundAlbums(albums: MbAlbum[]): Promise<string[]> {
             ensureArtistsWithPicture(fresh.map((a) => a.artist)),
             fetchCoverUrls(fresh.map((a) => a.mbid), COVER_TIMEOUT_MS),
         ]);
+        const values = fresh.map(({ artist: main, ...rest }) => ({
+            ...rest,
+            artistId: artistIds.get(main.mbid)!,
+            coverUrl: covers.get(rest.mbid) ?? null,
+        }));
+        await adoptItunesAlbums(values);
         await db
             .insert(album)
-            .values(fresh.map(({ artist: main, ...rest }) => ({
-                ...rest,
-                artistId: artistIds.get(main.mbid)!,
-                coverUrl: covers.get(rest.mbid) ?? null,
-            })))
-            .onConflictDoNothing({ target: album.mbid });
+            .values(values)
+            // Los que solo estaban en iTunes no tenían portada
+            .onConflictDoUpdate({ target: album.mbid, set: { coverUrl: sql`coalesce(${album.coverUrl}, excluded.cover_url)` } });
     }
     const rows = await db.select({ id: album.id, mbid: album.mbid }).from(album).where(inArray(album.mbid, mbids));
     const ids = new Map(rows.map((row) => [row.mbid, row.id]));
@@ -288,7 +449,7 @@ export async function saveFoundSongs(songs: MbFoundSong[]): Promise<string[]> {
     const albumIds = await saveFoundAlbums(songs.map((s) => s.album));
     const artistIds = await ensureArtists(songs.map((s) => s.artist));
     // Puede estar ya con otra grabación: cuenta como la misma si coinciden el artista y el nombre
-    const key = (artistId: string, name: string) => `${artistId} ${fold(name)}`;
+    const key = (artistId: string, name: string) => `${artistId} ${titleKey(name)}`;
     const savedIds = async () => {
         const rows = await db
             .select({ id: song.id, name: song.name, artistId: song.artistId })

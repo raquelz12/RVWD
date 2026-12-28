@@ -1,7 +1,8 @@
-// Catálogo musical: copia propia de lo que se busca o reseña en MusicBrainz.
+// Catálogo musical: copia propia de lo que se busca o reseña en MusicBrainz, completada con iTunes.
 // Las RVWs, favs y tops apuntan a estas filas, nunca a la API externa.
 // Contadores y notas medias no se guardan: se calculan con consultas.
-import { date, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { check, date, index, integer, jsonb, pgEnum, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 import { createdAt, id, updatedAt } from './common';
 
 /** Autor y licencia de una foto de Wikimedia: hay que enseñarlos donde se vea en grande */
@@ -27,6 +28,10 @@ export const artist = pgTable('artist', {
     pictureCredit: jsonb().$type<PictureCredit>(),
     /** Cuándo se trajeron sus discos; null = todavía no */
     albumsSyncedAt: timestamp({ withTimezone: true }),
+    /** Id de iTunes; null = no se sabe cuál es */
+    itunesId: text().unique(),
+    /** Cuándo se completó con iTunes (aunque no estuviera); null = todavía no */
+    itunesSyncedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     /** Última vez que se refrescó desde MusicBrainz */
     updatedAt: updatedAt(),
@@ -34,8 +39,9 @@ export const artist = pgTable('artist', {
 
 export const album = pgTable('album', {
     id: id(),
-    /** Id del release group de MusicBrainz */
-    mbid: text().notNull().unique(),
+    /** Id del release group de MusicBrainz; null = solo está en iTunes */
+    mbid: text().unique(),
+    itunesId: text().unique(),
     artistId: text().notNull().references(() => artist.id, { onDelete: 'cascade' }),
     name: text().notNull(),
     type: albumType().notNull().default('album'),
@@ -46,12 +52,17 @@ export const album = pgTable('album', {
     songsSyncedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
-}, (t) => [index().on(t.artistId), index().on(t.name)]);
+}, (t) => [
+    index().on(t.artistId),
+    index().on(t.name),
+    check('album_source', sql`${t.mbid} is not null or ${t.itunesId} is not null`),
+]);
 
 export const song = pgTable('song', {
     id: id(),
-    /** Id de la grabación (recording) de MusicBrainz */
-    mbid: text().notNull().unique(),
+    /** Id de la grabación (recording) de MusicBrainz; null = solo está en iTunes */
+    mbid: text().unique(),
+    itunesId: text().unique(),
     /** Solo el artista principal (los feat. no se guardan de momento) */
     artistId: text().notNull().references(() => artist.id, { onDelete: 'cascade' }),
     /** El disco con el que se enseña. Puede estar en más: ver albumSong */
@@ -61,7 +72,12 @@ export const song = pgTable('song', {
     releaseDate: date(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
-}, (t) => [index().on(t.artistId), index().on(t.albumId), index().on(t.name)]);
+}, (t) => [
+    index().on(t.artistId),
+    index().on(t.albumId),
+    index().on(t.name),
+    check('song_source', sql`${t.mbid} is not null or ${t.itunesId} is not null`),
+]);
 
 /** Las canciones de cada disco, en orden. La misma puede estar en varios (en un EP y luego en el álbum) */
 export const albumSong = pgTable('album_song', {

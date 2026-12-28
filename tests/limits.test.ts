@@ -8,7 +8,7 @@ import { publishReview, updateReview } from '@/app/reviews/actions';
 import { deleteAccount } from '@/app/settings/actions';
 import { db } from '@/db';
 import { rateLimit, user } from '@/db/schema';
-import { importFromMusicBrainz } from '@/lib/catalog/search';
+import { importMusic } from '@/lib/catalog/search';
 import { authRateLimitStorage, canUserDo, consume, deleteOldLimits, TOO_MANY } from '@/lib/rateLimit';
 import { as, authRequest, createAlbum, createUser, login, newIp, PASSWORD } from './helpers';
 
@@ -125,7 +125,7 @@ describe('por cuenta', () => {
         const allowed = await Promise.all(Array.from({ length: 21 }, () => canUserDo('musicSearch', id)));
         expect(allowed.filter(Boolean)).toHaveLength(20);
         const fetched = vi.spyOn(globalThis, 'fetch');
-        await importFromMusicBrainz('un disco cualquiera', id, ['albumes']);
+        await importMusic('un disco cualquiera', id, ['albumes']);
         expect(fetched.mock.calls.some(([url]) => String(url).includes('musicbrainz'))).toBe(false);
         fetched.mockRestore();
     });

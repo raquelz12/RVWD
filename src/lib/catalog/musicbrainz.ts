@@ -4,7 +4,7 @@ import 'server-only';
 import { sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { fold, toWords } from '@/utils/fold';
-import { apiFetch, assertMbids, sleep } from './http';
+import { apiFetch, assertMbids, BusyError, sleep } from './http';
 
 const API = 'https://musicbrainz.org/ws/2';
 /** Un poco más de 1 segundo, por si las peticiones no tardan todas lo mismo en llegar */
@@ -18,7 +18,7 @@ const SEARCH_LIMITS = { attempts: 6, timeoutMs: 4000 };
 const PAGE_SIZE = 100;
 
 /** MusicBrainz no contesta o hay demasiada cola. Se puede volver a intentar más tarde */
-export class MusicBrainzBusyError extends Error {
+export class MusicBrainzBusyError extends BusyError {
     name = 'MusicBrainzBusyError';
 }
 
@@ -280,11 +280,12 @@ export async function searchArtists(words: string[]): Promise<MbArtist[]> {
     return artists.filter((a) => a.score >= 85 && a.id !== VARIOUS_ARTISTS).slice(0, MAX_FOUND_ARTISTS).map(toArtist);
 }
 
+/** Álbumes y EPs. Los singles llegan con las canciones */
 export async function searchAlbums(words: string[]): Promise<MbAlbum[]> {
     const page = await get<{ 'release-groups': (ApiReleaseGroup & { count?: number })[] }>(
         'release-group',
         {
-            query: `${inFields(words, 'releasegroup', 'artist')} AND primarytype:(album OR ep OR single) AND status:official`,
+            query: `${inFields(words, 'releasegroup', 'artist')} AND primarytype:(album OR ep) AND status:official`,
             limit: String(PAGE_SIZE),
         },
         SEARCH_LIMITS,
