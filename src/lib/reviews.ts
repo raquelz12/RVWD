@@ -62,6 +62,7 @@ export async function findReviews(
             artistReviewed: review.artistId,
             artistId: artist.id,
             artistName: artist.name,
+            artistNames: sql<string>`coalesce(${album.credit}, ${song.credit}, ${artist.name})`,
             artistPicture,
             albumId: review.albumId,
             albumName: album.name,
@@ -96,7 +97,7 @@ export async function findReviews(
 
     return rows.map((row) => {
         const owner = { id: row.artistId, name: row.artistName, pictureUrl: toArtistPictureUrl(row.artistPicture) };
-        const base = { score: row.pageScore, artist: owner };
+        const base = { score: row.pageScore, artist: owner, artistNames: row.artistNames };
         // Quien ha cerrado su cuenta sale como "usuario eliminado" desde el primer día
         const hasAuthor = row.authorId !== null && row.deactivatedAt === null;
         return {
@@ -110,7 +111,7 @@ export async function findReviews(
                 ? { ...base, type: 'album', id: row.albumId, name: row.albumName ?? '', imageUrl: toCoverUrl(row.albumCover) }
                 : row.songId !== null
                     ? { ...base, type: 'cancion', id: row.songId, name: row.songName ?? '', imageUrl: toCoverUrl(row.songCover) }
-                    : { ...base, type: 'artista', id: owner.id, name: owner.name, imageUrl: owner.pictureUrl, artist: null },
+                    : { ...base, type: 'artista', id: owner.id, name: owner.name, imageUrl: owner.pictureUrl, artist: null, artistNames: null },
             score: row.score,
             title: row.title,
             text: row.text,

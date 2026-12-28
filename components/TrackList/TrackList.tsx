@@ -10,7 +10,7 @@ function formatDuration(ms: number): string {
 
 interface TrackListProps {
     songs: AlbumTrack[];
-    /** El del disco: en cada canción solo se dice el artista si es otro */
+    /** El del disco: en cada canción solo se dicen los artistas si no es solo él */
     albumArtistId: string;
 }
 
@@ -24,7 +24,7 @@ export default function TrackList({ songs, albumArtistId }: TrackListProps) {
                         <span className="track-number">{i + 1}</span>
                         <span className="track-info">
                             <span className="track-name">{song.name}</span>
-                            {song.artist.id !== albumArtistId && <span className="track-artist">{song.artist.name}</span>}
+                            {(song.artist.id !== albumArtistId || song.artistNames !== song.artist.name) && <span className="track-artist">{song.artistNames}</span>}
                         </span>
                         {song.durationMs !== null && <span className="track-duration">{formatDuration(song.durationMs)}</span>}
                     </Link>

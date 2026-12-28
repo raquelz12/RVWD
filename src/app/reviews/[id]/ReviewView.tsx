@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import ReviewBigCard, { GO_TO_MEDIA } from '../../../../components/ReviewBigCard/ReviewBigCard';
+import ArtistNames from '../../../../components/ArtistNames/ArtistNames';
 import Button from '../../../../components/Button/Button';
 import Score from '../../../../components/Score/Score';
 import FavButton from '../../../../components/FavButton/FavButton';
@@ -16,7 +17,7 @@ import { formatDate } from '@/app/lib/adminFilters';
 import { useCurrentUser } from '@/lib/useCurrentUser';
 import { useNowMinute } from '@/app/lib/useNowMinute';
 import { followMenuLabel, useFollow } from '../../../../components/FollowButton/useFollow';
-import { authorHref, authorTarget, mediaHref, toReviewCard } from '@/app/lib/reviewCard';
+import { authorHref, authorTarget, toReviewCard } from '@/app/lib/reviewCard';
 import type { Review, ReviewComment } from '@/types/music';
 import '@/styles/media-detail.css';
 import CommentForm from './CommentForm';
@@ -198,7 +199,7 @@ export default function ReviewView({ review, comments, moreCommentsHref }: Revie
                         <div className="mobile-hero-title-group">
                             <h1><Link href={card.mediaHref} className="mobile-hero-link">{card.title}</Link></h1>
                             {target.artist && (
-                                <p><Link href={mediaHref('artista', target.artist.id)} className="mobile-hero-link">{target.artist.name}</Link></p>
+                                <p><ArtistNames names={target.artistNames ?? target.artist.name} artists={[target.artist]} linkClassName="mobile-hero-link" /></p>
                             )}
                         </div>
                     </div>

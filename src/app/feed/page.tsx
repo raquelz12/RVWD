@@ -112,7 +112,7 @@ async function ForYou({ userId, batches }: { userId: string; batches: number }) 
                 <SideDrawer title="Nuevos lanzamientos" icon="/fire-solid-full.svg">
                     {releases.map((album) => (
                         <Link key={album.id} href={mediaHref('album', album.id)}>
-                            <SmallCard type={album.type} title={album.name} artist={album.artist.name} imageUrl={album.coverUrl} />
+                            <SmallCard type={album.type} title={album.name} artist={album.artistNames} imageUrl={album.coverUrl} />
                         </Link>
                     ))}
                 </SideDrawer>

@@ -67,7 +67,7 @@ interface ApiArtist {
     disambiguation?: string;
 }
 
-type ApiCredit = { artist: ApiArtist }[];
+type ApiCredit = { artist: ApiArtist; joinphrase?: string }[];
 
 interface ApiReleaseGroup {
     id: string;
@@ -95,23 +95,45 @@ export interface MbArtist {
     disambiguation: string | null;
 }
 
-export interface MbAlbum {
+/** Los artistas de un disco o una canción */
+interface MbCredit {
+    /** El principal */
+    artist: MbArtist;
+    guests: MbArtist[];
+    /** Los nombres de todos; null si solo hay uno */
+    credit: string | null;
+}
+
+export interface MbAlbum extends MbCredit {
     mbid: string;
     name: string;
     type: 'album' | 'ep' | 'single';
     releaseDate: string | null;
-    artist: MbArtist;
 }
 
-export interface MbSong {
+export interface MbSong extends MbCredit {
     mbid: string;
     name: string;
     durationMs: number | null;
-    /** El principal: los feat. no se guardan */
-    artist: MbArtist;
 }
 
 const toArtist = (a: ApiArtist): MbArtist => ({ mbid: a.id, name: a.name, disambiguation: a.disambiguation || null });
+
+/** "Varios artistas" no es un artista */
+const VARIOUS_ARTISTS = '89ad4ac3-39f7-470e-963a-56509c546377';
+
+function toCredit(credit: ApiCredit): MbCredit {
+    const [main, ...others] = credit;
+    const guests = new Map(others.map((c) => [c.artist.id, toArtist(c.artist)]));
+    guests.delete(main.artist.id);
+    guests.delete(VARIOUS_ARTISTS);
+    return {
+        artist: toArtist(main.artist),
+        guests: [...guests.values()],
+        // Con el nombre del artista y no con el que usara en ese disco: así se le puede enlazar
+        credit: others.length > 0 ? credit.map((c) => c.artist.name + (c.joinphrase ?? '')).join('').trim() : null,
+    };
+}
 
 /** "2017" → "2017-01-01" (la base de datos guarda días enteros) */
 function toDay(date: string | undefined): string | null {
@@ -136,11 +158,10 @@ const EXCLUDED_SECONDARY = ['compilation', 'live', 'remix', 'demo', 'interview',
 
 const ALBUM_TYPES: Record<string, MbAlbum['type']> = { Album: 'album', EP: 'ep', Single: 'single' };
 
-/** Los álbumes, EPs y singles de esos artistas (en los que son el artista principal) */
+/** Los álbumes, EPs y singles de esos artistas, también los que hacen con otro que es el principal */
 export async function fetchAlbums(artistMbids: string[]): Promise<MbAlbum[]> {
     if (artistMbids.length === 0) return [];
     assertMbids(artistMbids);
-    const wanted = new Set(artistMbids);
     const excluded = EXCLUDED_SECONDARY.map((type) => `"${type}"`).join(' OR ');
     const query = `arid:(${artistMbids.join(' OR ')}) AND primarytype:(album OR ep OR single) AND status:official AND NOT secondarytype:(${excluded})`;
     const found = new Map<string, MbAlbum>();
@@ -154,14 +175,14 @@ export async function fetchAlbums(artistMbids: string[]): Promise<MbAlbum[]> {
         for (const group of page['release-groups']) {
             const type = ALBUM_TYPES[group['primary-type'] ?? ''];
             const main = group['artist-credit'][0]?.artist;
-            if (!type || !main || !wanted.has(main.id)) continue;
+            if (!type || !main || main.id === VARIOUS_ARTISTS) continue;
             if (group['secondary-types']?.some((secondary) => !ALLOWED_SECONDARY.has(secondary))) continue;
             found.set(group.id, {
                 mbid: group.id,
                 name: group.title,
                 type,
                 releaseDate: toDay(group['first-release-date']),
-                artist: toArtist(main),
+                ...toCredit(group['artist-credit']),
             });
         }
     }
@@ -218,7 +239,7 @@ export async function fetchAlbumSongs(albumMbid: string): Promise<MbTrackList> {
         for (const { recording } of medium.tracks ?? []) {
             const main = recording['artist-credit'][0]?.artist;
             if (!main || recording.video || songs.has(recording.id)) continue;
-            songs.set(recording.id, { mbid: recording.id, name: recording.title, durationMs: recording.length, artist: toArtist(main) });
+            songs.set(recording.id, { mbid: recording.id, name: recording.title, durationMs: recording.length, ...toCredit(recording['artist-credit']) });
         }
     }
     return {
@@ -233,9 +254,6 @@ export async function fetchAlbumSongs(albumMbid: string): Promise<MbTrackList> {
 /** Resultados que se guardan de cada búsqueda: más llenarían el catálogo de cosas que nadie busca */
 const MAX_FOUND = 10;
 const MAX_FOUND_ARTISTS = 3;
-/** "Varios artistas" no es un artista */
-const VARIOUS_ARTISTS = '89ad4ac3-39f7-470e-963a-56509c546377';
-
 interface ApiFoundRelease {
     date?: string;
     status?: string;
@@ -299,7 +317,7 @@ export async function searchAlbums(words: string[]): Promise<MbAlbum[]> {
         name: group.title,
         type: ALBUM_TYPES[group['primary-type']!],
         releaseDate: toDay(group['first-release-date']),
-        artist: toArtist(group['artist-credit'][0].artist),
+        ...toCredit(group['artist-credit']),
     }));
 }
 
@@ -309,16 +327,16 @@ const TYPE_ORDER: MbAlbum['type'][] = ['album', 'ep', 'single'];
 function pickAlbum(recording: ApiFoundRecording, main: ApiArtist): MbAlbum | null {
     const options = (recording.releases ?? []).flatMap((release) => {
         const group = release['release-group'];
-        const owner = release['artist-credit']?.[0]?.artist ?? main;
-        if (!group || release.status !== 'Official' || owner.id !== main.id || !isAllowedType(group)) return [];
-        return [{ group, type: ALBUM_TYPES[group['primary-type']!], date: release.date ?? '' }];
+        const credit = release['artist-credit'] ?? [{ artist: main }];
+        if (!group || release.status !== 'Official' || credit[0]?.artist.id !== main.id || !isAllowedType(group)) return [];
+        return [{ group, credit, type: ALBUM_TYPES[group['primary-type']!], date: release.date ?? '' }];
     });
     const sortDate = (date: string) => (date || '9999').padEnd(10, '~');
     options.sort((a, b) =>
         TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) || (sortDate(a.date) < sortDate(b.date) ? -1 : 1));
     const best = options[0];
     return best
-        ? { mbid: best.group.id, name: best.group.title, type: best.type, releaseDate: toDay(best.date), artist: toArtist(main) }
+        ? { mbid: best.group.id, name: best.group.title, type: best.type, releaseDate: toDay(best.date), ...toCredit(best.credit) }
         : null;
 }
 
@@ -340,7 +358,7 @@ export async function searchSongs(words: string[]): Promise<MbFoundSong[]> {
         if (found.has(key)) continue;
         const from = pickAlbum(recording, main);
         if (!from) continue;
-        found.set(key, { mbid: recording.id, name: recording.title, durationMs: recording.length ?? null, artist: toArtist(main), album: from });
+        found.set(key, { mbid: recording.id, name: recording.title, durationMs: recording.length ?? null, ...toCredit(recording['artist-credit']), album: from });
         if (found.size === MAX_FOUND) break;
     }
     return [...found.values()];

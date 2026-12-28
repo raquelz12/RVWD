@@ -48,6 +48,8 @@
     gap: 2rem;
 }
 
+/* Con varios artistas, el texto entre los enlaces */
+.album-artists,
 .album-artist {
     font-size: 2rem;
     text-decoration: none;

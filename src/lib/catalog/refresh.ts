@@ -1,6 +1,6 @@
 // La puesta al día de cada noche: discos nuevos de los artistas que ya tenemos. Solo para el servidor.
 import 'server-only';
-import { asc, isNotNull, sql } from 'drizzle-orm';
+import { and, asc, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { artist } from '@/db/schema';
 import { BusyError, chunk, sleep } from './http';
@@ -15,16 +15,16 @@ const TIME_LIMIT_MS = 120_000;
 const ITUNES_PER_NIGHT = 10;
 /** Desde que empieza la tarea, que tiene 5 minutos */
 const ITUNES_TIME_LIMIT_MS = 220_000;
-/** iTunes admite unas 20 peticiones por minuto, y cada artista gasta 2 o 3 */
-const ITUNES_PAUSE_MS = 12_000;
+/** iTunes admite unas 20 peticiones por minuto, y cada artista gasta 3 o 4 */
+const ITUNES_PAUSE_MS = 16_000;
 
 /** Revisa los que llevan más tiempo sin revisar. Los que nunca se han traído se cargan al abrir su página */
 export async function refreshOldestArtists(): Promise<{ refreshed: number; failed: number }> {
     const start = Date.now();
     const oldest = await db
-        .select({ id: artist.id, mbid: artist.mbid })
+        .select({ id: artist.id, mbid: sql<string>`${artist.mbid}` })
         .from(artist)
-        .where(isNotNull(artist.albumsSyncedAt))
+        .where(and(isNotNull(artist.mbid), isNotNull(artist.albumsSyncedAt)))
         .orderBy(asc(artist.albumsSyncedAt), artist.id)
         .limit(ARTISTS_PER_NIGHT);
     const result = { refreshed: 0, failed: 0 };
@@ -42,7 +42,8 @@ export async function refreshOldestArtists(): Promise<{ refreshed: number; faile
     const incomplete = await db
         .select({ id: artist.id })
         .from(artist)
-        .where(isNotNull(artist.albumsSyncedAt))
+        // Los que solo están en iTunes, si alguien los ha abierto o buscado alguna vez
+        .where(or(isNotNull(artist.albumsSyncedAt), and(isNull(artist.mbid), isNotNull(artist.itunesSyncedAt))))
         .orderBy(sql`${artist.itunesSyncedAt} asc nulls first`, artist.id)
         .limit(ITUNES_PER_NIGHT);
     for (const [i, { id }] of incomplete.entries()) {

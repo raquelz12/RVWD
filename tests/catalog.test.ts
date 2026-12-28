@@ -3,7 +3,9 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db';
-import { album, albumSong, artist, song } from '@/db/schema';
+import { album, albumArtist, albumSong, artist, song, songArtist } from '@/db/schema';
+import { getArtistDetails, getSongDetails } from '@/lib/api';
+import { creditParts } from '@/utils/credit';
 import { completeArtist, syncAlbumSongs, syncArtistAlbums, syncItunes } from '@/lib/catalog/store';
 import { searchMusic } from '@/lib/catalog/search';
 import { albumKey, cleanTitle, titleKey } from '@/lib/catalog/titles';
@@ -12,13 +14,13 @@ type Item = Record<string, unknown>;
 const newId = () => randomInt(1, 2 ** 40);
 
 /** Un disco de iTunes con sus canciones */
-function release(artistId: number, collectionName: string, tracks: string[], releaseDate = '2025-03-07T12:00:00Z') {
+function release(artistId: number, collectionName: string, tracks: string[], artistName = 'Alguien', releaseDate = '2025-03-07T12:00:00Z') {
     const collectionId = newId();
     return {
         collectionId,
-        album: { wrapperType: 'collection', artistId, collectionId, collectionName, releaseDate } as Item,
+        album: { wrapperType: 'collection', artistId, artistName, collectionId, collectionName, releaseDate } as Item,
         songs: tracks.map((trackName): Item => ({
-            wrapperType: 'track', kind: 'song', artistId, collectionId, trackId: newId(), trackName, trackTimeMillis: 100_000,
+            wrapperType: 'track', kind: 'song', artistId, artistName, collectionId, collectionName, releaseDate, trackId: newId(), trackName, trackTimeMillis: 100_000,
         })),
     };
 }
@@ -26,14 +28,23 @@ type Release = ReturnType<typeof release>;
 
 const realFetch = globalThis.fetch;
 /** La base de datos también va por fetch: solo se cambia lo de fuera */
-function fakeOutside({ artists = [], releases = [], groups = [] }: { artists?: Item[]; releases?: Release[]; groups?: Item[] | null }) {
+function fakeOutside({ artists = [], releases = [], groups = [], guestOf = {} }: {
+    artists?: Item[];
+    releases?: Release[];
+    groups?: Item[] | null;
+    /** Los de otros artistas que salen al pedir los de uno */
+    guestOf?: Record<string, Release[]>;
+}) {
     return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
         const url = new URL(input instanceof Request ? input.url : String(input));
         if (url.hostname === 'itunes.apple.com') {
             if (url.pathname === '/search') return Response.json({ results: artists });
             const ids = url.searchParams.get('id')!.split(',');
-            const items = releases.flatMap((r) => (url.searchParams.get('entity') === 'album' ? [r.album] : r.songs));
-            return Response.json({ results: items.filter((i) => ids.includes(String(i.artistId)) || ids.includes(String(i.collectionId))) });
+            const entity = url.searchParams.get('entity');
+            if (!entity) return Response.json({ results: artists.filter((a) => ids.includes(String(a.artistId))).map((a) => ({ wrapperType: 'artist', ...a })) });
+            const itemsOf = (list: Release[]) => list.flatMap((r) => (entity === 'album' ? [r.album] : r.songs));
+            const own = itemsOf(releases).filter((i) => ids.includes(String(i.artistId)) || ids.includes(String(i.collectionId)));
+            return Response.json({ results: [...own, ...ids.flatMap((id) => itemsOf(guestOf[id] ?? []))] });
         }
         // null: MusicBrainz no funciona
         if (url.hostname === 'musicbrainz.org' && !groups) return new Response(null, { status: 400 });
@@ -156,7 +167,7 @@ describe('completar con iTunes', () => {
         await syncItunes(who.id);
         const [before] = await albumsOf(who.id);
         expect(before.mbid).toBeNull();
-        await syncArtistAlbums([who]);
+        await syncArtistAlbums([{ id: who.id, mbid: who.mbid! }]);
         const after = await albumsOf(who.id);
         expect(after).toHaveLength(1);
         expect(after[0]).toMatchObject({ id: before.id, mbid });
@@ -184,11 +195,115 @@ describe('completar con iTunes', () => {
         const people = await Promise.all(Array.from({ length: 6 }, () => createArtist()));
         const results = await Promise.allSettled(people.map((who) => completeArtist(who)));
         const asked = fetched.mock.calls.filter(([url]) => String(url).includes('itunes.apple.com'));
-        expect(asked.length).toBeLessThanOrEqual(3);
+        expect(asked.length).toBeLessThanOrEqual(8);
         const failed = people.filter((_, i) => results[i].status === 'rejected');
         expect(failed.length).toBeGreaterThan(0);
         const [row] = await db.select().from(artist).where(eq(artist.id, failed[0].id));
         expect(row.itunesSyncedAt).toBeNull();
+    });
+});
+
+describe('los nombres de varios artistas', () => {
+    const [ana, anaMena, fito] = [{ id: '1', name: 'Ana' }, { id: '2', name: 'Ana Mena' }, { id: '3', name: 'Fito & Fitipaldis' }];
+    const linked = (credit: string, artists: { id: string; name: string }[]) => creditParts(credit, artists).filter((p) => p.artistId).map((p) => [p.text, p.artistId]);
+
+    it('enlaza a cada uno y deja el texto igual', () => {
+        const credit = 'Ana Mena, ANA & Otro feat. Fito & Fitipaldis';
+        expect(linked(credit, [ana, anaMena, fito])).toEqual([['Ana Mena', '2'], ['ANA', '1'], ['Fito & Fitipaldis', '3']]);
+        expect(creditParts(credit, [ana, anaMena, fito]).map((p) => p.text).join('')).toBe(credit);
+    });
+    it('no enlaza un trozo de otro nombre', () => {
+        expect(linked('Ana Mena & Banana', [ana])).toEqual([]);
+        expect(creditParts('Ana Mena', [ana])).toEqual([{ text: 'Ana Mena' }]);
+    });
+});
+
+describe('las colaboraciones', () => {
+    /** Uno que ya tenemos, y otro que solo está en iTunes y es el principal de una canción con él */
+    async function collaborate() {
+        const who = await createArtist({ itunesId: String(newId()) });
+        const mainId = newId();
+        const mainName = `Principal ${randomUUID().slice(0, 8)}`;
+        const both = `${mainName} & ${who.name}`;
+        const joint = release(mainId, 'GUAO - Single', ['GUAO'], both);
+        const inside = release(mainId, 'Disco ajeno', [`TEMA (feat. ${who.name})`], mainName);
+        // Solo la ha escrito
+        const written = release(mainId, 'Otra - Single', ['Otra'], mainName);
+        const mixed = release(mainId, 'Mezcla', [`GUAO [Mixed]`], both);
+        const guests = [joint, inside, written, { ...mixed, album: joint.album }];
+        fakeOutside({ artists: [{ artistId: mainId, artistName: mainName }], releases: [joint, inside], guestOf: { [who.itunesId!]: guests } });
+        return { who, mainId, mainName, both };
+    }
+
+    it('se guardan en el principal, que se crea si falta, y se enlazan', async () => {
+        const { who, mainId, mainName, both } = await collaborate();
+        await syncItunes(who.id);
+        await syncItunes(who.id);
+        const [main] = await db.select().from(artist).where(eq(artist.itunesId, String(mainId)));
+        expect(main).toMatchObject({ name: mainName, mbid: null, pictureUrl: null });
+        expect(await songsOf(who.id)).toEqual([]);
+        expect((await songsOf(main.id)).map((s) => [s.name, s.credit])).toEqual([['GUAO', both], ['TEMA', `${mainName} feat. ${who.name}`]]);
+        expect(await db.$count(songArtist, eq(songArtist.artistId, who.id))).toBe(2);
+        // Del disco ajeno no es artista: solo de una canción
+        expect(await db.$count(albumArtist, eq(albumArtist.artistId, who.id))).toBe(1);
+    });
+
+    it('salen en su página, en la de la canción y en el buscador', async () => {
+        const { who, both } = await collaborate();
+        await syncItunes(who.id);
+        const page = await getArtistDetails(who.id);
+        expect(page!.collaborations.map((c) => [c.type, c.name]).sort()).toEqual([['cancion', 'GUAO'], ['cancion', 'TEMA']]);
+        expect(page!.songs).toEqual([]);
+        const guao = page!.collaborations.find((c) => c.name === 'GUAO')!;
+        const details = await getSongDetails(guao.id);
+        expect(details).toMatchObject({ artistNames: both, guests: [{ id: who.id, name: who.name }] });
+        const { hits } = await searchMusic(who.name, 10);
+        expect(hits.canciones.map((h) => h.title).sort()).toEqual(['GUAO', 'TEMA']);
+        expect(hits.canciones.find((h) => h.title === 'GUAO')!.sub).toBe(both);
+    });
+
+    it('la misma canción con otro orden de artistas no se repite', async () => {
+        const who = await createArtist({ itunesId: String(newId()) });
+        const [a, b] = [{ artistId: newId(), artistName: `Uno ${newId()}` }, { artistId: newId(), artistName: `Dos ${newId()}` }];
+        const single = release(a.artistId, 'GUAO - Single', [], `${a.artistName}, ${b.artistName} & ${who.name}`);
+        const compilation = release(b.artistId, 'Recopilatorio', ['GUAO'], `${b.artistName}, ${a.artistName} & ${who.name}`);
+        compilation.songs[0].collectionArtistId = newId();
+        const first = release(a.artistId, 'Blam - Single', ['Blam'], `${a.artistName}, ${b.artistName} & ${who.name}`);
+        const second = release(b.artistId, 'Círculo', ['Blam', 'INTRO'], `${b.artistName}, ${a.artistName} & ${who.name}`);
+        const other = release(a.artistId, 'Otro', ['INTRO'], `${a.artistName} & ${who.name}`);
+        fakeOutside({ artists: [a, b], guestOf: { [who.itunesId!]: [single, { ...compilation, album: single.album }, { ...second, album: single.album }, first, { ...other, album: single.album }] } });
+        await syncItunes(who.id);
+        await syncItunes(who.id);
+        const page = await getArtistDetails(who.id);
+        const rows = await db
+            .select({ name: song.name, main: artist.name, hasAlbum: sql<boolean>`${song.albumId} is not null` })
+            .from(songArtist)
+            .innerJoin(song, eq(song.id, songArtist.songId))
+            .innerJoin(artist, eq(artist.id, song.artistId))
+            .where(eq(songArtist.artistId, who.id));
+        expect(rows.filter((r) => r.name === 'GUAO')).toEqual([{ name: 'GUAO', main: a.artistName, hasAlbum: true }]);
+        expect(rows.filter((r) => r.name === 'Blam')).toEqual([{ name: 'Blam', main: a.artistName, hasAlbum: true }]);
+        expect(page!.collaborations.filter((c) => c.name === 'GUAO')).toHaveLength(1);
+    });
+
+    it('si el principal ya estaba, no se crea otro, y si llega a MusicBrainz es el mismo', async () => {
+        const { who, mainId, mainName } = await collaborate();
+        const main = await createArtist({ name: mainName.toUpperCase() });
+        await syncItunes(who.id);
+        expect(await db.$count(artist, eq(artist.itunesId, String(mainId)))).toBe(0);
+        expect(await songsOf(main.id)).toHaveLength(2);
+
+        const [only] = await db.insert(artist).values({ itunesId: String(newId()), name: `Solo ${randomUUID()}` }).returning();
+        const mbid = randomUUID();
+        fakeOutside({ groups: [{ id: randomUUID(), title: 'A medias', 'primary-type': 'Album', 'artist-credit': [
+            { artist: { id: mbid, name: only.name }, joinphrase: ' & ' }, { artist: { id: who.mbid, name: who.name } },
+        ] }] });
+        await syncArtistAlbums([{ id: who.id, mbid: who.mbid! }]);
+        const [adopted] = await db.select().from(artist).where(eq(artist.id, only.id));
+        expect(adopted.mbid).toBe(mbid);
+        const [half] = await albumsOf(only.id);
+        expect(half.credit).toBe(`${only.name} & ${who.name}`);
+        expect(await db.$count(albumArtist, eq(albumArtist.albumId, half.id))).toBe(1);
     });
 });
 

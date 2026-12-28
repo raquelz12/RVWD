@@ -28,7 +28,10 @@ export interface AlbumSummary {
     releaseDate: string | null;
     /** Nota media; null si no tiene RVWs */
     score: number | null;
+    /** El principal */
     artist: ArtistSummary;
+    /** Los nombres de todos sus artistas */
+    artistNames: string;
 }
 
 export interface SongSummary {
@@ -36,7 +39,20 @@ export interface SongSummary {
     name: string;
     coverUrl: string;
     score: number | null;
+    /** El principal */
     artist: ArtistSummary;
+    /** Los nombres de todos sus artistas */
+    artistNames: string;
+}
+
+/** Lo que un artista hace con otro que es el principal */
+export interface Collaboration {
+    id: string;
+    type: 'cancion' | AlbumSummary['type'];
+    name: string;
+    coverUrl: string;
+    score: number | null;
+    artistNames: string;
 }
 
 /** Una canción en la lista de su disco */
@@ -78,6 +94,7 @@ export interface Artist {
     albums: AlbumSummary[];
     singles: AlbumSummary[];
     songs: SongSummary[];
+    collaborations: Collaboration[];
     /** De quien lo está viendo */
     viewer: { isFaved: boolean; isFollowed: boolean; notify: boolean };
     /** Las RVWs destacadas, no todas */
@@ -95,7 +112,11 @@ export interface Album {
         favs: number;
         rvws: number;
     };
+    /** El principal */
     artist: ArtistSummary;
+    artistNames: string;
+    /** Los otros artistas que tienen página */
+    guests: { id: string; name: string }[];
     songs: AlbumTrack[];
     /** No se han podido traer las canciones: se volverá a intentar en la próxima visita */
     songsUnavailable: boolean;
@@ -114,7 +135,11 @@ export interface Song {
         favs: number;
         rvws: number;
     };
+    /** El principal */
     artist: ArtistSummary;
+    artistNames: string;
+    /** Los otros artistas que tienen página */
+    guests: { id: string; name: string }[];
     album: AlbumSummary | null;
     viewer: { isFaved: boolean };
     topRvws: ReviewSummary[];
@@ -130,6 +155,8 @@ export interface ReviewTarget {
     imageUrl: string;
     /** null cuando lo reseñado es el propio artista */
     artist: ArtistSummary | null;
+    /** Los nombres de todos sus artistas; null cuando lo reseñado es el propio artista */
+    artistNames: string | null;
     /** Nota media de la comunidad */
     score: number | null;
 }

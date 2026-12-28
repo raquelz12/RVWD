@@ -46,9 +46,9 @@ const findMedia = cache(async (type: MediaType, id: string) => {
         return row && { ...row, by: null };
     }
     const [row] = type === 'album'
-        ? await db.select({ name: album.name, by: artist.name, image: album.coverUrl }).from(album)
+        ? await db.select({ name: album.name, by: sql<string>`coalesce(${album.credit}, ${artist.name})`, image: album.coverUrl }).from(album)
             .innerJoin(artist, eq(artist.id, album.artistId)).where(eq(album.id, id))
-        : await db.select({ name: song.name, by: artist.name, image: sql<string | null>`${album.coverUrl}` }).from(song)
+        : await db.select({ name: song.name, by: sql<string>`coalesce(${song.credit}, ${artist.name})`, image: sql<string | null>`${album.coverUrl}` }).from(song)
             .innerJoin(artist, eq(artist.id, song.artistId))
             .leftJoin(album, eq(album.id, song.albumId)).where(eq(song.id, id));
     return row;
@@ -66,7 +66,7 @@ export async function reviewMetadata(id: string): Promise<Metadata> {
     const review = await getReview(id, null);
     if (!review) return { title: 'RVW', robots: NO_INDEX };
     const { target, author } = review;
-    const music = target.artist ? `${target.name}, de ${target.artist.name}` : target.name;
+    const music = target.artistNames ? `${target.name}, de ${target.artistNames}` : target.name;
     return shareable({
         title: `${review.title}: RVW de ${music}`,
         description: shorten(`${author ? `@${author.username}` : 'Un usuario eliminado'} le pone un ${review.score}. ${review.text}`),

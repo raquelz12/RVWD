@@ -2,6 +2,7 @@
 
 import { Fragment } from 'react';
 import Link from 'next/link';
+import ArtistNames from '../../../../components/ArtistNames/ArtistNames';
 import Button from '../../../../components/Button/Button';
 import Score from '../../../../components/Score/Score';
 import './song.css';
@@ -37,7 +38,7 @@ export default function SongView({ song }: { song: Song }) {
     );
 
     const artistLink = (
-        <Link href={`/artist/${song.artist.id}`} className="song-artist">{song.artist.name}</Link>
+        <ArtistNames names={song.artistNames} artists={[song.artist, ...song.guests]} linkClassName="song-artist" className="song-artists" />
     );
 
     const scoreBlock = (
@@ -56,7 +57,7 @@ export default function SongView({ song }: { song: Song }) {
     );
 
     const rvwButton = !isAdmin && (
-        <Button variant="primary" className="rvw-action-btn" onClick={() => openAdd({ type: 'cancion', id: song.id, title: song.name, subtitle: song.artist.name, imageUrl: song.coverUrl })}>
+        <Button variant="primary" className="rvw-action-btn" onClick={() => openAdd({ type: 'cancion', id: song.id, title: song.name, subtitle: song.artistNames, imageUrl: song.coverUrl })}>
             <Rvw>RVW</Rvw>
         </Button>
     );
