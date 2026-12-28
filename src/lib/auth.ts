@@ -11,6 +11,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import * as schema from '@/db/schema';
 import {
+    NAME_MAX_LENGTH,
     RESET_LINK_SECONDS,
     USERNAME_MAX_LENGTH,
     USERNAME_MIN_LENGTH,
@@ -122,7 +123,7 @@ export const auth = betterAuth({
         // deleteUser no se activa: borraría la cuenta al momento, sin los 30 días para recuperarla (src/lib/accountDeletion.ts)
         // Columnas propias de `user` (ver src/db/schema/auth.ts). input: false = no se pueden mandar al registrarse
         additionalFields: {
-            lastName: { type: 'string', required: false },
+            lastName: { type: 'string', required: false, input: false },
             bio: { type: 'string', required: false, defaultValue: '', input: false },
             privacy: { type: ['publica', 'privada'], required: false, defaultValue: 'publica', input: false },
             showFullName: { type: 'boolean', required: false, defaultValue: true, input: false },
@@ -144,6 +145,10 @@ export const auth = betterAuth({
             if (ctx.path === '/sign-up/email' && !(await isRegistrationOpen())) {
                 throw new APIError('FORBIDDEN', { code: 'REGISTRATION_CLOSED', message: 'El registro está cerrado' });
             }
+            // El formulario no manda foto, pero esta ruta la admite: podría ser la de otra persona o una de otra web
+            if (ctx.path === '/sign-up/email' && (ctx.body?.image || String(ctx.body?.name ?? '').length > NAME_MAX_LENGTH)) {
+                throw new APIError('BAD_REQUEST', { code: 'VALIDATION_ERROR', message: 'Los datos del registro no son válidos' });
+            }
         }),
         after: createAuthMiddleware(async (ctx) => {
             // Al pedir un cambio de email se avisa al de siempre, por si no ha sido su dueño
@@ -164,8 +169,10 @@ export const auth = betterAuth({
         user: {
             create: {
                 // Las cuentas de Google se crean al volver de allí: se le lleva a la página que lo explica
-                before: async (_user, ctx) => {
+                before: async (newUser, ctx) => {
                     if (ctx && !(await isRegistrationOpen())) throw ctx.redirect('/auth-error?error=registration_closed');
+                    // Venga de donde venga, sin foto: solo se pone desde el perfil (src/lib/avatars.ts)
+                    return { data: { image: null, name: newUser.name.slice(0, NAME_MAX_LENGTH) } };
                 },
             },
         },

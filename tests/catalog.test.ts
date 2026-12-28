@@ -4,11 +4,13 @@ import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '@/db';
 import { album, albumArtist, albumSong, artist, song, songArtist } from '@/db/schema';
-import { getArtistDetails, getSongDetails } from '@/lib/api';
+import { getAlbumDetails, getArtistDetails, getSongDetails } from '@/lib/api';
+import { canConnectionDo } from '@/lib/rateLimit';
 import { creditParts } from '@/utils/credit';
 import { completeArtist, syncAlbumSongs, syncArtistAlbums, syncItunes } from '@/lib/catalog/store';
-import { searchMusic } from '@/lib/catalog/search';
+import { importMusic, searchMusic } from '@/lib/catalog/search';
 import { albumKey, cleanTitle, titleKey } from '@/lib/catalog/titles';
+import { as, newIp } from './helpers';
 
 type Item = Record<string, unknown>;
 const newId = () => randomInt(1, 2 ** 40);
@@ -350,5 +352,38 @@ describe('el buscador', () => {
         expect(await searchMusic(who.name, 10)).toMatchObject({ isExact: true, isIncomplete: true });
         await db.update(artist).set({ itunesSyncedAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) }).where(eq(artist.id, who.id));
         expect((await searchMusic(who.name, 10)).isIncomplete).toBe(true);
+    });
+});
+
+describe('el límite por conexión', () => {
+    it('artistas y discos sin completar: 150 al día, y después se enseña lo que haya sin preguntar fuera', async () => {
+        const name = `Artista ${randomUUID()}`;
+        const [{ id: artistId }] = await db.insert(artist).values({ itunesId: randomUUID(), name }).returning({ id: artist.id });
+        const [{ id: albumId }] = await db.insert(album).values({ itunesId: randomUUID(), artistId, name: 'Disco' }).returning({ id: album.id });
+        const ip = newIp();
+        as(null, ip);
+        const allowed = await Promise.all(Array.from({ length: 151 }, () => canConnectionDo('catalogLoad')));
+        expect(allowed.filter(Boolean)).toHaveLength(150);
+
+        const realFetch = globalThis.fetch;
+        const outside: string[] = [];
+        const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+            const { hostname } = new URL(input instanceof Request ? input.url : String(input));
+            if (!/itunes|musicbrainz/.test(hostname)) return realFetch(input, init);
+            outside.push(hostname);
+            return Response.json({ results: [] });
+        });
+        try {
+            expect((await getArtistDetails(artistId))?.albums).toHaveLength(1);
+            expect((await getAlbumDetails(albumId))?.songsUnavailable).toBe(true);
+            expect((await importMusic(name, null, [])).isComplete).toBe(false);
+            expect(outside).toEqual([]);
+            // Desde otra conexión sí se pregunta
+            as(null);
+            await getArtistDetails(artistId);
+            expect(outside).toContain('itunes.apple.com');
+        } finally {
+            fetched.mockRestore();
+        }
     });
 });

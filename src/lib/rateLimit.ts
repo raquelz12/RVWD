@@ -33,8 +33,14 @@ export const AUTH_LIMITS: Record<string, Rule | false> = {
 const ACTION_LIMITS = {
     /** RVWs, comentarios y denuncias, también al editar. Por cuenta */
     publish: { window: MINUTE, max: 10 },
+    /** Buscar en nuestra base de datos, también en el desplegable mientras se escribe. Por conexión */
+    search: { window: MINUTE, max: 120 },
     /** Buscar en MusicBrainz, que solo deja una petición por segundo para toda la web. Por cuenta o, sin sesión, por conexión */
     musicSearch: { window: MINUTE, max: 20 },
+    /** Abrir o buscar artistas y discos sin completar: cada uno trae cientos de filas y artistas nuevos. Por conexión */
+    catalogLoad: { window: DAY, max: 150 },
+    /** Foto de perfil. Por cuenta */
+    avatar: { window: DAY, max: 10 },
     /** Contraseña al eliminar la cuenta. Por cuenta */
     deleteAccount: { window: 15 * MINUTE, max: 5 },
     /** Contacto y sugerencias. Por conexión */
@@ -81,11 +87,19 @@ export const authRateLimitStorage = {
 export const canUserDo = async (action: keyof typeof ACTION_LIMITS, userId: string): Promise<boolean> =>
     (await consume(`${action} ${userId}`, ACTION_LIMITS[action])).allowed;
 
-/** Lo mismo por conexión, para quien puede no tener cuenta. Si no se sabe la IP, se puede */
-export async function canConnectionDo(action: keyof typeof ACTION_LIMITS): Promise<boolean> {
-    const ip = getIP(await headers(), {});
+/** Lo mismo por conexión, para quien puede no tener cuenta. Si no se sabe la IP, se puede.
+ *  from: las cabeceras de la petición, si se pregunta cuando ya puede haberse contestado */
+export async function canConnectionDo(action: keyof typeof ACTION_LIMITS, from?: Headers): Promise<boolean> {
+    const ip = getIP(from ?? (await headers()), {});
     return ip === null || (await consume(`${action} ip ${ip}`, ACTION_LIMITS[action])).allowed;
 }
+
+/** Fotos de perfil entre todas las cuentas. Vercel Blob admite 2.000 subidas al mes y, si se pasa, se bloquea 30 días:
+ *  con las 1.000 de las portadas (src/lib/catalog/coverCopies.ts) queda margen */
+const AVATARS_PER_MONTH = 800;
+
+export const canStoreMoreAvatars = async (): Promise<boolean> =>
+    (await consume('fotos de perfil', { window: 30 * DAY, max: AVATARS_PER_MONTH })).allowed;
 
 /** Avisos por correo al día. Gmail solo deja mandar unos 500, y ahí van también los de confirmar el email o cambiar la contraseña */
 const NOTICE_EMAILS = { perReceiver: 5, perActor: 20, total: 200 };

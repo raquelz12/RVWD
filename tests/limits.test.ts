@@ -3,13 +3,16 @@ import { randomUUID } from 'node:crypto';
 import { eq, sql } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import { addComment } from '@/app/actions/comments';
+import type { NextRequest } from 'next/server';
 import { sendInboxMessage } from '@/app/actions/inbox';
+import { GET as searchPreview } from '@/app/api/search/route';
+import { GET as searchPicker } from '@/app/api/search/music/route';
 import { publishReview, updateReview } from '@/app/reviews/actions';
 import { deleteAccount } from '@/app/settings/actions';
 import { db } from '@/db';
 import { rateLimit, user } from '@/db/schema';
 import { importMusic } from '@/lib/catalog/search';
-import { authRateLimitStorage, canUserDo, consume, deleteOldLimits, TOO_MANY } from '@/lib/rateLimit';
+import { authRateLimitStorage, canConnectionDo, canUserDo, consume, deleteOldLimits, TOO_MANY } from '@/lib/rateLimit';
 import { as, authRequest, createAlbum, createUser, login, newIp, PASSWORD } from './helpers';
 
 const times = async <T>(count: number, run: (i: number) => Promise<T>) => {
@@ -93,6 +96,18 @@ describe('por conexión', () => {
         expect((await send(5)).error).toBeTruthy();
         as(null);
         expect(await send(6)).toEqual({});
+    });
+
+    it('buscador: 120 por minuto entre el desplegable y elegir música', async () => {
+        const ip = newIp();
+        const request = (path: string) => ({ nextUrl: new URL(`http://localhost:3000${path}`) }) as unknown as NextRequest;
+        as(null, ip);
+        expect((await searchPreview(request('/api/search?q=hola'))).status).toBe(200);
+        await Promise.all(Array.from({ length: 119 }, () => canConnectionDo('search')));
+        expect((await searchPreview(request('/api/search?q=hola'))).status).toBe(429);
+        expect((await searchPicker(request('/api/search/music?tipo=canciones&q=hola'))).status).toBe(429);
+        as(null);
+        expect((await searchPreview(request('/api/search?q=hola'))).status).toBe(200);
     });
 });
 
