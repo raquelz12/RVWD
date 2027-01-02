@@ -2,7 +2,7 @@
 
 Una red social para reseñar música y descubrir música nueva a través de la gente que sigues.
 
-**Demo:** [rvwd-demo.vercel.app](https://rvwd-demo.vercel.app/)
+**Web:** [www.rvwd.es](https://www.rvwd.es)
 
 ## Estado del proyecto
 
@@ -39,7 +39,7 @@ Todo está pensado primero para móvil y he intentado cuidar la accesibilidad (u
 - Drizzle ORM
 - Better Auth, con límites de intentos guardados en la base de datos
 - MusicBrainz y Cover Art Archive para la música y las portadas, y Wikimedia Commons para las fotos de artistas
-- Nodemailer para los correos (ahora con Gmail)
+- Nodemailer y Resend para los correos
 - Vitest para los tests
 - Vercel para el despliegue, las tareas diarias y las imágenes (Vercel Blob)
 
@@ -77,6 +77,5 @@ npm run admin -- tu_usuario
 
 ## Lo que falta
 
-- [ ] Dominio propio, y Resend para los correos
 - [ ] Verificación en dos pasos para los administradores
 - [ ] Registro de errores de la web publicada
